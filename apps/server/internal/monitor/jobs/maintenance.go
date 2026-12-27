@@ -33,8 +33,8 @@ var rollupSteps = []struct {
 		name:     "5m",
 		lookback: "2 hours",
 		query: `
-INSERT INTO rollups (endpoint_id, resolution, bucket, checks, successes, maintenance, rt_sum_ms, rt_min_ms, rt_max_ms)
-SELECT endpoint_id, '5m', date_bin('5 minutes', checked_at, ` + origin + `) AS b,
+INSERT INTO rollups (endpoint_id, region, resolution, bucket, checks, successes, maintenance, rt_sum_ms, rt_min_ms, rt_max_ms)
+SELECT endpoint_id, region, '5m', date_bin('5 minutes', checked_at, ` + origin + `) AS b,
        count(*) FILTER (WHERE NOT maintenance), count(*) FILTER (WHERE success AND NOT maintenance),
        count(*) FILTER (WHERE maintenance),
        coalesce(sum(response_time_ms) FILTER (WHERE success AND NOT maintenance), 0),
@@ -42,8 +42,8 @@ SELECT endpoint_id, '5m', date_bin('5 minutes', checked_at, ` + origin + `) AS b
        coalesce(max(response_time_ms) FILTER (WHERE success AND NOT maintenance), 0)
 FROM results
 WHERE checked_at >= date_bin('5 minutes', now() - $1::interval, ` + origin + `)
-GROUP BY endpoint_id, b
-ON CONFLICT (endpoint_id, resolution, bucket) DO UPDATE SET
+GROUP BY endpoint_id, region, b
+ON CONFLICT (endpoint_id, resolution, bucket, region) DO UPDATE SET
   checks = EXCLUDED.checks, successes = EXCLUDED.successes, maintenance = EXCLUDED.maintenance,
   rt_sum_ms = EXCLUDED.rt_sum_ms, rt_min_ms = EXCLUDED.rt_min_ms, rt_max_ms = EXCLUDED.rt_max_ms`,
 	},
@@ -61,14 +61,14 @@ ON CONFLICT (endpoint_id, resolution, bucket) DO UPDATE SET
 
 func rollupFrom(to, from, stride string) string {
 	return `
-INSERT INTO rollups (endpoint_id, resolution, bucket, checks, successes, maintenance, rt_sum_ms, rt_min_ms, rt_max_ms)
-SELECT endpoint_id, '` + to + `', date_bin('` + stride + `', bucket, ` + origin + `) AS b,
+INSERT INTO rollups (endpoint_id, region, resolution, bucket, checks, successes, maintenance, rt_sum_ms, rt_min_ms, rt_max_ms)
+SELECT endpoint_id, region, '` + to + `', date_bin('` + stride + `', bucket, ` + origin + `) AS b,
        sum(checks), sum(successes), sum(maintenance), sum(rt_sum_ms),
        coalesce(min(rt_min_ms) FILTER (WHERE successes > 0), 0), max(rt_max_ms)
 FROM rollups
 WHERE resolution = '` + from + `' AND bucket >= date_bin('` + stride + `', now() - $1::interval, ` + origin + `)
-GROUP BY endpoint_id, b
-ON CONFLICT (endpoint_id, resolution, bucket) DO UPDATE SET
+GROUP BY endpoint_id, region, b
+ON CONFLICT (endpoint_id, resolution, bucket, region) DO UPDATE SET
   checks = EXCLUDED.checks, successes = EXCLUDED.successes, maintenance = EXCLUDED.maintenance,
   rt_sum_ms = EXCLUDED.rt_sum_ms, rt_min_ms = EXCLUDED.rt_min_ms, rt_max_ms = EXCLUDED.rt_max_ms`
 }

@@ -60,21 +60,6 @@ func EndpointID(v int) predicate.EndpointState {
 	return predicate.EndpointState(sql.FieldEQ(FieldEndpointID, v))
 }
 
-// Version applies equality check predicate on the "version" field. It's identical to VersionEQ.
-func Version(v int64) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldEQ(FieldVersion, v))
-}
-
-// ConsecutiveFailures applies equality check predicate on the "consecutive_failures" field. It's identical to ConsecutiveFailuresEQ.
-func ConsecutiveFailures(v int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldEQ(FieldConsecutiveFailures, v))
-}
-
-// ConsecutiveSuccesses applies equality check predicate on the "consecutive_successes" field. It's identical to ConsecutiveSuccessesEQ.
-func ConsecutiveSuccesses(v int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldEQ(FieldConsecutiveSuccesses, v))
-}
-
 // LastCheckedAt applies equality check predicate on the "last_checked_at" field. It's identical to LastCheckedAtEQ.
 func LastCheckedAt(v time.Time) predicate.EndpointState {
 	return predicate.EndpointState(sql.FieldEQ(FieldLastCheckedAt, v))
@@ -93,11 +78,6 @@ func LastError(v string) predicate.EndpointState {
 // ChangedAt applies equality check predicate on the "changed_at" field. It's identical to ChangedAtEQ.
 func ChangedAt(v time.Time) predicate.EndpointState {
 	return predicate.EndpointState(sql.FieldEQ(FieldChangedAt, v))
-}
-
-// Maintenance applies equality check predicate on the "maintenance" field. It's identical to MaintenanceEQ.
-func Maintenance(v bool) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldEQ(FieldMaintenance, v))
 }
 
 // EndpointIDEQ applies the EQ predicate on the "endpoint_id" field.
@@ -138,126 +118,6 @@ func StatusIn(vs ...Status) predicate.EndpointState {
 // StatusNotIn applies the NotIn predicate on the "status" field.
 func StatusNotIn(vs ...Status) predicate.EndpointState {
 	return predicate.EndpointState(sql.FieldNotIn(FieldStatus, vs...))
-}
-
-// VersionEQ applies the EQ predicate on the "version" field.
-func VersionEQ(v int64) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldEQ(FieldVersion, v))
-}
-
-// VersionNEQ applies the NEQ predicate on the "version" field.
-func VersionNEQ(v int64) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldNEQ(FieldVersion, v))
-}
-
-// VersionIn applies the In predicate on the "version" field.
-func VersionIn(vs ...int64) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldIn(FieldVersion, vs...))
-}
-
-// VersionNotIn applies the NotIn predicate on the "version" field.
-func VersionNotIn(vs ...int64) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldNotIn(FieldVersion, vs...))
-}
-
-// VersionGT applies the GT predicate on the "version" field.
-func VersionGT(v int64) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldGT(FieldVersion, v))
-}
-
-// VersionGTE applies the GTE predicate on the "version" field.
-func VersionGTE(v int64) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldGTE(FieldVersion, v))
-}
-
-// VersionLT applies the LT predicate on the "version" field.
-func VersionLT(v int64) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldLT(FieldVersion, v))
-}
-
-// VersionLTE applies the LTE predicate on the "version" field.
-func VersionLTE(v int64) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldLTE(FieldVersion, v))
-}
-
-// ConsecutiveFailuresEQ applies the EQ predicate on the "consecutive_failures" field.
-func ConsecutiveFailuresEQ(v int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldEQ(FieldConsecutiveFailures, v))
-}
-
-// ConsecutiveFailuresNEQ applies the NEQ predicate on the "consecutive_failures" field.
-func ConsecutiveFailuresNEQ(v int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldNEQ(FieldConsecutiveFailures, v))
-}
-
-// ConsecutiveFailuresIn applies the In predicate on the "consecutive_failures" field.
-func ConsecutiveFailuresIn(vs ...int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldIn(FieldConsecutiveFailures, vs...))
-}
-
-// ConsecutiveFailuresNotIn applies the NotIn predicate on the "consecutive_failures" field.
-func ConsecutiveFailuresNotIn(vs ...int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldNotIn(FieldConsecutiveFailures, vs...))
-}
-
-// ConsecutiveFailuresGT applies the GT predicate on the "consecutive_failures" field.
-func ConsecutiveFailuresGT(v int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldGT(FieldConsecutiveFailures, v))
-}
-
-// ConsecutiveFailuresGTE applies the GTE predicate on the "consecutive_failures" field.
-func ConsecutiveFailuresGTE(v int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldGTE(FieldConsecutiveFailures, v))
-}
-
-// ConsecutiveFailuresLT applies the LT predicate on the "consecutive_failures" field.
-func ConsecutiveFailuresLT(v int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldLT(FieldConsecutiveFailures, v))
-}
-
-// ConsecutiveFailuresLTE applies the LTE predicate on the "consecutive_failures" field.
-func ConsecutiveFailuresLTE(v int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldLTE(FieldConsecutiveFailures, v))
-}
-
-// ConsecutiveSuccessesEQ applies the EQ predicate on the "consecutive_successes" field.
-func ConsecutiveSuccessesEQ(v int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldEQ(FieldConsecutiveSuccesses, v))
-}
-
-// ConsecutiveSuccessesNEQ applies the NEQ predicate on the "consecutive_successes" field.
-func ConsecutiveSuccessesNEQ(v int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldNEQ(FieldConsecutiveSuccesses, v))
-}
-
-// ConsecutiveSuccessesIn applies the In predicate on the "consecutive_successes" field.
-func ConsecutiveSuccessesIn(vs ...int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldIn(FieldConsecutiveSuccesses, vs...))
-}
-
-// ConsecutiveSuccessesNotIn applies the NotIn predicate on the "consecutive_successes" field.
-func ConsecutiveSuccessesNotIn(vs ...int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldNotIn(FieldConsecutiveSuccesses, vs...))
-}
-
-// ConsecutiveSuccessesGT applies the GT predicate on the "consecutive_successes" field.
-func ConsecutiveSuccessesGT(v int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldGT(FieldConsecutiveSuccesses, v))
-}
-
-// ConsecutiveSuccessesGTE applies the GTE predicate on the "consecutive_successes" field.
-func ConsecutiveSuccessesGTE(v int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldGTE(FieldConsecutiveSuccesses, v))
-}
-
-// ConsecutiveSuccessesLT applies the LT predicate on the "consecutive_successes" field.
-func ConsecutiveSuccessesLT(v int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldLT(FieldConsecutiveSuccesses, v))
-}
-
-// ConsecutiveSuccessesLTE applies the LTE predicate on the "consecutive_successes" field.
-func ConsecutiveSuccessesLTE(v int) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldLTE(FieldConsecutiveSuccesses, v))
 }
 
 // LastCheckedAtEQ applies the EQ predicate on the "last_checked_at" field.
@@ -465,14 +325,14 @@ func TriggeredAlertsNotNil() predicate.EndpointState {
 	return predicate.EndpointState(sql.FieldNotNull(FieldTriggeredAlerts))
 }
 
-// MaintenanceEQ applies the EQ predicate on the "maintenance" field.
-func MaintenanceEQ(v bool) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldEQ(FieldMaintenance, v))
+// AwaitedRegionsIsNil applies the IsNil predicate on the "awaited_regions" field.
+func AwaitedRegionsIsNil() predicate.EndpointState {
+	return predicate.EndpointState(sql.FieldIsNull(FieldAwaitedRegions))
 }
 
-// MaintenanceNEQ applies the NEQ predicate on the "maintenance" field.
-func MaintenanceNEQ(v bool) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldNEQ(FieldMaintenance, v))
+// AwaitedRegionsNotNil applies the NotNil predicate on the "awaited_regions" field.
+func AwaitedRegionsNotNil() predicate.EndpointState {
+	return predicate.EndpointState(sql.FieldNotNull(FieldAwaitedRegions))
 }
 
 // HasEndpoint applies the HasEdge predicate on the "endpoint" edge.

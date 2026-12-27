@@ -16,6 +16,7 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/ent/endpointstate"
 	"github.com/ArnoldVanN/argus/apps/server/ent/notification"
 	"github.com/ArnoldVanN/argus/apps/server/ent/predicate"
+	"github.com/ArnoldVanN/argus/apps/server/ent/regionstate"
 	"github.com/ArnoldVanN/argus/apps/server/ent/result"
 	"github.com/ArnoldVanN/argus/apps/server/ent/rollup"
 )
@@ -28,6 +29,7 @@ type EndpointQuery struct {
 	inters            []Interceptor
 	predicates        []predicate.Endpoint
 	withState         *EndpointStateQuery
+	withRegionStates  *RegionStateQuery
 	withResults       *ResultQuery
 	withRollups       *RollupQuery
 	withNotifications *NotificationQuery
@@ -83,6 +85,28 @@ func (_q *EndpointQuery) QueryState() *EndpointStateQuery {
 			sqlgraph.From(endpoint.Table, endpoint.FieldID, selector),
 			sqlgraph.To(endpointstate.Table, endpointstate.FieldID),
 			sqlgraph.Edge(sqlgraph.O2O, false, endpoint.StateTable, endpoint.StateColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryRegionStates chains the current query on the "region_states" edge.
+func (_q *EndpointQuery) QueryRegionStates() *RegionStateQuery {
+	query := (&RegionStateClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(endpoint.Table, endpoint.FieldID, selector),
+			sqlgraph.To(regionstate.Table, regionstate.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, endpoint.RegionStatesTable, endpoint.RegionStatesColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -349,6 +373,7 @@ func (_q *EndpointQuery) Clone() *EndpointQuery {
 		inters:            append([]Interceptor{}, _q.inters...),
 		predicates:        append([]predicate.Endpoint{}, _q.predicates...),
 		withState:         _q.withState.Clone(),
+		withRegionStates:  _q.withRegionStates.Clone(),
 		withResults:       _q.withResults.Clone(),
 		withRollups:       _q.withRollups.Clone(),
 		withNotifications: _q.withNotifications.Clone(),
@@ -367,6 +392,17 @@ func (_q *EndpointQuery) WithState(opts ...func(*EndpointStateQuery)) *EndpointQ
 		opt(query)
 	}
 	_q.withState = query
+	return _q
+}
+
+// WithRegionStates tells the query-builder to eager-load the nodes that are connected to
+// the "region_states" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *EndpointQuery) WithRegionStates(opts ...func(*RegionStateQuery)) *EndpointQuery {
+	query := (&RegionStateClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withRegionStates = query
 	return _q
 }
 
@@ -481,8 +517,9 @@ func (_q *EndpointQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*End
 	var (
 		nodes       = []*Endpoint{}
 		_spec       = _q.querySpec()
-		loadedTypes = [4]bool{
+		loadedTypes = [5]bool{
 			_q.withState != nil,
+			_q.withRegionStates != nil,
 			_q.withResults != nil,
 			_q.withRollups != nil,
 			_q.withNotifications != nil,
@@ -512,6 +549,13 @@ func (_q *EndpointQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*End
 	if query := _q.withState; query != nil {
 		if err := _q.loadState(ctx, query, nodes, nil,
 			func(n *Endpoint, e *EndpointState) { n.Edges.State = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withRegionStates; query != nil {
+		if err := _q.loadRegionStates(ctx, query, nodes,
+			func(n *Endpoint) { n.Edges.RegionStates = []*RegionState{} },
+			func(n *Endpoint, e *RegionState) { n.Edges.RegionStates = append(n.Edges.RegionStates, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -551,6 +595,36 @@ func (_q *EndpointQuery) loadState(ctx context.Context, query *EndpointStateQuer
 	}
 	query.Where(predicate.EndpointState(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(endpoint.StateColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.EndpointID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "endpoint_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *EndpointQuery) loadRegionStates(ctx context.Context, query *RegionStateQuery, nodes []*Endpoint, init func(*Endpoint), assign func(*Endpoint, *RegionState)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Endpoint)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(regionstate.FieldEndpointID)
+	}
+	query.Where(predicate.RegionState(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(endpoint.RegionStatesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

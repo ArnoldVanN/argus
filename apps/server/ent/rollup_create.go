@@ -29,6 +29,20 @@ func (_c *RollupCreate) SetEndpointID(v int) *RollupCreate {
 	return _c
 }
 
+// SetRegion sets the "region" field.
+func (_c *RollupCreate) SetRegion(v string) *RollupCreate {
+	_c.mutation.SetRegion(v)
+	return _c
+}
+
+// SetNillableRegion sets the "region" field if the given value is not nil.
+func (_c *RollupCreate) SetNillableRegion(v *string) *RollupCreate {
+	if v != nil {
+		_c.SetRegion(*v)
+	}
+	return _c
+}
+
 // SetResolution sets the "resolution" field.
 func (_c *RollupCreate) SetResolution(v rollup.Resolution) *RollupCreate {
 	_c.mutation.SetResolution(v)
@@ -131,6 +145,10 @@ func (_c *RollupCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *RollupCreate) defaults() {
+	if _, ok := _c.mutation.Region(); !ok {
+		v := rollup.DefaultRegion
+		_c.mutation.SetRegion(v)
+	}
 	if _, ok := _c.mutation.Maintenance(); !ok {
 		v := rollup.DefaultMaintenance
 		_c.mutation.SetMaintenance(v)
@@ -141,6 +159,9 @@ func (_c *RollupCreate) defaults() {
 func (_c *RollupCreate) check() error {
 	if _, ok := _c.mutation.EndpointID(); !ok {
 		return &ValidationError{Name: "endpoint_id", err: errors.New(`ent: missing required field "Rollup.endpoint_id"`)}
+	}
+	if _, ok := _c.mutation.Region(); !ok {
+		return &ValidationError{Name: "region", err: errors.New(`ent: missing required field "Rollup.region"`)}
 	}
 	if _, ok := _c.mutation.Resolution(); !ok {
 		return &ValidationError{Name: "resolution", err: errors.New(`ent: missing required field "Rollup.resolution"`)}
@@ -206,6 +227,10 @@ func (_c *RollupCreate) createSpec() (*Rollup, *sqlgraph.CreateSpec) {
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
+	}
+	if value, ok := _c.mutation.Region(); ok {
+		_spec.SetField(rollup.FieldRegion, field.TypeString, value)
+		_node.Region = value
 	}
 	if value, ok := _c.mutation.Resolution(); ok {
 		_spec.SetField(rollup.FieldResolution, field.TypeEnum, value)
@@ -317,6 +342,18 @@ func (u *RollupUpsert) SetEndpointID(v int) *RollupUpsert {
 // UpdateEndpointID sets the "endpoint_id" field to the value that was provided on create.
 func (u *RollupUpsert) UpdateEndpointID() *RollupUpsert {
 	u.SetExcluded(rollup.FieldEndpointID)
+	return u
+}
+
+// SetRegion sets the "region" field.
+func (u *RollupUpsert) SetRegion(v string) *RollupUpsert {
+	u.Set(rollup.FieldRegion, v)
+	return u
+}
+
+// UpdateRegion sets the "region" field to the value that was provided on create.
+func (u *RollupUpsert) UpdateRegion() *RollupUpsert {
+	u.SetExcluded(rollup.FieldRegion)
 	return u
 }
 
@@ -511,6 +548,20 @@ func (u *RollupUpsertOne) SetEndpointID(v int) *RollupUpsertOne {
 func (u *RollupUpsertOne) UpdateEndpointID() *RollupUpsertOne {
 	return u.Update(func(s *RollupUpsert) {
 		s.UpdateEndpointID()
+	})
+}
+
+// SetRegion sets the "region" field.
+func (u *RollupUpsertOne) SetRegion(v string) *RollupUpsertOne {
+	return u.Update(func(s *RollupUpsert) {
+		s.SetRegion(v)
+	})
+}
+
+// UpdateRegion sets the "region" field to the value that was provided on create.
+func (u *RollupUpsertOne) UpdateRegion() *RollupUpsertOne {
+	return u.Update(func(s *RollupUpsert) {
+		s.UpdateRegion()
 	})
 }
 
@@ -893,6 +944,20 @@ func (u *RollupUpsertBulk) SetEndpointID(v int) *RollupUpsertBulk {
 func (u *RollupUpsertBulk) UpdateEndpointID() *RollupUpsertBulk {
 	return u.Update(func(s *RollupUpsert) {
 		s.UpdateEndpointID()
+	})
+}
+
+// SetRegion sets the "region" field.
+func (u *RollupUpsertBulk) SetRegion(v string) *RollupUpsertBulk {
+	return u.Update(func(s *RollupUpsert) {
+		s.SetRegion(v)
+	})
+}
+
+// UpdateRegion sets the "region" field to the value that was provided on create.
+func (u *RollupUpsertBulk) UpdateRegion() *RollupUpsertBulk {
+	return u.Update(func(s *RollupUpsert) {
+		s.UpdateRegion()
 	})
 }
 

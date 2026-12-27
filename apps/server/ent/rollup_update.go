@@ -44,6 +44,20 @@ func (_u *RollupUpdate) SetNillableEndpointID(v *int) *RollupUpdate {
 	return _u
 }
 
+// SetRegion sets the "region" field.
+func (_u *RollupUpdate) SetRegion(v string) *RollupUpdate {
+	_u.mutation.SetRegion(v)
+	return _u
+}
+
+// SetNillableRegion sets the "region" field if the given value is not nil.
+func (_u *RollupUpdate) SetNillableRegion(v *string) *RollupUpdate {
+	if v != nil {
+		_u.SetRegion(*v)
+	}
+	return _u
+}
+
 // SetResolution sets the "resolution" field.
 func (_u *RollupUpdate) SetResolution(v rollup.Resolution) *RollupUpdate {
 	_u.mutation.SetResolution(v)
@@ -272,6 +286,9 @@ func (_u *RollupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.Region(); ok {
+		_spec.SetField(rollup.FieldRegion, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.Resolution(); ok {
 		_spec.SetField(rollup.FieldResolution, field.TypeEnum, value)
 	}
@@ -375,6 +392,20 @@ func (_u *RollupUpdateOne) SetEndpointID(v int) *RollupUpdateOne {
 func (_u *RollupUpdateOne) SetNillableEndpointID(v *int) *RollupUpdateOne {
 	if v != nil {
 		_u.SetEndpointID(*v)
+	}
+	return _u
+}
+
+// SetRegion sets the "region" field.
+func (_u *RollupUpdateOne) SetRegion(v string) *RollupUpdateOne {
+	_u.mutation.SetRegion(v)
+	return _u
+}
+
+// SetNillableRegion sets the "region" field if the given value is not nil.
+func (_u *RollupUpdateOne) SetNillableRegion(v *string) *RollupUpdateOne {
+	if v != nil {
+		_u.SetRegion(*v)
 	}
 	return _u
 }
@@ -636,6 +667,9 @@ func (_u *RollupUpdateOne) sqlSave(ctx context.Context) (_node *Rollup, err erro
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.Region(); ok {
+		_spec.SetField(rollup.FieldRegion, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Resolution(); ok {
 		_spec.SetField(rollup.FieldResolution, field.TypeEnum, value)

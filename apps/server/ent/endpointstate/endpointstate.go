@@ -19,12 +19,6 @@ const (
 	FieldEndpointID = "endpoint_id"
 	// FieldStatus holds the string denoting the status field in the database.
 	FieldStatus = "status"
-	// FieldVersion holds the string denoting the version field in the database.
-	FieldVersion = "version"
-	// FieldConsecutiveFailures holds the string denoting the consecutive_failures field in the database.
-	FieldConsecutiveFailures = "consecutive_failures"
-	// FieldConsecutiveSuccesses holds the string denoting the consecutive_successes field in the database.
-	FieldConsecutiveSuccesses = "consecutive_successes"
 	// FieldLastCheckedAt holds the string denoting the last_checked_at field in the database.
 	FieldLastCheckedAt = "last_checked_at"
 	// FieldLastResponseTimeMs holds the string denoting the last_response_time_ms field in the database.
@@ -35,8 +29,8 @@ const (
 	FieldChangedAt = "changed_at"
 	// FieldTriggeredAlerts holds the string denoting the triggered_alerts field in the database.
 	FieldTriggeredAlerts = "triggered_alerts"
-	// FieldMaintenance holds the string denoting the maintenance field in the database.
-	FieldMaintenance = "maintenance"
+	// FieldAwaitedRegions holds the string denoting the awaited_regions field in the database.
+	FieldAwaitedRegions = "awaited_regions"
 	// EdgeEndpoint holds the string denoting the endpoint edge name in mutations.
 	EdgeEndpoint = "endpoint"
 	// Table holds the table name of the endpointstate in the database.
@@ -55,15 +49,12 @@ var Columns = []string{
 	FieldID,
 	FieldEndpointID,
 	FieldStatus,
-	FieldVersion,
-	FieldConsecutiveFailures,
-	FieldConsecutiveSuccesses,
 	FieldLastCheckedAt,
 	FieldLastResponseTimeMs,
 	FieldLastError,
 	FieldChangedAt,
 	FieldTriggeredAlerts,
-	FieldMaintenance,
+	FieldAwaitedRegions,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -77,20 +68,12 @@ func ValidColumn(column string) bool {
 }
 
 var (
-	// DefaultVersion holds the default value on creation for the "version" field.
-	DefaultVersion int64
-	// DefaultConsecutiveFailures holds the default value on creation for the "consecutive_failures" field.
-	DefaultConsecutiveFailures int
-	// DefaultConsecutiveSuccesses holds the default value on creation for the "consecutive_successes" field.
-	DefaultConsecutiveSuccesses int
 	// DefaultLastResponseTimeMs holds the default value on creation for the "last_response_time_ms" field.
 	DefaultLastResponseTimeMs int64
 	// DefaultLastError holds the default value on creation for the "last_error" field.
 	DefaultLastError string
 	// DefaultChangedAt holds the default value on creation for the "changed_at" field.
 	DefaultChangedAt func() time.Time
-	// DefaultMaintenance holds the default value on creation for the "maintenance" field.
-	DefaultMaintenance bool
 )
 
 // Status defines the type for the "status" enum field.
@@ -138,21 +121,6 @@ func ByStatus(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldStatus, opts...).ToFunc()
 }
 
-// ByVersion orders the results by the version field.
-func ByVersion(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldVersion, opts...).ToFunc()
-}
-
-// ByConsecutiveFailures orders the results by the consecutive_failures field.
-func ByConsecutiveFailures(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldConsecutiveFailures, opts...).ToFunc()
-}
-
-// ByConsecutiveSuccesses orders the results by the consecutive_successes field.
-func ByConsecutiveSuccesses(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldConsecutiveSuccesses, opts...).ToFunc()
-}
-
 // ByLastCheckedAt orders the results by the last_checked_at field.
 func ByLastCheckedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLastCheckedAt, opts...).ToFunc()
@@ -171,11 +139,6 @@ func ByLastError(opts ...sql.OrderTermOption) OrderOption {
 // ByChangedAt orders the results by the changed_at field.
 func ByChangedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldChangedAt, opts...).ToFunc()
-}
-
-// ByMaintenance orders the results by the maintenance field.
-func ByMaintenance(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldMaintenance, opts...).ToFunc()
 }
 
 // ByEndpointField orders the results by endpoint field.

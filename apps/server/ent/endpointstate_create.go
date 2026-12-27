@@ -43,48 +43,6 @@ func (_c *EndpointStateCreate) SetNillableStatus(v *endpointstate.Status) *Endpo
 	return _c
 }
 
-// SetVersion sets the "version" field.
-func (_c *EndpointStateCreate) SetVersion(v int64) *EndpointStateCreate {
-	_c.mutation.SetVersion(v)
-	return _c
-}
-
-// SetNillableVersion sets the "version" field if the given value is not nil.
-func (_c *EndpointStateCreate) SetNillableVersion(v *int64) *EndpointStateCreate {
-	if v != nil {
-		_c.SetVersion(*v)
-	}
-	return _c
-}
-
-// SetConsecutiveFailures sets the "consecutive_failures" field.
-func (_c *EndpointStateCreate) SetConsecutiveFailures(v int) *EndpointStateCreate {
-	_c.mutation.SetConsecutiveFailures(v)
-	return _c
-}
-
-// SetNillableConsecutiveFailures sets the "consecutive_failures" field if the given value is not nil.
-func (_c *EndpointStateCreate) SetNillableConsecutiveFailures(v *int) *EndpointStateCreate {
-	if v != nil {
-		_c.SetConsecutiveFailures(*v)
-	}
-	return _c
-}
-
-// SetConsecutiveSuccesses sets the "consecutive_successes" field.
-func (_c *EndpointStateCreate) SetConsecutiveSuccesses(v int) *EndpointStateCreate {
-	_c.mutation.SetConsecutiveSuccesses(v)
-	return _c
-}
-
-// SetNillableConsecutiveSuccesses sets the "consecutive_successes" field if the given value is not nil.
-func (_c *EndpointStateCreate) SetNillableConsecutiveSuccesses(v *int) *EndpointStateCreate {
-	if v != nil {
-		_c.SetConsecutiveSuccesses(*v)
-	}
-	return _c
-}
-
 // SetLastCheckedAt sets the "last_checked_at" field.
 func (_c *EndpointStateCreate) SetLastCheckedAt(v time.Time) *EndpointStateCreate {
 	_c.mutation.SetLastCheckedAt(v)
@@ -147,17 +105,9 @@ func (_c *EndpointStateCreate) SetTriggeredAlerts(v []bool) *EndpointStateCreate
 	return _c
 }
 
-// SetMaintenance sets the "maintenance" field.
-func (_c *EndpointStateCreate) SetMaintenance(v bool) *EndpointStateCreate {
-	_c.mutation.SetMaintenance(v)
-	return _c
-}
-
-// SetNillableMaintenance sets the "maintenance" field if the given value is not nil.
-func (_c *EndpointStateCreate) SetNillableMaintenance(v *bool) *EndpointStateCreate {
-	if v != nil {
-		_c.SetMaintenance(*v)
-	}
+// SetAwaitedRegions sets the "awaited_regions" field.
+func (_c *EndpointStateCreate) SetAwaitedRegions(v map[string]time.Time) *EndpointStateCreate {
+	_c.mutation.SetAwaitedRegions(v)
 	return _c
 }
 
@@ -205,18 +155,6 @@ func (_c *EndpointStateCreate) defaults() {
 		v := endpointstate.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
-	if _, ok := _c.mutation.Version(); !ok {
-		v := endpointstate.DefaultVersion
-		_c.mutation.SetVersion(v)
-	}
-	if _, ok := _c.mutation.ConsecutiveFailures(); !ok {
-		v := endpointstate.DefaultConsecutiveFailures
-		_c.mutation.SetConsecutiveFailures(v)
-	}
-	if _, ok := _c.mutation.ConsecutiveSuccesses(); !ok {
-		v := endpointstate.DefaultConsecutiveSuccesses
-		_c.mutation.SetConsecutiveSuccesses(v)
-	}
 	if _, ok := _c.mutation.LastResponseTimeMs(); !ok {
 		v := endpointstate.DefaultLastResponseTimeMs
 		_c.mutation.SetLastResponseTimeMs(v)
@@ -228,10 +166,6 @@ func (_c *EndpointStateCreate) defaults() {
 	if _, ok := _c.mutation.ChangedAt(); !ok {
 		v := endpointstate.DefaultChangedAt()
 		_c.mutation.SetChangedAt(v)
-	}
-	if _, ok := _c.mutation.Maintenance(); !ok {
-		v := endpointstate.DefaultMaintenance
-		_c.mutation.SetMaintenance(v)
 	}
 }
 
@@ -248,15 +182,6 @@ func (_c *EndpointStateCreate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "EndpointState.status": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.Version(); !ok {
-		return &ValidationError{Name: "version", err: errors.New(`ent: missing required field "EndpointState.version"`)}
-	}
-	if _, ok := _c.mutation.ConsecutiveFailures(); !ok {
-		return &ValidationError{Name: "consecutive_failures", err: errors.New(`ent: missing required field "EndpointState.consecutive_failures"`)}
-	}
-	if _, ok := _c.mutation.ConsecutiveSuccesses(); !ok {
-		return &ValidationError{Name: "consecutive_successes", err: errors.New(`ent: missing required field "EndpointState.consecutive_successes"`)}
-	}
 	if _, ok := _c.mutation.LastResponseTimeMs(); !ok {
 		return &ValidationError{Name: "last_response_time_ms", err: errors.New(`ent: missing required field "EndpointState.last_response_time_ms"`)}
 	}
@@ -265,9 +190,6 @@ func (_c *EndpointStateCreate) check() error {
 	}
 	if _, ok := _c.mutation.ChangedAt(); !ok {
 		return &ValidationError{Name: "changed_at", err: errors.New(`ent: missing required field "EndpointState.changed_at"`)}
-	}
-	if _, ok := _c.mutation.Maintenance(); !ok {
-		return &ValidationError{Name: "maintenance", err: errors.New(`ent: missing required field "EndpointState.maintenance"`)}
 	}
 	if len(_c.mutation.EndpointIDs()) == 0 {
 		return &ValidationError{Name: "endpoint", err: errors.New(`ent: missing required edge "EndpointState.endpoint"`)}
@@ -303,18 +225,6 @@ func (_c *EndpointStateCreate) createSpec() (*EndpointState, *sqlgraph.CreateSpe
 		_spec.SetField(endpointstate.FieldStatus, field.TypeEnum, value)
 		_node.Status = value
 	}
-	if value, ok := _c.mutation.Version(); ok {
-		_spec.SetField(endpointstate.FieldVersion, field.TypeInt64, value)
-		_node.Version = value
-	}
-	if value, ok := _c.mutation.ConsecutiveFailures(); ok {
-		_spec.SetField(endpointstate.FieldConsecutiveFailures, field.TypeInt, value)
-		_node.ConsecutiveFailures = value
-	}
-	if value, ok := _c.mutation.ConsecutiveSuccesses(); ok {
-		_spec.SetField(endpointstate.FieldConsecutiveSuccesses, field.TypeInt, value)
-		_node.ConsecutiveSuccesses = value
-	}
 	if value, ok := _c.mutation.LastCheckedAt(); ok {
 		_spec.SetField(endpointstate.FieldLastCheckedAt, field.TypeTime, value)
 		_node.LastCheckedAt = &value
@@ -335,9 +245,9 @@ func (_c *EndpointStateCreate) createSpec() (*EndpointState, *sqlgraph.CreateSpe
 		_spec.SetField(endpointstate.FieldTriggeredAlerts, field.TypeJSON, value)
 		_node.TriggeredAlerts = value
 	}
-	if value, ok := _c.mutation.Maintenance(); ok {
-		_spec.SetField(endpointstate.FieldMaintenance, field.TypeBool, value)
-		_node.Maintenance = value
+	if value, ok := _c.mutation.AwaitedRegions(); ok {
+		_spec.SetField(endpointstate.FieldAwaitedRegions, field.TypeJSON, value)
+		_node.AwaitedRegions = value
 	}
 	if nodes := _c.mutation.EndpointIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -432,60 +342,6 @@ func (u *EndpointStateUpsert) UpdateStatus() *EndpointStateUpsert {
 	return u
 }
 
-// SetVersion sets the "version" field.
-func (u *EndpointStateUpsert) SetVersion(v int64) *EndpointStateUpsert {
-	u.Set(endpointstate.FieldVersion, v)
-	return u
-}
-
-// UpdateVersion sets the "version" field to the value that was provided on create.
-func (u *EndpointStateUpsert) UpdateVersion() *EndpointStateUpsert {
-	u.SetExcluded(endpointstate.FieldVersion)
-	return u
-}
-
-// AddVersion adds v to the "version" field.
-func (u *EndpointStateUpsert) AddVersion(v int64) *EndpointStateUpsert {
-	u.Add(endpointstate.FieldVersion, v)
-	return u
-}
-
-// SetConsecutiveFailures sets the "consecutive_failures" field.
-func (u *EndpointStateUpsert) SetConsecutiveFailures(v int) *EndpointStateUpsert {
-	u.Set(endpointstate.FieldConsecutiveFailures, v)
-	return u
-}
-
-// UpdateConsecutiveFailures sets the "consecutive_failures" field to the value that was provided on create.
-func (u *EndpointStateUpsert) UpdateConsecutiveFailures() *EndpointStateUpsert {
-	u.SetExcluded(endpointstate.FieldConsecutiveFailures)
-	return u
-}
-
-// AddConsecutiveFailures adds v to the "consecutive_failures" field.
-func (u *EndpointStateUpsert) AddConsecutiveFailures(v int) *EndpointStateUpsert {
-	u.Add(endpointstate.FieldConsecutiveFailures, v)
-	return u
-}
-
-// SetConsecutiveSuccesses sets the "consecutive_successes" field.
-func (u *EndpointStateUpsert) SetConsecutiveSuccesses(v int) *EndpointStateUpsert {
-	u.Set(endpointstate.FieldConsecutiveSuccesses, v)
-	return u
-}
-
-// UpdateConsecutiveSuccesses sets the "consecutive_successes" field to the value that was provided on create.
-func (u *EndpointStateUpsert) UpdateConsecutiveSuccesses() *EndpointStateUpsert {
-	u.SetExcluded(endpointstate.FieldConsecutiveSuccesses)
-	return u
-}
-
-// AddConsecutiveSuccesses adds v to the "consecutive_successes" field.
-func (u *EndpointStateUpsert) AddConsecutiveSuccesses(v int) *EndpointStateUpsert {
-	u.Add(endpointstate.FieldConsecutiveSuccesses, v)
-	return u
-}
-
 // SetLastCheckedAt sets the "last_checked_at" field.
 func (u *EndpointStateUpsert) SetLastCheckedAt(v time.Time) *EndpointStateUpsert {
 	u.Set(endpointstate.FieldLastCheckedAt, v)
@@ -564,15 +420,21 @@ func (u *EndpointStateUpsert) ClearTriggeredAlerts() *EndpointStateUpsert {
 	return u
 }
 
-// SetMaintenance sets the "maintenance" field.
-func (u *EndpointStateUpsert) SetMaintenance(v bool) *EndpointStateUpsert {
-	u.Set(endpointstate.FieldMaintenance, v)
+// SetAwaitedRegions sets the "awaited_regions" field.
+func (u *EndpointStateUpsert) SetAwaitedRegions(v map[string]time.Time) *EndpointStateUpsert {
+	u.Set(endpointstate.FieldAwaitedRegions, v)
 	return u
 }
 
-// UpdateMaintenance sets the "maintenance" field to the value that was provided on create.
-func (u *EndpointStateUpsert) UpdateMaintenance() *EndpointStateUpsert {
-	u.SetExcluded(endpointstate.FieldMaintenance)
+// UpdateAwaitedRegions sets the "awaited_regions" field to the value that was provided on create.
+func (u *EndpointStateUpsert) UpdateAwaitedRegions() *EndpointStateUpsert {
+	u.SetExcluded(endpointstate.FieldAwaitedRegions)
+	return u
+}
+
+// ClearAwaitedRegions clears the value of the "awaited_regions" field.
+func (u *EndpointStateUpsert) ClearAwaitedRegions() *EndpointStateUpsert {
+	u.SetNull(endpointstate.FieldAwaitedRegions)
 	return u
 }
 
@@ -641,69 +503,6 @@ func (u *EndpointStateUpsertOne) SetStatus(v endpointstate.Status) *EndpointStat
 func (u *EndpointStateUpsertOne) UpdateStatus() *EndpointStateUpsertOne {
 	return u.Update(func(s *EndpointStateUpsert) {
 		s.UpdateStatus()
-	})
-}
-
-// SetVersion sets the "version" field.
-func (u *EndpointStateUpsertOne) SetVersion(v int64) *EndpointStateUpsertOne {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.SetVersion(v)
-	})
-}
-
-// AddVersion adds v to the "version" field.
-func (u *EndpointStateUpsertOne) AddVersion(v int64) *EndpointStateUpsertOne {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.AddVersion(v)
-	})
-}
-
-// UpdateVersion sets the "version" field to the value that was provided on create.
-func (u *EndpointStateUpsertOne) UpdateVersion() *EndpointStateUpsertOne {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.UpdateVersion()
-	})
-}
-
-// SetConsecutiveFailures sets the "consecutive_failures" field.
-func (u *EndpointStateUpsertOne) SetConsecutiveFailures(v int) *EndpointStateUpsertOne {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.SetConsecutiveFailures(v)
-	})
-}
-
-// AddConsecutiveFailures adds v to the "consecutive_failures" field.
-func (u *EndpointStateUpsertOne) AddConsecutiveFailures(v int) *EndpointStateUpsertOne {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.AddConsecutiveFailures(v)
-	})
-}
-
-// UpdateConsecutiveFailures sets the "consecutive_failures" field to the value that was provided on create.
-func (u *EndpointStateUpsertOne) UpdateConsecutiveFailures() *EndpointStateUpsertOne {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.UpdateConsecutiveFailures()
-	})
-}
-
-// SetConsecutiveSuccesses sets the "consecutive_successes" field.
-func (u *EndpointStateUpsertOne) SetConsecutiveSuccesses(v int) *EndpointStateUpsertOne {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.SetConsecutiveSuccesses(v)
-	})
-}
-
-// AddConsecutiveSuccesses adds v to the "consecutive_successes" field.
-func (u *EndpointStateUpsertOne) AddConsecutiveSuccesses(v int) *EndpointStateUpsertOne {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.AddConsecutiveSuccesses(v)
-	})
-}
-
-// UpdateConsecutiveSuccesses sets the "consecutive_successes" field to the value that was provided on create.
-func (u *EndpointStateUpsertOne) UpdateConsecutiveSuccesses() *EndpointStateUpsertOne {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.UpdateConsecutiveSuccesses()
 	})
 }
 
@@ -798,17 +597,24 @@ func (u *EndpointStateUpsertOne) ClearTriggeredAlerts() *EndpointStateUpsertOne 
 	})
 }
 
-// SetMaintenance sets the "maintenance" field.
-func (u *EndpointStateUpsertOne) SetMaintenance(v bool) *EndpointStateUpsertOne {
+// SetAwaitedRegions sets the "awaited_regions" field.
+func (u *EndpointStateUpsertOne) SetAwaitedRegions(v map[string]time.Time) *EndpointStateUpsertOne {
 	return u.Update(func(s *EndpointStateUpsert) {
-		s.SetMaintenance(v)
+		s.SetAwaitedRegions(v)
 	})
 }
 
-// UpdateMaintenance sets the "maintenance" field to the value that was provided on create.
-func (u *EndpointStateUpsertOne) UpdateMaintenance() *EndpointStateUpsertOne {
+// UpdateAwaitedRegions sets the "awaited_regions" field to the value that was provided on create.
+func (u *EndpointStateUpsertOne) UpdateAwaitedRegions() *EndpointStateUpsertOne {
 	return u.Update(func(s *EndpointStateUpsert) {
-		s.UpdateMaintenance()
+		s.UpdateAwaitedRegions()
+	})
+}
+
+// ClearAwaitedRegions clears the value of the "awaited_regions" field.
+func (u *EndpointStateUpsertOne) ClearAwaitedRegions() *EndpointStateUpsertOne {
+	return u.Update(func(s *EndpointStateUpsert) {
+		s.ClearAwaitedRegions()
 	})
 }
 
@@ -1044,69 +850,6 @@ func (u *EndpointStateUpsertBulk) UpdateStatus() *EndpointStateUpsertBulk {
 	})
 }
 
-// SetVersion sets the "version" field.
-func (u *EndpointStateUpsertBulk) SetVersion(v int64) *EndpointStateUpsertBulk {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.SetVersion(v)
-	})
-}
-
-// AddVersion adds v to the "version" field.
-func (u *EndpointStateUpsertBulk) AddVersion(v int64) *EndpointStateUpsertBulk {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.AddVersion(v)
-	})
-}
-
-// UpdateVersion sets the "version" field to the value that was provided on create.
-func (u *EndpointStateUpsertBulk) UpdateVersion() *EndpointStateUpsertBulk {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.UpdateVersion()
-	})
-}
-
-// SetConsecutiveFailures sets the "consecutive_failures" field.
-func (u *EndpointStateUpsertBulk) SetConsecutiveFailures(v int) *EndpointStateUpsertBulk {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.SetConsecutiveFailures(v)
-	})
-}
-
-// AddConsecutiveFailures adds v to the "consecutive_failures" field.
-func (u *EndpointStateUpsertBulk) AddConsecutiveFailures(v int) *EndpointStateUpsertBulk {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.AddConsecutiveFailures(v)
-	})
-}
-
-// UpdateConsecutiveFailures sets the "consecutive_failures" field to the value that was provided on create.
-func (u *EndpointStateUpsertBulk) UpdateConsecutiveFailures() *EndpointStateUpsertBulk {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.UpdateConsecutiveFailures()
-	})
-}
-
-// SetConsecutiveSuccesses sets the "consecutive_successes" field.
-func (u *EndpointStateUpsertBulk) SetConsecutiveSuccesses(v int) *EndpointStateUpsertBulk {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.SetConsecutiveSuccesses(v)
-	})
-}
-
-// AddConsecutiveSuccesses adds v to the "consecutive_successes" field.
-func (u *EndpointStateUpsertBulk) AddConsecutiveSuccesses(v int) *EndpointStateUpsertBulk {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.AddConsecutiveSuccesses(v)
-	})
-}
-
-// UpdateConsecutiveSuccesses sets the "consecutive_successes" field to the value that was provided on create.
-func (u *EndpointStateUpsertBulk) UpdateConsecutiveSuccesses() *EndpointStateUpsertBulk {
-	return u.Update(func(s *EndpointStateUpsert) {
-		s.UpdateConsecutiveSuccesses()
-	})
-}
-
 // SetLastCheckedAt sets the "last_checked_at" field.
 func (u *EndpointStateUpsertBulk) SetLastCheckedAt(v time.Time) *EndpointStateUpsertBulk {
 	return u.Update(func(s *EndpointStateUpsert) {
@@ -1198,17 +941,24 @@ func (u *EndpointStateUpsertBulk) ClearTriggeredAlerts() *EndpointStateUpsertBul
 	})
 }
 
-// SetMaintenance sets the "maintenance" field.
-func (u *EndpointStateUpsertBulk) SetMaintenance(v bool) *EndpointStateUpsertBulk {
+// SetAwaitedRegions sets the "awaited_regions" field.
+func (u *EndpointStateUpsertBulk) SetAwaitedRegions(v map[string]time.Time) *EndpointStateUpsertBulk {
 	return u.Update(func(s *EndpointStateUpsert) {
-		s.SetMaintenance(v)
+		s.SetAwaitedRegions(v)
 	})
 }
 
-// UpdateMaintenance sets the "maintenance" field to the value that was provided on create.
-func (u *EndpointStateUpsertBulk) UpdateMaintenance() *EndpointStateUpsertBulk {
+// UpdateAwaitedRegions sets the "awaited_regions" field to the value that was provided on create.
+func (u *EndpointStateUpsertBulk) UpdateAwaitedRegions() *EndpointStateUpsertBulk {
 	return u.Update(func(s *EndpointStateUpsert) {
-		s.UpdateMaintenance()
+		s.UpdateAwaitedRegions()
+	})
+}
+
+// ClearAwaitedRegions clears the value of the "awaited_regions" field.
+func (u *EndpointStateUpsertBulk) ClearAwaitedRegions() *EndpointStateUpsertBulk {
+	return u.Update(func(s *EndpointStateUpsert) {
+		s.ClearAwaitedRegions()
 	})
 }
 

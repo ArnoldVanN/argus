@@ -52,6 +52,8 @@ type Endpoint struct {
 type EndpointEdges struct {
 	// State holds the value of the state edge.
 	State *EndpointState `json:"state,omitempty"`
+	// RegionStates holds the value of the region_states edge.
+	RegionStates []*RegionState `json:"region_states,omitempty"`
 	// Results holds the value of the results edge.
 	Results []*Result `json:"results,omitempty"`
 	// Rollups holds the value of the rollups edge.
@@ -60,7 +62,7 @@ type EndpointEdges struct {
 	Notifications []*Notification `json:"notifications,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [4]bool
+	loadedTypes [5]bool
 }
 
 // StateOrErr returns the State value or an error if the edge
@@ -74,10 +76,19 @@ func (e EndpointEdges) StateOrErr() (*EndpointState, error) {
 	return nil, &NotLoadedError{edge: "state"}
 }
 
+// RegionStatesOrErr returns the RegionStates value or an error if the edge
+// was not loaded in eager-loading.
+func (e EndpointEdges) RegionStatesOrErr() ([]*RegionState, error) {
+	if e.loadedTypes[1] {
+		return e.RegionStates, nil
+	}
+	return nil, &NotLoadedError{edge: "region_states"}
+}
+
 // ResultsOrErr returns the Results value or an error if the edge
 // was not loaded in eager-loading.
 func (e EndpointEdges) ResultsOrErr() ([]*Result, error) {
-	if e.loadedTypes[1] {
+	if e.loadedTypes[2] {
 		return e.Results, nil
 	}
 	return nil, &NotLoadedError{edge: "results"}
@@ -86,7 +97,7 @@ func (e EndpointEdges) ResultsOrErr() ([]*Result, error) {
 // RollupsOrErr returns the Rollups value or an error if the edge
 // was not loaded in eager-loading.
 func (e EndpointEdges) RollupsOrErr() ([]*Rollup, error) {
-	if e.loadedTypes[2] {
+	if e.loadedTypes[3] {
 		return e.Rollups, nil
 	}
 	return nil, &NotLoadedError{edge: "rollups"}
@@ -95,7 +106,7 @@ func (e EndpointEdges) RollupsOrErr() ([]*Rollup, error) {
 // NotificationsOrErr returns the Notifications value or an error if the edge
 // was not loaded in eager-loading.
 func (e EndpointEdges) NotificationsOrErr() ([]*Notification, error) {
-	if e.loadedTypes[3] {
+	if e.loadedTypes[4] {
 		return e.Notifications, nil
 	}
 	return nil, &NotLoadedError{edge: "notifications"}
@@ -226,6 +237,11 @@ func (_m *Endpoint) Value(name string) (ent.Value, error) {
 // QueryState queries the "state" edge of the Endpoint entity.
 func (_m *Endpoint) QueryState() *EndpointStateQuery {
 	return NewEndpointClient(_m.config).QueryState(_m)
+}
+
+// QueryRegionStates queries the "region_states" edge of the Endpoint entity.
+func (_m *Endpoint) QueryRegionStates() *RegionStateQuery {
+	return NewEndpointClient(_m.config).QueryRegionStates(_m)
 }
 
 // QueryResults queries the "results" edge of the Endpoint entity.

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"os"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -121,12 +122,20 @@ func (w *Worker) tick(ctx context.Context) error {
 	owned := map[string]*ent.Endpoint{}
 	for _, e := range eps {
 		ref := config.Ref(e.Site, e.Key)
-		if cluster.Owner(ref, live) == w.ID {
+		if cluster.Owner(ref, live) == w.ID && checkedAtHome(e) {
 			owned[ref] = e
 		}
 	}
 	w.reconcile(ctx, owned)
 	return nil
+}
+
+func checkedAtHome(e *ent.Endpoint) bool {
+	var spec config.Endpoint
+	if err := json.Unmarshal(e.Spec, &spec); err != nil {
+		return true // reconcile logs it
+	}
+	return slices.Contains(spec.CheckRegions(), config.HomeRegion)
 }
 
 func (w *Worker) reconcile(ctx context.Context, owned map[string]*ent.Endpoint) {
@@ -203,7 +212,7 @@ func (w *Worker) stopAll() {
 
 // runEndpoint checks once per slot. Slots are aligned to wall-clock time plus
 // a per-key offset, so whichever worker owns the endpoint checks at the same
-// moments and the (endpoint, slot) unique key catches overlap during handoff.
+// moments and the (endpoint, slot, region) unique key catches overlap during handoff.
 // scope is whose secrets spec's references resolve against, and guard
 // limits the addresses its checks connect to.
 func (w *Worker) runEndpoint(ctx context.Context, e *ent.Endpoint, spec *config.Endpoint, scope string, guard *netguard.Guard) {
@@ -222,7 +231,7 @@ func (w *Worker) runEndpoint(ctx context.Context, e *ent.Endpoint, spec *config.
 	// interval.
 	cur := slotOf(time.Now())
 	exists, err := w.DB.Ent.Result.Query().
-		Where(result.EndpointID(endpointID), result.Slot(cur)).Exist(ctx)
+		Where(result.EndpointID(endpointID), result.Slot(cur), result.Region(config.HomeRegion)).Exist(ctx)
 	if err == nil && !exists {
 		w.check(ctx, endpointID, spec, scope, guard, cur)
 	}
@@ -245,7 +254,7 @@ func (w *Worker) check(ctx context.Context, endpointID int, spec *config.Endpoin
 	if ctx.Err() != nil {
 		return // lost ownership mid-check; the new owner covers this slot
 	}
-	stored, err := w.Recorder.Record(ctx, endpointID, spec, slot, out)
+	stored, err := w.Recorder.Record(ctx, endpointID, spec, config.HomeRegion, slot, out)
 	if err != nil {
 		log.Error().Err(err).Str("endpoint", spec.Key).Msg("record result")
 		return

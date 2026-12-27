@@ -18,6 +18,7 @@ func (Rollup) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int64("id"),
 		field.Int("endpoint_id"),
+		field.String("region").Default("home"),
 		field.Enum("resolution").Values("5m", "1h", "1d"),
 		field.Time("bucket"),
 		field.Int64("checks"),
@@ -39,7 +40,7 @@ func (Rollup) Edges() []ent.Edge {
 
 func (Rollup) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("endpoint_id", "resolution", "bucket").Unique(),
+		index.Fields("endpoint_id", "resolution", "bucket", "region").Unique(),
 		index.Fields("resolution", "bucket"),
 	}
 }

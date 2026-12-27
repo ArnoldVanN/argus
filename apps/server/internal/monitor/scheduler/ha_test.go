@@ -255,7 +255,7 @@ func TestPushHA(t *testing.T) {
 	rec := &recordingNotifier{events: map[string][]notify.Kind{}}
 	pinger := &Recorder{DB: d}
 	pingAt := time.Now()
-	if _, err := pinger.Record(ctx, ep.ID, &spec, pingAt.UnixMilli(), checker.Outcome{CheckedAt: pingAt, Success: true}); err != nil {
+	if _, err := pinger.Record(ctx, ep.ID, &spec, config.HomeRegion, pingAt.UnixMilli(), checker.Outcome{CheckedAt: pingAt, Success: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -274,7 +274,7 @@ func TestPushHA(t *testing.T) {
 
 	// A ping brings it back.
 	now := time.Now()
-	if _, err := pinger.Record(ctx, ep.ID, &spec, now.UnixMilli(), checker.Outcome{CheckedAt: now, Success: true}); err != nil {
+	if _, err := pinger.Record(ctx, ep.ID, &spec, config.HomeRegion, now.UnixMilli(), checker.Outcome{CheckedAt: now, Success: true}); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(time.Second) // let the dispatchers send the resolved alert

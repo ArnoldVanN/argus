@@ -79,6 +79,9 @@ const endpointFields = z.object({
   conditions: z.string(),
   failureThreshold: requiredCount,
   successThreshold: requiredCount,
+  // Not editable in the form yet, only kept when an endpoint is saved.
+  regions: z.array(z.string()),
+  quorum: z.number(),
   proxy: z.string(),
   dnsResolver: z.string(),
   tlsCertFile: z.string(),
@@ -174,6 +177,8 @@ export const emptyEndpoint: EndpointFields = {
   conditions: "[STATUS] == 200",
   failureThreshold: "1",
   successThreshold: "1",
+  regions: [],
+  quorum: 0,
   proxy: "",
   dnsResolver: "",
   tlsCertFile: "",
@@ -209,6 +214,8 @@ export function endpointToFields(e: Endpoint): EndpointFields {
     conditions: e.conditions.join("\n"),
     failureThreshold: countText(e.failureThreshold),
     successThreshold: countText(e.successThreshold),
+    regions: e.regions,
+    quorum: e.quorum,
     proxy: e.client?.proxy ?? "",
     dnsResolver: e.client?.dnsResolver ?? "",
     tlsCertFile: e.client?.tls?.certFile ?? "",
@@ -262,6 +269,8 @@ export function fieldsToEndpoint(f: EndpointFields): Endpoint {
     conditions: push ? [] : lines(f.conditions),
     failureThreshold: parseCount("Failure threshold", f.failureThreshold),
     successThreshold: parseCount("Success threshold", f.successThreshold),
+    regions: push ? [] : f.regions,
+    quorum: push ? 0 : f.quorum,
     client:
       push || !(client.proxy || client.dnsResolver || client.tls || client.ssh)
         ? undefined

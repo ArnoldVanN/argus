@@ -109,7 +109,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The slot is the ping's millisecond: each ping is its own result.
-	if _, err := h.Recorder.Record(r.Context(), e.ID, spec, out.CheckedAt.UnixMilli(), out); err != nil {
+	if _, err := h.Recorder.Record(r.Context(), e.ID, spec, config.HomeRegion, out.CheckedAt.UnixMilli(), out); err != nil {
 		log.Error().Err(err).Str("endpoint", key).Msg("record ping")
 		http.Error(w, "could not record ping", http.StatusInternalServerError)
 		return

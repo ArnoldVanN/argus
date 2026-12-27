@@ -20,6 +20,8 @@ type Rollup struct {
 	ID int64 `json:"id,omitempty"`
 	// EndpointID holds the value of the "endpoint_id" field.
 	EndpointID int `json:"endpoint_id,omitempty"`
+	// Region holds the value of the "region" field.
+	Region string `json:"region,omitempty"`
 	// Resolution holds the value of the "resolution" field.
 	Resolution rollup.Resolution `json:"resolution,omitempty"`
 	// Bucket holds the value of the "bucket" field.
@@ -69,7 +71,7 @@ func (*Rollup) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case rollup.FieldID, rollup.FieldEndpointID, rollup.FieldChecks, rollup.FieldSuccesses, rollup.FieldMaintenance, rollup.FieldRtSumMs, rollup.FieldRtMinMs, rollup.FieldRtMaxMs:
 			values[i] = new(sql.NullInt64)
-		case rollup.FieldResolution:
+		case rollup.FieldRegion, rollup.FieldResolution:
 			values[i] = new(sql.NullString)
 		case rollup.FieldBucket:
 			values[i] = new(sql.NullTime)
@@ -99,6 +101,12 @@ func (_m *Rollup) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field endpoint_id", values[i])
 			} else if value.Valid {
 				_m.EndpointID = int(value.Int64)
+			}
+		case rollup.FieldRegion:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field region", values[i])
+			} else if value.Valid {
+				_m.Region = value.String
 			}
 		case rollup.FieldResolution:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -191,6 +199,9 @@ func (_m *Rollup) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("endpoint_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.EndpointID))
+	builder.WriteString(", ")
+	builder.WriteString("region=")
+	builder.WriteString(_m.Region)
 	builder.WriteString(", ")
 	builder.WriteString("resolution=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Resolution))

@@ -65,6 +65,11 @@ func Slot(v int64) predicate.Result {
 	return predicate.Result(sql.FieldEQ(FieldSlot, v))
 }
 
+// Region applies equality check predicate on the "region" field. It's identical to RegionEQ.
+func Region(v string) predicate.Result {
+	return predicate.Result(sql.FieldEQ(FieldRegion, v))
+}
+
 // CheckedAt applies equality check predicate on the "checked_at" field. It's identical to CheckedAtEQ.
 func CheckedAt(v time.Time) predicate.Result {
 	return predicate.Result(sql.FieldEQ(FieldCheckedAt, v))
@@ -148,6 +153,71 @@ func SlotLT(v int64) predicate.Result {
 // SlotLTE applies the LTE predicate on the "slot" field.
 func SlotLTE(v int64) predicate.Result {
 	return predicate.Result(sql.FieldLTE(FieldSlot, v))
+}
+
+// RegionEQ applies the EQ predicate on the "region" field.
+func RegionEQ(v string) predicate.Result {
+	return predicate.Result(sql.FieldEQ(FieldRegion, v))
+}
+
+// RegionNEQ applies the NEQ predicate on the "region" field.
+func RegionNEQ(v string) predicate.Result {
+	return predicate.Result(sql.FieldNEQ(FieldRegion, v))
+}
+
+// RegionIn applies the In predicate on the "region" field.
+func RegionIn(vs ...string) predicate.Result {
+	return predicate.Result(sql.FieldIn(FieldRegion, vs...))
+}
+
+// RegionNotIn applies the NotIn predicate on the "region" field.
+func RegionNotIn(vs ...string) predicate.Result {
+	return predicate.Result(sql.FieldNotIn(FieldRegion, vs...))
+}
+
+// RegionGT applies the GT predicate on the "region" field.
+func RegionGT(v string) predicate.Result {
+	return predicate.Result(sql.FieldGT(FieldRegion, v))
+}
+
+// RegionGTE applies the GTE predicate on the "region" field.
+func RegionGTE(v string) predicate.Result {
+	return predicate.Result(sql.FieldGTE(FieldRegion, v))
+}
+
+// RegionLT applies the LT predicate on the "region" field.
+func RegionLT(v string) predicate.Result {
+	return predicate.Result(sql.FieldLT(FieldRegion, v))
+}
+
+// RegionLTE applies the LTE predicate on the "region" field.
+func RegionLTE(v string) predicate.Result {
+	return predicate.Result(sql.FieldLTE(FieldRegion, v))
+}
+
+// RegionContains applies the Contains predicate on the "region" field.
+func RegionContains(v string) predicate.Result {
+	return predicate.Result(sql.FieldContains(FieldRegion, v))
+}
+
+// RegionHasPrefix applies the HasPrefix predicate on the "region" field.
+func RegionHasPrefix(v string) predicate.Result {
+	return predicate.Result(sql.FieldHasPrefix(FieldRegion, v))
+}
+
+// RegionHasSuffix applies the HasSuffix predicate on the "region" field.
+func RegionHasSuffix(v string) predicate.Result {
+	return predicate.Result(sql.FieldHasSuffix(FieldRegion, v))
+}
+
+// RegionEqualFold applies the EqualFold predicate on the "region" field.
+func RegionEqualFold(v string) predicate.Result {
+	return predicate.Result(sql.FieldEqualFold(FieldRegion, v))
+}
+
+// RegionContainsFold applies the ContainsFold predicate on the "region" field.
+func RegionContainsFold(v string) predicate.Result {
+	return predicate.Result(sql.FieldContainsFold(FieldRegion, v))
 }
 
 // CheckedAtEQ applies the EQ predicate on the "checked_at" field.

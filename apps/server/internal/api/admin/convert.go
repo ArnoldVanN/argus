@@ -29,6 +29,8 @@ func endpointFromProto(in *adminv1.Endpoint) config.Endpoint {
 		SuccessThreshold: int(in.SuccessThreshold),
 		Site:             in.Site,
 		Paused:           in.Paused,
+		Regions:          in.Regions,
+		Quorum:           int(in.Quorum),
 	}
 	if in.Disabled {
 		off := false
@@ -79,6 +81,8 @@ func endpointToProto(e config.Endpoint) *adminv1.Endpoint {
 		SuccessThreshold: int32(e.SuccessThreshold),
 		Site:             e.Site,
 		Paused:           e.Paused,
+		Regions:          e.Regions,
+		Quorum:           int32(e.Quorum),
 	}
 	if e.Grace != 0 {
 		out.Grace = durationpb.New(e.Grace.D())

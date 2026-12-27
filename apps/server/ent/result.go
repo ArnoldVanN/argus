@@ -24,6 +24,8 @@ type Result struct {
 	EndpointID int `json:"endpoint_id,omitempty"`
 	// Slot holds the value of the "slot" field.
 	Slot int64 `json:"slot,omitempty"`
+	// Where the check ran.
+	Region string `json:"region,omitempty"`
 	// CheckedAt holds the value of the "checked_at" field.
 	CheckedAt time.Time `json:"checked_at,omitempty"`
 	// Success holds the value of the "success" field.
@@ -73,7 +75,7 @@ func (*Result) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case result.FieldID, result.FieldEndpointID, result.FieldSlot, result.FieldResponseTimeMs:
 			values[i] = new(sql.NullInt64)
-		case result.FieldError:
+		case result.FieldRegion, result.FieldError:
 			values[i] = new(sql.NullString)
 		case result.FieldCheckedAt:
 			values[i] = new(sql.NullTime)
@@ -109,6 +111,12 @@ func (_m *Result) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field slot", values[i])
 			} else if value.Valid {
 				_m.Slot = value.Int64
+			}
+		case result.FieldRegion:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field region", values[i])
+			} else if value.Valid {
+				_m.Region = value.String
 			}
 		case result.FieldCheckedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -194,6 +202,9 @@ func (_m *Result) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("slot=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Slot))
+	builder.WriteString(", ")
+	builder.WriteString("region=")
+	builder.WriteString(_m.Region)
 	builder.WriteString(", ")
 	builder.WriteString("checked_at=")
 	builder.WriteString(_m.CheckedAt.Format(time.ANSIC))

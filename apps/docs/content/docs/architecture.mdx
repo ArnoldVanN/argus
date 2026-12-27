@@ -40,12 +40,13 @@ database access.
    key. Every worker computes the same owner for every endpoint, without
    talking to each other. When a worker joins or leaves, only its share moves.
 3. Checks run on slots: windows of one interval, offset per endpoint so they
-   don't all fire together. A result's `(endpoint, slot)` is unique, so if two
+   don't all fire together. A result's `(endpoint, slot, region)` is unique, and
+   workers always check from the region `home`, so if two
    workers briefly both own an endpoint during a handoff, only one result is
    stored, and only that result moves the state.
-4. The status and alert state is updated with an optimistic version check. Only
-   the write that wins queues notifications, in the same transaction, so each
-   alert is queued once.
+4. The status and alert state is updated under a row lock, one result at a
+   time. Notifications are queued in the same transaction, so each alert is
+   queued once.
 5. Every worker sends from that queue, locking an event while it sends it. If
    the worker dies mid-send, the lock goes with its connection and another
    worker sends the event instead.

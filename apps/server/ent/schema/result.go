@@ -7,9 +7,9 @@ import (
 	"entgo.io/ent/schema/index"
 )
 
-// Result is one raw check. (endpoint_id, slot) is unique: a slot is one
-// interval-sized window, so two workers that both think they own an endpoint
-// during a handoff still store only one result for it.
+// Result is one raw check. (endpoint_id, slot, region) is unique: a slot is
+// one interval-sized window, so two workers of a region that both think they
+// own an endpoint during a handoff still store only one result for it.
 type Result struct {
 	ent.Schema
 }
@@ -19,6 +19,8 @@ func (Result) Fields() []ent.Field {
 		field.Int64("id"),
 		field.Int("endpoint_id"),
 		field.Int64("slot"),
+		field.String("region").Default("home").
+			Comment("Where the check ran."),
 		field.Time("checked_at"),
 		field.Bool("success"),
 		field.Int64("response_time_ms"),
@@ -43,7 +45,7 @@ func (Result) Edges() []ent.Edge {
 
 func (Result) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("endpoint_id", "slot").Unique(),
+		index.Fields("endpoint_id", "slot", "region").Unique(),
 		index.Fields("endpoint_id", "checked_at"),
 		index.Fields("checked_at"),
 	}

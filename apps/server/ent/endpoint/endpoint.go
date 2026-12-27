@@ -41,6 +41,8 @@ const (
 	FieldUpdatedAt = "updated_at"
 	// EdgeState holds the string denoting the state edge name in mutations.
 	EdgeState = "state"
+	// EdgeRegionStates holds the string denoting the region_states edge name in mutations.
+	EdgeRegionStates = "region_states"
 	// EdgeResults holds the string denoting the results edge name in mutations.
 	EdgeResults = "results"
 	// EdgeRollups holds the string denoting the rollups edge name in mutations.
@@ -56,6 +58,13 @@ const (
 	StateInverseTable = "endpoint_states"
 	// StateColumn is the table column denoting the state relation/edge.
 	StateColumn = "endpoint_id"
+	// RegionStatesTable is the table that holds the region_states relation/edge.
+	RegionStatesTable = "region_states"
+	// RegionStatesInverseTable is the table name for the RegionState entity.
+	// It exists in this package in order to avoid circular dependency with the "regionstate" package.
+	RegionStatesInverseTable = "region_states"
+	// RegionStatesColumn is the table column denoting the region_states relation/edge.
+	RegionStatesColumn = "endpoint_id"
 	// ResultsTable is the table that holds the results relation/edge.
 	ResultsTable = "results"
 	// ResultsInverseTable is the table name for the Result entity.
@@ -221,6 +230,20 @@ func ByStateField(field string, opts ...sql.OrderTermOption) OrderOption {
 	}
 }
 
+// ByRegionStatesCount orders the results by region_states count.
+func ByRegionStatesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newRegionStatesStep(), opts...)
+	}
+}
+
+// ByRegionStates orders the results by region_states terms.
+func ByRegionStates(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newRegionStatesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByResultsCount orders the results by results count.
 func ByResultsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -267,6 +290,13 @@ func newStateStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(StateInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2O, false, StateTable, StateColumn),
+	)
+}
+func newRegionStatesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(RegionStatesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, RegionStatesTable, RegionStatesColumn),
 	)
 }
 func newResultsStep() *sqlgraph.Step {

@@ -10,6 +10,7 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/ent"
 	"github.com/ArnoldVanN/argus/apps/server/ent/endpoint"
 	"github.com/ArnoldVanN/argus/apps/server/ent/endpointstate"
+	"github.com/ArnoldVanN/argus/apps/server/ent/regionstate"
 	"github.com/ArnoldVanN/argus/apps/server/ent/result"
 	"github.com/ArnoldVanN/argus/apps/server/internal/config"
 	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/checker"
@@ -48,7 +49,7 @@ func TestRecordAcrossPause(t *testing.T) {
 	record := func(success bool) bool {
 		t.Helper()
 		now := time.Now()
-		stored, err := rec.Record(ctx, ep.ID, &spec, now.UnixMilli(), checker.Outcome{CheckedAt: now, Success: success})
+		stored, err := rec.Record(ctx, ep.ID, &spec, config.HomeRegion, now.UnixMilli(), checker.Outcome{CheckedAt: now, Success: success})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -79,8 +80,9 @@ func TestRecordAcrossPause(t *testing.T) {
 		t.Errorf("got %d notifications after recovering, want 1 (no resolve for the pre-pause alert)", n)
 	}
 	st := d.Ent.EndpointState.Query().Where(endpointstate.EndpointID(ep.ID)).OnlyX(ctx)
-	if st.Status != endpointstate.StatusUp || st.ConsecutiveFailures != 0 {
-		t.Errorf("state = %s with %d failures, want up with 0", st.Status, st.ConsecutiveFailures)
+	rs := d.Ent.RegionState.Query().Where(regionstate.EndpointID(ep.ID)).OnlyX(ctx)
+	if st.Status != endpointstate.StatusUp || rs.ConsecutiveFailures != 0 {
+		t.Errorf("state = %s with %d failures, want up with 0", st.Status, rs.ConsecutiveFailures)
 	}
 }
 
@@ -106,7 +108,7 @@ func TestRecordDuringMaintenance(t *testing.T) {
 	record := func(success bool) {
 		t.Helper()
 		now := time.Now()
-		if _, err := rec.Record(ctx, ep.ID, &spec, now.UnixMilli(), checker.Outcome{CheckedAt: now, Success: success}); err != nil {
+		if _, err := rec.Record(ctx, ep.ID, &spec, config.HomeRegion, now.UnixMilli(), checker.Outcome{CheckedAt: now, Success: success}); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(2 * time.Millisecond)
@@ -114,6 +116,10 @@ func TestRecordDuringMaintenance(t *testing.T) {
 	notifications := func() int { return d.Ent.Notification.Query().CountX(ctx) }
 	state := func() *ent.EndpointState {
 		return d.Ent.EndpointState.Query().Where(endpointstate.EndpointID(ep.ID)).OnlyX(ctx)
+	}
+
+	marked := func() bool {
+		return d.Ent.RegionState.Query().Where(regionstate.EndpointID(ep.ID)).OnlyX(ctx).Maintenance
 	}
 
 	record(false)
@@ -132,8 +138,8 @@ func TestRecordDuringMaintenance(t *testing.T) {
 	if n := notifications(); n != 1 {
 		t.Errorf("got %d notifications during maintenance, want 1", n)
 	}
-	if st := state(); st.Status != endpointstate.StatusDown || !st.Maintenance {
-		t.Errorf("state during maintenance = %s (maintenance %v), want down from before, marked", st.Status, st.Maintenance)
+	if st := state(); st.Status != endpointstate.StatusDown || !marked() {
+		t.Errorf("state during maintenance = %s (maintenance %v), want down from before, marked", st.Status, marked())
 	}
 	if n := d.Ent.Result.Query().Where(result.EndpointID(ep.ID), result.Maintenance(true)).CountX(ctx); n != 4 {
 		t.Errorf("got %d maintenance results, want 4", n)
@@ -146,8 +152,8 @@ func TestRecordDuringMaintenance(t *testing.T) {
 	if n := notifications(); n != 2 {
 		t.Errorf("got %d notifications after recovering, want 2 (the resolve)", n)
 	}
-	if st := state(); st.Status != endpointstate.StatusUp || st.Maintenance {
-		t.Errorf("state after maintenance = %s (maintenance %v), want up, unmarked", st.Status, st.Maintenance)
+	if st := state(); st.Status != endpointstate.StatusUp || marked() {
+		t.Errorf("state after maintenance = %s (maintenance %v), want up, unmarked", st.Status, marked())
 	}
 }
 
@@ -181,7 +187,7 @@ func TestMaintenanceKeepsStatus(t *testing.T) {
 	record := func(success bool) {
 		t.Helper()
 		now := time.Now()
-		if _, err := rec.Record(ctx, ep.ID, &spec, now.UnixMilli(), checker.Outcome{CheckedAt: now, Success: success}); err != nil {
+		if _, err := rec.Record(ctx, ep.ID, &spec, config.HomeRegion, now.UnixMilli(), checker.Outcome{CheckedAt: now, Success: success}); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(2 * time.Millisecond)
@@ -224,5 +230,66 @@ func TestMaintenanceKeepsStatus(t *testing.T) {
 	record(true)
 	if n := notifications(); n != 3 {
 		t.Errorf("got %d notifications after resuming during a window, want 3 (no resolve for the pre-pause alert)", n)
+	}
+}
+
+// TestRecordRegions checks that two regions keep their own results and
+// counts, and that one failing region neither takes the endpoint down nor is
+// hidden once a second one fails.
+func TestRecordRegions(t *testing.T) {
+	d := testdb.New(t)
+	ctx := context.Background()
+
+	spec := config.Endpoint{
+		Key: "api", Name: "api", Type: "http", URL: "https://api", Conditions: []string{"[STATUS] == 200"},
+		Interval: config.Duration(time.Minute), Timeout: config.Duration(time.Second),
+		FailureThreshold: 2, SuccessThreshold: 1, Regions: []string{"home", "eu", "us"},
+		Alerts: []config.Alert{{Target: "test", FailureThreshold: 2, SuccessThreshold: 1}},
+	}
+	if err := jobs.SyncConfig(ctx, d, &config.Config{Endpoints: []config.Endpoint{spec}, Hash: "1"}, 1, "test"); err != nil {
+		t.Fatal(err)
+	}
+	ep := d.Ent.Endpoint.Query().Where(endpoint.Key("api")).OnlyX(ctx)
+	rec := &Recorder{DB: d}
+	slot := int64(0)
+	round := func(home, eu, us bool) {
+		t.Helper()
+		slot++
+		for region, ok := range map[string]bool{"home": home, "eu": eu, "us": us} {
+			stored, err := rec.Record(ctx, ep.ID, &spec, region, slot, checker.Outcome{CheckedAt: time.Now(), Success: ok})
+			if err != nil || !stored {
+				t.Fatalf("record %s: stored %v, err %v", region, stored, err)
+			}
+		}
+	}
+	expect := func(when string, status endpointstate.Status, notifications int) {
+		t.Helper()
+		if st := d.Ent.EndpointState.Query().Where(endpointstate.EndpointID(ep.ID)).OnlyX(ctx); st.Status != status {
+			t.Errorf("%s: status = %s, want %s", when, st.Status, status)
+		}
+		if n := d.Ent.Notification.Query().CountX(ctx); n != notifications {
+			t.Errorf("%s: %d notifications, want %d", when, n, notifications)
+		}
+	}
+
+	round(true, true, true)
+	round(true, true, false)
+	round(true, true, false)
+	expect("one region down", endpointstate.StatusUp, 0)
+	round(true, false, false)
+	round(true, false, false)
+	expect("two regions down", endpointstate.StatusDown, 1)
+	round(true, true, false)
+	expect("back to one region down", endpointstate.StatusUp, 2)
+
+	if err := jobs.Rollup(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	var checks, regions int
+	if err := d.SQL.QueryRowContext(ctx, `SELECT sum(checks), count(DISTINCT region) FROM rollups WHERE resolution = '1d'`).Scan(&checks, &regions); err != nil {
+		t.Fatal(err)
+	}
+	if checks != 18 || regions != 3 {
+		t.Errorf("rollups count %d checks in %d regions, want 18 in 3", checks, regions)
 	}
 }

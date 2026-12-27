@@ -39,6 +39,9 @@ type MaintenanceWindow func(*sql.Selector)
 // Notification is the predicate function for notification builders.
 type Notification func(*sql.Selector)
 
+// RegionState is the predicate function for regionstate builders.
+type RegionState func(*sql.Selector)
+
 // Replica is the predicate function for replica builders.
 type Replica func(*sql.Selector)
 

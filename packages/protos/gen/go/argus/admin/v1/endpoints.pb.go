@@ -67,7 +67,14 @@ type Endpoint struct {
 	// before a missed ping counts.
 	Paused bool `protobuf:"varint,22,opt,name=paused,proto3" json:"paused,omitempty"`
 	// How the check connects. Each option applies only to some types.
-	Client        *ClientOptions `protobuf:"bytes,23,opt,name=client,proto3" json:"client,omitempty"`
+	Client *ClientOptions `protobuf:"bytes,23,opt,name=client,proto3" json:"client,omitempty"`
+	// Regions that check the endpoint. Empty is "home" alone, where the Argus
+	// workers run and the only region available for now. Push endpoints and
+	// client.tls only work in "home".
+	Regions []string `protobuf:"bytes,24,rep,name=regions,proto3" json:"regions,omitempty"`
+	// How many regions must be failing before the endpoint is down and its
+	// alerts trigger. Defaults to 2, and never more than the regions reporting.
+	Quorum        int32 `protobuf:"varint,25,opt,name=quorum,proto3" json:"quorum,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -261,6 +268,20 @@ func (x *Endpoint) GetClient() *ClientOptions {
 		return x.Client
 	}
 	return nil
+}
+
+func (x *Endpoint) GetRegions() []string {
+	if x != nil {
+		return x.Regions
+	}
+	return nil
+}
+
+func (x *Endpoint) GetQuorum() int32 {
+	if x != nil {
+		return x.Quorum
+	}
+	return 0
 }
 
 type ClientOptions struct {
@@ -1032,7 +1053,7 @@ var File_argus_admin_v1_endpoints_proto protoreflect.FileDescriptor
 
 const file_argus_admin_v1_endpoints_proto_rawDesc = "" +
 	"\n" +
-	"\x1eargus/admin/v1/endpoints.proto\x12\x0eargus.admin.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1bargus/admin/v1/gitops.proto\x1a\x1aargus/admin/v1/items.proto\x1a\x1cargus/common/v1/common.proto\"\xf1\x06\n" +
+	"\x1eargus/admin/v1/endpoints.proto\x12\x0eargus.admin.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1bargus/admin/v1/gitops.proto\x1a\x1aargus/admin/v1/items.proto\x1a\x1cargus/common/v1/common.proto\"\xa3\a\n" +
 	"\bEndpoint\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1059,7 +1080,9 @@ const file_argus_admin_v1_endpoints_proto_rawDesc = "" +
 	"\x06alerts\x18\x14 \x03(\v2\x15.argus.admin.v1.AlertR\x06alerts\x12\x12\n" +
 	"\x04site\x18\x15 \x01(\tR\x04site\x12\x16\n" +
 	"\x06paused\x18\x16 \x01(\bR\x06paused\x125\n" +
-	"\x06client\x18\x17 \x01(\v2\x1d.argus.admin.v1.ClientOptionsR\x06client\x1a:\n" +
+	"\x06client\x18\x17 \x01(\v2\x1d.argus.admin.v1.ClientOptionsR\x06client\x12\x18\n" +
+	"\aregions\x18\x18 \x03(\tR\aregions\x12\x16\n" +
+	"\x06quorum\x18\x19 \x01(\x05R\x06quorum\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa2\x01\n" +

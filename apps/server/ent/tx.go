@@ -36,6 +36,8 @@ type Tx struct {
 	MaintenanceWindow *MaintenanceWindowClient
 	// Notification is the client for interacting with the Notification builders.
 	Notification *NotificationClient
+	// RegionState is the client for interacting with the RegionState builders.
+	RegionState *RegionStateClient
 	// Replica is the client for interacting with the Replica builders.
 	Replica *ReplicaClient
 	// Result is the client for interacting with the Result builders.
@@ -200,6 +202,7 @@ func (tx *Tx) init() {
 	tx.Incident = NewIncidentClient(tx.config)
 	tx.MaintenanceWindow = NewMaintenanceWindowClient(tx.config)
 	tx.Notification = NewNotificationClient(tx.config)
+	tx.RegionState = NewRegionStateClient(tx.config)
 	tx.Replica = NewReplicaClient(tx.config)
 	tx.Result = NewResultClient(tx.config)
 	tx.Rollup = NewRollupClient(tx.config)

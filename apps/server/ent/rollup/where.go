@@ -60,6 +60,11 @@ func EndpointID(v int) predicate.Rollup {
 	return predicate.Rollup(sql.FieldEQ(FieldEndpointID, v))
 }
 
+// Region applies equality check predicate on the "region" field. It's identical to RegionEQ.
+func Region(v string) predicate.Rollup {
+	return predicate.Rollup(sql.FieldEQ(FieldRegion, v))
+}
+
 // Bucket applies equality check predicate on the "bucket" field. It's identical to BucketEQ.
 func Bucket(v time.Time) predicate.Rollup {
 	return predicate.Rollup(sql.FieldEQ(FieldBucket, v))
@@ -113,6 +118,71 @@ func EndpointIDIn(vs ...int) predicate.Rollup {
 // EndpointIDNotIn applies the NotIn predicate on the "endpoint_id" field.
 func EndpointIDNotIn(vs ...int) predicate.Rollup {
 	return predicate.Rollup(sql.FieldNotIn(FieldEndpointID, vs...))
+}
+
+// RegionEQ applies the EQ predicate on the "region" field.
+func RegionEQ(v string) predicate.Rollup {
+	return predicate.Rollup(sql.FieldEQ(FieldRegion, v))
+}
+
+// RegionNEQ applies the NEQ predicate on the "region" field.
+func RegionNEQ(v string) predicate.Rollup {
+	return predicate.Rollup(sql.FieldNEQ(FieldRegion, v))
+}
+
+// RegionIn applies the In predicate on the "region" field.
+func RegionIn(vs ...string) predicate.Rollup {
+	return predicate.Rollup(sql.FieldIn(FieldRegion, vs...))
+}
+
+// RegionNotIn applies the NotIn predicate on the "region" field.
+func RegionNotIn(vs ...string) predicate.Rollup {
+	return predicate.Rollup(sql.FieldNotIn(FieldRegion, vs...))
+}
+
+// RegionGT applies the GT predicate on the "region" field.
+func RegionGT(v string) predicate.Rollup {
+	return predicate.Rollup(sql.FieldGT(FieldRegion, v))
+}
+
+// RegionGTE applies the GTE predicate on the "region" field.
+func RegionGTE(v string) predicate.Rollup {
+	return predicate.Rollup(sql.FieldGTE(FieldRegion, v))
+}
+
+// RegionLT applies the LT predicate on the "region" field.
+func RegionLT(v string) predicate.Rollup {
+	return predicate.Rollup(sql.FieldLT(FieldRegion, v))
+}
+
+// RegionLTE applies the LTE predicate on the "region" field.
+func RegionLTE(v string) predicate.Rollup {
+	return predicate.Rollup(sql.FieldLTE(FieldRegion, v))
+}
+
+// RegionContains applies the Contains predicate on the "region" field.
+func RegionContains(v string) predicate.Rollup {
+	return predicate.Rollup(sql.FieldContains(FieldRegion, v))
+}
+
+// RegionHasPrefix applies the HasPrefix predicate on the "region" field.
+func RegionHasPrefix(v string) predicate.Rollup {
+	return predicate.Rollup(sql.FieldHasPrefix(FieldRegion, v))
+}
+
+// RegionHasSuffix applies the HasSuffix predicate on the "region" field.
+func RegionHasSuffix(v string) predicate.Rollup {
+	return predicate.Rollup(sql.FieldHasSuffix(FieldRegion, v))
+}
+
+// RegionEqualFold applies the EqualFold predicate on the "region" field.
+func RegionEqualFold(v string) predicate.Rollup {
+	return predicate.Rollup(sql.FieldEqualFold(FieldRegion, v))
+}
+
+// RegionContainsFold applies the ContainsFold predicate on the "region" field.
+func RegionContainsFold(v string) predicate.Rollup {
+	return predicate.Rollup(sql.FieldContainsFold(FieldRegion, v))
 }
 
 // ResolutionEQ applies the EQ predicate on the "resolution" field.

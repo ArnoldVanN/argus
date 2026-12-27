@@ -36,3 +36,11 @@ func TestEndpointClientSSHRoundTrip(t *testing.T) {
 		t.Errorf("client = %+v, want %+v", out.Client, in.Client)
 	}
 }
+
+func TestEndpointRegionsRoundTrip(t *testing.T) {
+	in := config.Endpoint{Key: "r", URL: "https://r", Regions: []string{"home", "us", "eu"}, Quorum: 3}
+	out := endpointFromProto(endpointToProto(in))
+	if !reflect.DeepEqual(out.Regions, in.Regions) || out.Quorum != in.Quorum {
+		t.Errorf("regions = %v quorum %d, want %v quorum %d", out.Regions, out.Quorum, in.Regions, in.Quorum)
+	}
+}

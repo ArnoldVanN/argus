@@ -36,6 +36,20 @@ func (_c *ResultCreate) SetSlot(v int64) *ResultCreate {
 	return _c
 }
 
+// SetRegion sets the "region" field.
+func (_c *ResultCreate) SetRegion(v string) *ResultCreate {
+	_c.mutation.SetRegion(v)
+	return _c
+}
+
+// SetNillableRegion sets the "region" field if the given value is not nil.
+func (_c *ResultCreate) SetNillableRegion(v *string) *ResultCreate {
+	if v != nil {
+		_c.SetRegion(*v)
+	}
+	return _c
+}
+
 // SetCheckedAt sets the "checked_at" field.
 func (_c *ResultCreate) SetCheckedAt(v time.Time) *ResultCreate {
 	_c.mutation.SetCheckedAt(v)
@@ -134,6 +148,10 @@ func (_c *ResultCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *ResultCreate) defaults() {
+	if _, ok := _c.mutation.Region(); !ok {
+		v := result.DefaultRegion
+		_c.mutation.SetRegion(v)
+	}
 	if _, ok := _c.mutation.Error(); !ok {
 		v := result.DefaultError
 		_c.mutation.SetError(v)
@@ -151,6 +169,9 @@ func (_c *ResultCreate) check() error {
 	}
 	if _, ok := _c.mutation.Slot(); !ok {
 		return &ValidationError{Name: "slot", err: errors.New(`ent: missing required field "Result.slot"`)}
+	}
+	if _, ok := _c.mutation.Region(); !ok {
+		return &ValidationError{Name: "region", err: errors.New(`ent: missing required field "Result.region"`)}
 	}
 	if _, ok := _c.mutation.CheckedAt(); !ok {
 		return &ValidationError{Name: "checked_at", err: errors.New(`ent: missing required field "Result.checked_at"`)}
@@ -206,6 +227,10 @@ func (_c *ResultCreate) createSpec() (*Result, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Slot(); ok {
 		_spec.SetField(result.FieldSlot, field.TypeInt64, value)
 		_node.Slot = value
+	}
+	if value, ok := _c.mutation.Region(); ok {
+		_spec.SetField(result.FieldRegion, field.TypeString, value)
+		_node.Region = value
 	}
 	if value, ok := _c.mutation.CheckedAt(); ok {
 		_spec.SetField(result.FieldCheckedAt, field.TypeTime, value)
@@ -327,6 +352,18 @@ func (u *ResultUpsert) UpdateSlot() *ResultUpsert {
 // AddSlot adds v to the "slot" field.
 func (u *ResultUpsert) AddSlot(v int64) *ResultUpsert {
 	u.Add(result.FieldSlot, v)
+	return u
+}
+
+// SetRegion sets the "region" field.
+func (u *ResultUpsert) SetRegion(v string) *ResultUpsert {
+	u.Set(result.FieldRegion, v)
+	return u
+}
+
+// UpdateRegion sets the "region" field to the value that was provided on create.
+func (u *ResultUpsert) UpdateRegion() *ResultUpsert {
+	u.SetExcluded(result.FieldRegion)
 	return u
 }
 
@@ -494,6 +531,20 @@ func (u *ResultUpsertOne) AddSlot(v int64) *ResultUpsertOne {
 func (u *ResultUpsertOne) UpdateSlot() *ResultUpsertOne {
 	return u.Update(func(s *ResultUpsert) {
 		s.UpdateSlot()
+	})
+}
+
+// SetRegion sets the "region" field.
+func (u *ResultUpsertOne) SetRegion(v string) *ResultUpsertOne {
+	return u.Update(func(s *ResultUpsert) {
+		s.SetRegion(v)
+	})
+}
+
+// UpdateRegion sets the "region" field to the value that was provided on create.
+func (u *ResultUpsertOne) UpdateRegion() *ResultUpsertOne {
+	return u.Update(func(s *ResultUpsert) {
+		s.UpdateRegion()
 	})
 }
 
@@ -841,6 +892,20 @@ func (u *ResultUpsertBulk) AddSlot(v int64) *ResultUpsertBulk {
 func (u *ResultUpsertBulk) UpdateSlot() *ResultUpsertBulk {
 	return u.Update(func(s *ResultUpsert) {
 		s.UpdateSlot()
+	})
+}
+
+// SetRegion sets the "region" field.
+func (u *ResultUpsertBulk) SetRegion(v string) *ResultUpsertBulk {
+	return u.Update(func(s *ResultUpsert) {
+		s.SetRegion(v)
+	})
+}
+
+// UpdateRegion sets the "region" field to the value that was provided on create.
+func (u *ResultUpsertBulk) UpdateRegion() *ResultUpsertBulk {
+	return u.Update(func(s *ResultUpsert) {
+		s.UpdateRegion()
 	})
 }
 

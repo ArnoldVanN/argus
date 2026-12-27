@@ -55,6 +55,13 @@ message Endpoint {
   bool paused = 22;
   // How the check connects. Each option applies only to some types.
   ClientOptions client = 23;
+  // Regions that check the endpoint. Empty is "home" alone, where the Argus
+  // workers run and the only region available for now. Push endpoints and
+  // client.tls only work in "home".
+  repeated string regions = 24;
+  // How many regions must be failing before the endpoint is down and its
+  // alerts trigger. Defaults to 2, and never more than the regions reporting.
+  int32 quorum = 25;
 }
 
 message ClientOptions {

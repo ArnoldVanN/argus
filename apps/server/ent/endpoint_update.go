@@ -15,6 +15,7 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/ent/endpointstate"
 	"github.com/ArnoldVanN/argus/apps/server/ent/notification"
 	"github.com/ArnoldVanN/argus/apps/server/ent/predicate"
+	"github.com/ArnoldVanN/argus/apps/server/ent/regionstate"
 	"github.com/ArnoldVanN/argus/apps/server/ent/result"
 	"github.com/ArnoldVanN/argus/apps/server/ent/rollup"
 )
@@ -217,6 +218,21 @@ func (_u *EndpointUpdate) SetState(v *EndpointState) *EndpointUpdate {
 	return _u.SetStateID(v.ID)
 }
 
+// AddRegionStateIDs adds the "region_states" edge to the RegionState entity by IDs.
+func (_u *EndpointUpdate) AddRegionStateIDs(ids ...int) *EndpointUpdate {
+	_u.mutation.AddRegionStateIDs(ids...)
+	return _u
+}
+
+// AddRegionStates adds the "region_states" edges to the RegionState entity.
+func (_u *EndpointUpdate) AddRegionStates(v ...*RegionState) *EndpointUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddRegionStateIDs(ids...)
+}
+
 // AddResultIDs adds the "results" edge to the Result entity by IDs.
 func (_u *EndpointUpdate) AddResultIDs(ids ...int64) *EndpointUpdate {
 	_u.mutation.AddResultIDs(ids...)
@@ -271,6 +287,27 @@ func (_u *EndpointUpdate) Mutation() *EndpointMutation {
 func (_u *EndpointUpdate) ClearState() *EndpointUpdate {
 	_u.mutation.ClearState()
 	return _u
+}
+
+// ClearRegionStates clears all "region_states" edges to the RegionState entity.
+func (_u *EndpointUpdate) ClearRegionStates() *EndpointUpdate {
+	_u.mutation.ClearRegionStates()
+	return _u
+}
+
+// RemoveRegionStateIDs removes the "region_states" edge to RegionState entities by IDs.
+func (_u *EndpointUpdate) RemoveRegionStateIDs(ids ...int) *EndpointUpdate {
+	_u.mutation.RemoveRegionStateIDs(ids...)
+	return _u
+}
+
+// RemoveRegionStates removes "region_states" edges to RegionState entities.
+func (_u *EndpointUpdate) RemoveRegionStates(v ...*RegionState) *EndpointUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveRegionStateIDs(ids...)
 }
 
 // ClearResults clears all "results" edges to the Result entity.
@@ -474,6 +511,51 @@ func (_u *EndpointUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(endpointstate.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.RegionStatesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   endpoint.RegionStatesTable,
+			Columns: []string{endpoint.RegionStatesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(regionstate.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedRegionStatesIDs(); len(nodes) > 0 && !_u.mutation.RegionStatesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   endpoint.RegionStatesTable,
+			Columns: []string{endpoint.RegionStatesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(regionstate.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RegionStatesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   endpoint.RegionStatesTable,
+			Columns: []string{endpoint.RegionStatesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(regionstate.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -822,6 +904,21 @@ func (_u *EndpointUpdateOne) SetState(v *EndpointState) *EndpointUpdateOne {
 	return _u.SetStateID(v.ID)
 }
 
+// AddRegionStateIDs adds the "region_states" edge to the RegionState entity by IDs.
+func (_u *EndpointUpdateOne) AddRegionStateIDs(ids ...int) *EndpointUpdateOne {
+	_u.mutation.AddRegionStateIDs(ids...)
+	return _u
+}
+
+// AddRegionStates adds the "region_states" edges to the RegionState entity.
+func (_u *EndpointUpdateOne) AddRegionStates(v ...*RegionState) *EndpointUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddRegionStateIDs(ids...)
+}
+
 // AddResultIDs adds the "results" edge to the Result entity by IDs.
 func (_u *EndpointUpdateOne) AddResultIDs(ids ...int64) *EndpointUpdateOne {
 	_u.mutation.AddResultIDs(ids...)
@@ -876,6 +973,27 @@ func (_u *EndpointUpdateOne) Mutation() *EndpointMutation {
 func (_u *EndpointUpdateOne) ClearState() *EndpointUpdateOne {
 	_u.mutation.ClearState()
 	return _u
+}
+
+// ClearRegionStates clears all "region_states" edges to the RegionState entity.
+func (_u *EndpointUpdateOne) ClearRegionStates() *EndpointUpdateOne {
+	_u.mutation.ClearRegionStates()
+	return _u
+}
+
+// RemoveRegionStateIDs removes the "region_states" edge to RegionState entities by IDs.
+func (_u *EndpointUpdateOne) RemoveRegionStateIDs(ids ...int) *EndpointUpdateOne {
+	_u.mutation.RemoveRegionStateIDs(ids...)
+	return _u
+}
+
+// RemoveRegionStates removes "region_states" edges to RegionState entities.
+func (_u *EndpointUpdateOne) RemoveRegionStates(v ...*RegionState) *EndpointUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveRegionStateIDs(ids...)
 }
 
 // ClearResults clears all "results" edges to the Result entity.
@@ -1109,6 +1227,51 @@ func (_u *EndpointUpdateOne) sqlSave(ctx context.Context) (_node *Endpoint, err 
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(endpointstate.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.RegionStatesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   endpoint.RegionStatesTable,
+			Columns: []string{endpoint.RegionStatesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(regionstate.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedRegionStatesIDs(); len(nodes) > 0 && !_u.mutation.RegionStatesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   endpoint.RegionStatesTable,
+			Columns: []string{endpoint.RegionStatesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(regionstate.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RegionStatesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   endpoint.RegionStatesTable,
+			Columns: []string{endpoint.RegionStatesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(regionstate.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

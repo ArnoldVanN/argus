@@ -45,7 +45,7 @@ func (w *Worker) watchPush(ctx context.Context, endpointID int, spec *config.End
 				break
 			}
 			out := checker.Outcome{CheckedAt: at, Error: "no ping for " + shortDuration(period)}
-			stored, err := w.Recorder.Record(ctx, endpointID, spec, at.UnixMilli(), out)
+			stored, err := w.Recorder.Record(ctx, endpointID, spec, config.HomeRegion, at.UnixMilli(), out)
 			if err != nil {
 				log.Error().Err(err).Str("endpoint", spec.Key).Msg("record missed ping")
 				break

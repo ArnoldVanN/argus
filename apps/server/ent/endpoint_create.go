@@ -14,6 +14,7 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/ent/endpoint"
 	"github.com/ArnoldVanN/argus/apps/server/ent/endpointstate"
 	"github.com/ArnoldVanN/argus/apps/server/ent/notification"
+	"github.com/ArnoldVanN/argus/apps/server/ent/regionstate"
 	"github.com/ArnoldVanN/argus/apps/server/ent/result"
 	"github.com/ArnoldVanN/argus/apps/server/ent/rollup"
 )
@@ -171,6 +172,21 @@ func (_c *EndpointCreate) SetNillableStateID(id *int) *EndpointCreate {
 // SetState sets the "state" edge to the EndpointState entity.
 func (_c *EndpointCreate) SetState(v *EndpointState) *EndpointCreate {
 	return _c.SetStateID(v.ID)
+}
+
+// AddRegionStateIDs adds the "region_states" edge to the RegionState entity by IDs.
+func (_c *EndpointCreate) AddRegionStateIDs(ids ...int) *EndpointCreate {
+	_c.mutation.AddRegionStateIDs(ids...)
+	return _c
+}
+
+// AddRegionStates adds the "region_states" edges to the RegionState entity.
+func (_c *EndpointCreate) AddRegionStates(v ...*RegionState) *EndpointCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddRegionStateIDs(ids...)
 }
 
 // AddResultIDs adds the "results" edge to the Result entity by IDs.
@@ -413,6 +429,22 @@ func (_c *EndpointCreate) createSpec() (*Endpoint, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(endpointstate.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.RegionStatesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   endpoint.RegionStatesTable,
+			Columns: []string{endpoint.RegionStatesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(regionstate.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

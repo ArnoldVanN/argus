@@ -67,6 +67,20 @@ func (_u *ResultUpdate) AddSlot(v int64) *ResultUpdate {
 	return _u
 }
 
+// SetRegion sets the "region" field.
+func (_u *ResultUpdate) SetRegion(v string) *ResultUpdate {
+	_u.mutation.SetRegion(v)
+	return _u
+}
+
+// SetNillableRegion sets the "region" field if the given value is not nil.
+func (_u *ResultUpdate) SetNillableRegion(v *string) *ResultUpdate {
+	if v != nil {
+		_u.SetRegion(*v)
+	}
+	return _u
+}
+
 // SetCheckedAt sets the "checked_at" field.
 func (_u *ResultUpdate) SetCheckedAt(v time.Time) *ResultUpdate {
 	_u.mutation.SetCheckedAt(v)
@@ -237,6 +251,9 @@ func (_u *ResultUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedSlot(); ok {
 		_spec.AddField(result.FieldSlot, field.TypeInt64, value)
 	}
+	if value, ok := _u.mutation.Region(); ok {
+		_spec.SetField(result.FieldRegion, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.CheckedAt(); ok {
 		_spec.SetField(result.FieldCheckedAt, field.TypeTime, value)
 	}
@@ -349,6 +366,20 @@ func (_u *ResultUpdateOne) SetNillableSlot(v *int64) *ResultUpdateOne {
 // AddSlot adds value to the "slot" field.
 func (_u *ResultUpdateOne) AddSlot(v int64) *ResultUpdateOne {
 	_u.mutation.AddSlot(v)
+	return _u
+}
+
+// SetRegion sets the "region" field.
+func (_u *ResultUpdateOne) SetRegion(v string) *ResultUpdateOne {
+	_u.mutation.SetRegion(v)
+	return _u
+}
+
+// SetNillableRegion sets the "region" field if the given value is not nil.
+func (_u *ResultUpdateOne) SetNillableRegion(v *string) *ResultUpdateOne {
+	if v != nil {
+		_u.SetRegion(*v)
+	}
 	return _u
 }
 
@@ -551,6 +582,9 @@ func (_u *ResultUpdateOne) sqlSave(ctx context.Context) (_node *Result, err erro
 	}
 	if value, ok := _u.mutation.AddedSlot(); ok {
 		_spec.AddField(result.FieldSlot, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Region(); ok {
+		_spec.SetField(result.FieldRegion, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.CheckedAt(); ok {
 		_spec.SetField(result.FieldCheckedAt, field.TypeTime, value)

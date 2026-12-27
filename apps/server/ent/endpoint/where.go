@@ -668,6 +668,29 @@ func HasStateWith(preds ...predicate.EndpointState) predicate.Endpoint {
 	})
 }
 
+// HasRegionStates applies the HasEdge predicate on the "region_states" edge.
+func HasRegionStates() predicate.Endpoint {
+	return predicate.Endpoint(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, RegionStatesTable, RegionStatesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasRegionStatesWith applies the HasEdge predicate on the "region_states" edge with a given conditions (other predicates).
+func HasRegionStatesWith(preds ...predicate.RegionState) predicate.Endpoint {
+	return predicate.Endpoint(func(s *sql.Selector) {
+		step := newRegionStatesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasResults applies the HasEdge predicate on the "results" edge.
 func HasResults() predicate.Endpoint {
 	return predicate.Endpoint(func(s *sql.Selector) {

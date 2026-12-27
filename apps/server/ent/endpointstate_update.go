@@ -59,69 +59,6 @@ func (_u *EndpointStateUpdate) SetNillableStatus(v *endpointstate.Status) *Endpo
 	return _u
 }
 
-// SetVersion sets the "version" field.
-func (_u *EndpointStateUpdate) SetVersion(v int64) *EndpointStateUpdate {
-	_u.mutation.ResetVersion()
-	_u.mutation.SetVersion(v)
-	return _u
-}
-
-// SetNillableVersion sets the "version" field if the given value is not nil.
-func (_u *EndpointStateUpdate) SetNillableVersion(v *int64) *EndpointStateUpdate {
-	if v != nil {
-		_u.SetVersion(*v)
-	}
-	return _u
-}
-
-// AddVersion adds value to the "version" field.
-func (_u *EndpointStateUpdate) AddVersion(v int64) *EndpointStateUpdate {
-	_u.mutation.AddVersion(v)
-	return _u
-}
-
-// SetConsecutiveFailures sets the "consecutive_failures" field.
-func (_u *EndpointStateUpdate) SetConsecutiveFailures(v int) *EndpointStateUpdate {
-	_u.mutation.ResetConsecutiveFailures()
-	_u.mutation.SetConsecutiveFailures(v)
-	return _u
-}
-
-// SetNillableConsecutiveFailures sets the "consecutive_failures" field if the given value is not nil.
-func (_u *EndpointStateUpdate) SetNillableConsecutiveFailures(v *int) *EndpointStateUpdate {
-	if v != nil {
-		_u.SetConsecutiveFailures(*v)
-	}
-	return _u
-}
-
-// AddConsecutiveFailures adds value to the "consecutive_failures" field.
-func (_u *EndpointStateUpdate) AddConsecutiveFailures(v int) *EndpointStateUpdate {
-	_u.mutation.AddConsecutiveFailures(v)
-	return _u
-}
-
-// SetConsecutiveSuccesses sets the "consecutive_successes" field.
-func (_u *EndpointStateUpdate) SetConsecutiveSuccesses(v int) *EndpointStateUpdate {
-	_u.mutation.ResetConsecutiveSuccesses()
-	_u.mutation.SetConsecutiveSuccesses(v)
-	return _u
-}
-
-// SetNillableConsecutiveSuccesses sets the "consecutive_successes" field if the given value is not nil.
-func (_u *EndpointStateUpdate) SetNillableConsecutiveSuccesses(v *int) *EndpointStateUpdate {
-	if v != nil {
-		_u.SetConsecutiveSuccesses(*v)
-	}
-	return _u
-}
-
-// AddConsecutiveSuccesses adds value to the "consecutive_successes" field.
-func (_u *EndpointStateUpdate) AddConsecutiveSuccesses(v int) *EndpointStateUpdate {
-	_u.mutation.AddConsecutiveSuccesses(v)
-	return _u
-}
-
 // SetLastCheckedAt sets the "last_checked_at" field.
 func (_u *EndpointStateUpdate) SetLastCheckedAt(v time.Time) *EndpointStateUpdate {
 	_u.mutation.SetLastCheckedAt(v)
@@ -209,17 +146,15 @@ func (_u *EndpointStateUpdate) ClearTriggeredAlerts() *EndpointStateUpdate {
 	return _u
 }
 
-// SetMaintenance sets the "maintenance" field.
-func (_u *EndpointStateUpdate) SetMaintenance(v bool) *EndpointStateUpdate {
-	_u.mutation.SetMaintenance(v)
+// SetAwaitedRegions sets the "awaited_regions" field.
+func (_u *EndpointStateUpdate) SetAwaitedRegions(v map[string]time.Time) *EndpointStateUpdate {
+	_u.mutation.SetAwaitedRegions(v)
 	return _u
 }
 
-// SetNillableMaintenance sets the "maintenance" field if the given value is not nil.
-func (_u *EndpointStateUpdate) SetNillableMaintenance(v *bool) *EndpointStateUpdate {
-	if v != nil {
-		_u.SetMaintenance(*v)
-	}
+// ClearAwaitedRegions clears the value of the "awaited_regions" field.
+func (_u *EndpointStateUpdate) ClearAwaitedRegions() *EndpointStateUpdate {
+	_u.mutation.ClearAwaitedRegions()
 	return _u
 }
 
@@ -300,24 +235,6 @@ func (_u *EndpointStateUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(endpointstate.FieldStatus, field.TypeEnum, value)
 	}
-	if value, ok := _u.mutation.Version(); ok {
-		_spec.SetField(endpointstate.FieldVersion, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedVersion(); ok {
-		_spec.AddField(endpointstate.FieldVersion, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.ConsecutiveFailures(); ok {
-		_spec.SetField(endpointstate.FieldConsecutiveFailures, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.AddedConsecutiveFailures(); ok {
-		_spec.AddField(endpointstate.FieldConsecutiveFailures, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.ConsecutiveSuccesses(); ok {
-		_spec.SetField(endpointstate.FieldConsecutiveSuccesses, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.AddedConsecutiveSuccesses(); ok {
-		_spec.AddField(endpointstate.FieldConsecutiveSuccesses, field.TypeInt, value)
-	}
 	if value, ok := _u.mutation.LastCheckedAt(); ok {
 		_spec.SetField(endpointstate.FieldLastCheckedAt, field.TypeTime, value)
 	}
@@ -347,8 +264,11 @@ func (_u *EndpointStateUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if _u.mutation.TriggeredAlertsCleared() {
 		_spec.ClearField(endpointstate.FieldTriggeredAlerts, field.TypeJSON)
 	}
-	if value, ok := _u.mutation.Maintenance(); ok {
-		_spec.SetField(endpointstate.FieldMaintenance, field.TypeBool, value)
+	if value, ok := _u.mutation.AwaitedRegions(); ok {
+		_spec.SetField(endpointstate.FieldAwaitedRegions, field.TypeJSON, value)
+	}
+	if _u.mutation.AwaitedRegionsCleared() {
+		_spec.ClearField(endpointstate.FieldAwaitedRegions, field.TypeJSON)
 	}
 	if _u.mutation.EndpointCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -426,69 +346,6 @@ func (_u *EndpointStateUpdateOne) SetNillableStatus(v *endpointstate.Status) *En
 	if v != nil {
 		_u.SetStatus(*v)
 	}
-	return _u
-}
-
-// SetVersion sets the "version" field.
-func (_u *EndpointStateUpdateOne) SetVersion(v int64) *EndpointStateUpdateOne {
-	_u.mutation.ResetVersion()
-	_u.mutation.SetVersion(v)
-	return _u
-}
-
-// SetNillableVersion sets the "version" field if the given value is not nil.
-func (_u *EndpointStateUpdateOne) SetNillableVersion(v *int64) *EndpointStateUpdateOne {
-	if v != nil {
-		_u.SetVersion(*v)
-	}
-	return _u
-}
-
-// AddVersion adds value to the "version" field.
-func (_u *EndpointStateUpdateOne) AddVersion(v int64) *EndpointStateUpdateOne {
-	_u.mutation.AddVersion(v)
-	return _u
-}
-
-// SetConsecutiveFailures sets the "consecutive_failures" field.
-func (_u *EndpointStateUpdateOne) SetConsecutiveFailures(v int) *EndpointStateUpdateOne {
-	_u.mutation.ResetConsecutiveFailures()
-	_u.mutation.SetConsecutiveFailures(v)
-	return _u
-}
-
-// SetNillableConsecutiveFailures sets the "consecutive_failures" field if the given value is not nil.
-func (_u *EndpointStateUpdateOne) SetNillableConsecutiveFailures(v *int) *EndpointStateUpdateOne {
-	if v != nil {
-		_u.SetConsecutiveFailures(*v)
-	}
-	return _u
-}
-
-// AddConsecutiveFailures adds value to the "consecutive_failures" field.
-func (_u *EndpointStateUpdateOne) AddConsecutiveFailures(v int) *EndpointStateUpdateOne {
-	_u.mutation.AddConsecutiveFailures(v)
-	return _u
-}
-
-// SetConsecutiveSuccesses sets the "consecutive_successes" field.
-func (_u *EndpointStateUpdateOne) SetConsecutiveSuccesses(v int) *EndpointStateUpdateOne {
-	_u.mutation.ResetConsecutiveSuccesses()
-	_u.mutation.SetConsecutiveSuccesses(v)
-	return _u
-}
-
-// SetNillableConsecutiveSuccesses sets the "consecutive_successes" field if the given value is not nil.
-func (_u *EndpointStateUpdateOne) SetNillableConsecutiveSuccesses(v *int) *EndpointStateUpdateOne {
-	if v != nil {
-		_u.SetConsecutiveSuccesses(*v)
-	}
-	return _u
-}
-
-// AddConsecutiveSuccesses adds value to the "consecutive_successes" field.
-func (_u *EndpointStateUpdateOne) AddConsecutiveSuccesses(v int) *EndpointStateUpdateOne {
-	_u.mutation.AddConsecutiveSuccesses(v)
 	return _u
 }
 
@@ -579,17 +436,15 @@ func (_u *EndpointStateUpdateOne) ClearTriggeredAlerts() *EndpointStateUpdateOne
 	return _u
 }
 
-// SetMaintenance sets the "maintenance" field.
-func (_u *EndpointStateUpdateOne) SetMaintenance(v bool) *EndpointStateUpdateOne {
-	_u.mutation.SetMaintenance(v)
+// SetAwaitedRegions sets the "awaited_regions" field.
+func (_u *EndpointStateUpdateOne) SetAwaitedRegions(v map[string]time.Time) *EndpointStateUpdateOne {
+	_u.mutation.SetAwaitedRegions(v)
 	return _u
 }
 
-// SetNillableMaintenance sets the "maintenance" field if the given value is not nil.
-func (_u *EndpointStateUpdateOne) SetNillableMaintenance(v *bool) *EndpointStateUpdateOne {
-	if v != nil {
-		_u.SetMaintenance(*v)
-	}
+// ClearAwaitedRegions clears the value of the "awaited_regions" field.
+func (_u *EndpointStateUpdateOne) ClearAwaitedRegions() *EndpointStateUpdateOne {
+	_u.mutation.ClearAwaitedRegions()
 	return _u
 }
 
@@ -700,24 +555,6 @@ func (_u *EndpointStateUpdateOne) sqlSave(ctx context.Context) (_node *EndpointS
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(endpointstate.FieldStatus, field.TypeEnum, value)
 	}
-	if value, ok := _u.mutation.Version(); ok {
-		_spec.SetField(endpointstate.FieldVersion, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedVersion(); ok {
-		_spec.AddField(endpointstate.FieldVersion, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.ConsecutiveFailures(); ok {
-		_spec.SetField(endpointstate.FieldConsecutiveFailures, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.AddedConsecutiveFailures(); ok {
-		_spec.AddField(endpointstate.FieldConsecutiveFailures, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.ConsecutiveSuccesses(); ok {
-		_spec.SetField(endpointstate.FieldConsecutiveSuccesses, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.AddedConsecutiveSuccesses(); ok {
-		_spec.AddField(endpointstate.FieldConsecutiveSuccesses, field.TypeInt, value)
-	}
 	if value, ok := _u.mutation.LastCheckedAt(); ok {
 		_spec.SetField(endpointstate.FieldLastCheckedAt, field.TypeTime, value)
 	}
@@ -747,8 +584,11 @@ func (_u *EndpointStateUpdateOne) sqlSave(ctx context.Context) (_node *EndpointS
 	if _u.mutation.TriggeredAlertsCleared() {
 		_spec.ClearField(endpointstate.FieldTriggeredAlerts, field.TypeJSON)
 	}
-	if value, ok := _u.mutation.Maintenance(); ok {
-		_spec.SetField(endpointstate.FieldMaintenance, field.TypeBool, value)
+	if value, ok := _u.mutation.AwaitedRegions(); ok {
+		_spec.SetField(endpointstate.FieldAwaitedRegions, field.TypeJSON, value)
+	}
+	if _u.mutation.AwaitedRegionsCleared() {
+		_spec.ClearField(endpointstate.FieldAwaitedRegions, field.TypeJSON)
 	}
 	if _u.mutation.EndpointCleared() {
 		edge := &sqlgraph.EdgeSpec{

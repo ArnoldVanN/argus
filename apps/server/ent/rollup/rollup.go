@@ -16,6 +16,8 @@ const (
 	FieldID = "id"
 	// FieldEndpointID holds the string denoting the endpoint_id field in the database.
 	FieldEndpointID = "endpoint_id"
+	// FieldRegion holds the string denoting the region field in the database.
+	FieldRegion = "region"
 	// FieldResolution holds the string denoting the resolution field in the database.
 	FieldResolution = "resolution"
 	// FieldBucket holds the string denoting the bucket field in the database.
@@ -49,6 +51,7 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldEndpointID,
+	FieldRegion,
 	FieldResolution,
 	FieldBucket,
 	FieldChecks,
@@ -70,6 +73,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultRegion holds the default value on creation for the "region" field.
+	DefaultRegion string
 	// DefaultMaintenance holds the default value on creation for the "maintenance" field.
 	DefaultMaintenance int64
 )
@@ -109,6 +114,11 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByEndpointID orders the results by the endpoint_id field.
 func ByEndpointID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldEndpointID, opts...).ToFunc()
+}
+
+// ByRegion orders the results by the region field.
+func ByRegion(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRegion, opts...).ToFunc()
 }
 
 // ByResolution orders the results by the resolution field.

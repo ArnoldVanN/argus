@@ -162,15 +162,12 @@ var (
 	EndpointStatesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"unknown", "up", "down"}, Default: "unknown"},
-		{Name: "version", Type: field.TypeInt64, Default: 0},
-		{Name: "consecutive_failures", Type: field.TypeInt, Default: 0},
-		{Name: "consecutive_successes", Type: field.TypeInt, Default: 0},
 		{Name: "last_checked_at", Type: field.TypeTime, Nullable: true},
 		{Name: "last_response_time_ms", Type: field.TypeInt64, Default: 0},
 		{Name: "last_error", Type: field.TypeString, Default: ""},
 		{Name: "changed_at", Type: field.TypeTime},
 		{Name: "triggered_alerts", Type: field.TypeJSON, Nullable: true},
-		{Name: "maintenance", Type: field.TypeBool, Default: false},
+		{Name: "awaited_regions", Type: field.TypeJSON, Nullable: true},
 		{Name: "endpoint_id", Type: field.TypeInt, Unique: true},
 	}
 	// EndpointStatesTable holds the schema information for the "endpoint_states" table.
@@ -181,7 +178,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "endpoint_states_endpoints_state",
-				Columns:    []*schema.Column{EndpointStatesColumns[11]},
+				Columns:    []*schema.Column{EndpointStatesColumns[8]},
 				RefColumns: []*schema.Column{EndpointsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -288,6 +285,41 @@ var (
 			},
 		},
 	}
+	// RegionStatesColumns holds the columns for the "region_states" table.
+	RegionStatesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "region", Type: field.TypeString},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"unknown", "up", "down"}, Default: "unknown"},
+		{Name: "consecutive_failures", Type: field.TypeInt, Default: 0},
+		{Name: "consecutive_successes", Type: field.TypeInt, Default: 0},
+		{Name: "last_checked_at", Type: field.TypeTime},
+		{Name: "last_response_time_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "last_error", Type: field.TypeString, Default: ""},
+		{Name: "failing_alerts", Type: field.TypeJSON, Nullable: true},
+		{Name: "maintenance", Type: field.TypeBool, Default: false},
+		{Name: "endpoint_id", Type: field.TypeInt},
+	}
+	// RegionStatesTable holds the schema information for the "region_states" table.
+	RegionStatesTable = &schema.Table{
+		Name:       "region_states",
+		Columns:    RegionStatesColumns,
+		PrimaryKey: []*schema.Column{RegionStatesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "region_states_endpoints_region_states",
+				Columns:    []*schema.Column{RegionStatesColumns[10]},
+				RefColumns: []*schema.Column{EndpointsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "regionstate_endpoint_id_region",
+				Unique:  true,
+				Columns: []*schema.Column{RegionStatesColumns[10], RegionStatesColumns[1]},
+			},
+		},
+	}
 	// ReplicasColumns holds the columns for the "replicas" table.
 	ReplicasColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -312,6 +344,7 @@ var (
 	ResultsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "slot", Type: field.TypeInt64},
+		{Name: "region", Type: field.TypeString, Default: "home"},
 		{Name: "checked_at", Type: field.TypeTime},
 		{Name: "success", Type: field.TypeBool},
 		{Name: "response_time_ms", Type: field.TypeInt64},
@@ -328,32 +361,33 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "results_endpoints_results",
-				Columns:    []*schema.Column{ResultsColumns[8]},
+				Columns:    []*schema.Column{ResultsColumns[9]},
 				RefColumns: []*schema.Column{EndpointsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "result_endpoint_id_slot",
+				Name:    "result_endpoint_id_slot_region",
 				Unique:  true,
-				Columns: []*schema.Column{ResultsColumns[8], ResultsColumns[1]},
+				Columns: []*schema.Column{ResultsColumns[9], ResultsColumns[1], ResultsColumns[2]},
 			},
 			{
 				Name:    "result_endpoint_id_checked_at",
 				Unique:  false,
-				Columns: []*schema.Column{ResultsColumns[8], ResultsColumns[2]},
+				Columns: []*schema.Column{ResultsColumns[9], ResultsColumns[3]},
 			},
 			{
 				Name:    "result_checked_at",
 				Unique:  false,
-				Columns: []*schema.Column{ResultsColumns[2]},
+				Columns: []*schema.Column{ResultsColumns[3]},
 			},
 		},
 	}
 	// RollupsColumns holds the columns for the "rollups" table.
 	RollupsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "region", Type: field.TypeString, Default: "home"},
 		{Name: "resolution", Type: field.TypeEnum, Enums: []string{"5m", "1h", "1d"}},
 		{Name: "bucket", Type: field.TypeTime},
 		{Name: "checks", Type: field.TypeInt64},
@@ -372,21 +406,21 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "rollups_endpoints_rollups",
-				Columns:    []*schema.Column{RollupsColumns[9]},
+				Columns:    []*schema.Column{RollupsColumns[10]},
 				RefColumns: []*schema.Column{EndpointsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "rollup_endpoint_id_resolution_bucket",
+				Name:    "rollup_endpoint_id_resolution_bucket_region",
 				Unique:  true,
-				Columns: []*schema.Column{RollupsColumns[9], RollupsColumns[1], RollupsColumns[2]},
+				Columns: []*schema.Column{RollupsColumns[10], RollupsColumns[2], RollupsColumns[3], RollupsColumns[1]},
 			},
 			{
 				Name:    "rollup_resolution_bucket",
 				Unique:  false,
-				Columns: []*schema.Column{RollupsColumns[1], RollupsColumns[2]},
+				Columns: []*schema.Column{RollupsColumns[2], RollupsColumns[3]},
 			},
 		},
 	}
@@ -610,6 +644,7 @@ var (
 		IncidentsTable,
 		MaintenanceWindowsTable,
 		NotificationsTable,
+		RegionStatesTable,
 		ReplicasTable,
 		ResultsTable,
 		RollupsTable,
@@ -627,6 +662,7 @@ var (
 func init() {
 	EndpointStatesTable.ForeignKeys[0].RefTable = EndpointsTable
 	NotificationsTable.ForeignKeys[0].RefTable = EndpointsTable
+	RegionStatesTable.ForeignKeys[0].RefTable = EndpointsTable
 	ResultsTable.ForeignKeys[0].RefTable = EndpointsTable
 	RollupsTable.ForeignKeys[0].RefTable = EndpointsTable
 	StatusUpdatesTable.ForeignKeys[0].RefTable = IncidentsTable

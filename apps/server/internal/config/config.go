@@ -337,6 +337,12 @@ type Endpoint struct {
 	FailureThreshold int `yaml:"failureThreshold,omitempty" json:"failureThreshold"`
 	SuccessThreshold int `yaml:"successThreshold,omitempty" json:"successThreshold"`
 
+	// Regions that check it. Empty is HomeRegion alone.
+	Regions []string `yaml:"regions,omitempty" json:"regions,omitempty"`
+	// How many regions must be failing before the endpoint is down and its
+	// alerts trigger. See RegionQuorum.
+	Quorum int `yaml:"quorum,omitempty" json:"quorum,omitempty"`
+
 	Alerts []Alert `yaml:"alerts,omitempty" json:"alerts,omitempty"`
 
 	// Key of the site that owns it, empty for none. Set by nesting it under
@@ -715,6 +721,7 @@ func (e Endpoint) Validate(where string) []error {
 		errs = append(errs, fmt.Errorf("%s: interval must be at least 1s", where))
 	}
 	errs = append(errs, e.Client.validate(where, e.Type)...)
+	errs = append(errs, e.validateRegions(where)...)
 	for _, a := range e.Alerts {
 		switch {
 		case a.Target == "":

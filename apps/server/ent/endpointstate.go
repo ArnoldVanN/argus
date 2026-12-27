@@ -23,12 +23,6 @@ type EndpointState struct {
 	EndpointID int `json:"endpoint_id,omitempty"`
 	// Status holds the value of the "status" field.
 	Status endpointstate.Status `json:"status,omitempty"`
-	// Version holds the value of the "version" field.
-	Version int64 `json:"version,omitempty"`
-	// ConsecutiveFailures holds the value of the "consecutive_failures" field.
-	ConsecutiveFailures int `json:"consecutive_failures,omitempty"`
-	// ConsecutiveSuccesses holds the value of the "consecutive_successes" field.
-	ConsecutiveSuccesses int `json:"consecutive_successes,omitempty"`
 	// LastCheckedAt holds the value of the "last_checked_at" field.
 	LastCheckedAt *time.Time `json:"last_checked_at,omitempty"`
 	// LastResponseTimeMs holds the value of the "last_response_time_ms" field.
@@ -39,8 +33,8 @@ type EndpointState struct {
 	ChangedAt time.Time `json:"changed_at,omitempty"`
 	// Per alert index: whether it is currently triggered
 	TriggeredAlerts []bool `json:"triggered_alerts,omitempty"`
-	// The last result was during maintenance, so the next one outside it starts from a fresh state.
-	Maintenance bool `json:"maintenance,omitempty"`
+	// Since when each region without a recent result has been expected to report
+	AwaitedRegions map[string]time.Time `json:"awaited_regions,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the EndpointStateQuery when eager-loading is set.
 	Edges        EndpointStateEdges `json:"edges"`
@@ -72,11 +66,9 @@ func (*EndpointState) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case endpointstate.FieldTriggeredAlerts:
+		case endpointstate.FieldTriggeredAlerts, endpointstate.FieldAwaitedRegions:
 			values[i] = new([]byte)
-		case endpointstate.FieldMaintenance:
-			values[i] = new(sql.NullBool)
-		case endpointstate.FieldID, endpointstate.FieldEndpointID, endpointstate.FieldVersion, endpointstate.FieldConsecutiveFailures, endpointstate.FieldConsecutiveSuccesses, endpointstate.FieldLastResponseTimeMs:
+		case endpointstate.FieldID, endpointstate.FieldEndpointID, endpointstate.FieldLastResponseTimeMs:
 			values[i] = new(sql.NullInt64)
 		case endpointstate.FieldStatus, endpointstate.FieldLastError:
 			values[i] = new(sql.NullString)
@@ -115,24 +107,6 @@ func (_m *EndpointState) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Status = endpointstate.Status(value.String)
 			}
-		case endpointstate.FieldVersion:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field version", values[i])
-			} else if value.Valid {
-				_m.Version = value.Int64
-			}
-		case endpointstate.FieldConsecutiveFailures:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field consecutive_failures", values[i])
-			} else if value.Valid {
-				_m.ConsecutiveFailures = int(value.Int64)
-			}
-		case endpointstate.FieldConsecutiveSuccesses:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field consecutive_successes", values[i])
-			} else if value.Valid {
-				_m.ConsecutiveSuccesses = int(value.Int64)
-			}
 		case endpointstate.FieldLastCheckedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field last_checked_at", values[i])
@@ -166,11 +140,13 @@ func (_m *EndpointState) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field triggered_alerts: %w", err)
 				}
 			}
-		case endpointstate.FieldMaintenance:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field maintenance", values[i])
-			} else if value.Valid {
-				_m.Maintenance = value.Bool
+		case endpointstate.FieldAwaitedRegions:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field awaited_regions", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.AwaitedRegions); err != nil {
+					return fmt.Errorf("unmarshal field awaited_regions: %w", err)
+				}
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -219,15 +195,6 @@ func (_m *EndpointState) String() string {
 	builder.WriteString("status=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Status))
 	builder.WriteString(", ")
-	builder.WriteString("version=")
-	builder.WriteString(fmt.Sprintf("%v", _m.Version))
-	builder.WriteString(", ")
-	builder.WriteString("consecutive_failures=")
-	builder.WriteString(fmt.Sprintf("%v", _m.ConsecutiveFailures))
-	builder.WriteString(", ")
-	builder.WriteString("consecutive_successes=")
-	builder.WriteString(fmt.Sprintf("%v", _m.ConsecutiveSuccesses))
-	builder.WriteString(", ")
 	if v := _m.LastCheckedAt; v != nil {
 		builder.WriteString("last_checked_at=")
 		builder.WriteString(v.Format(time.ANSIC))
@@ -245,8 +212,8 @@ func (_m *EndpointState) String() string {
 	builder.WriteString("triggered_alerts=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TriggeredAlerts))
 	builder.WriteString(", ")
-	builder.WriteString("maintenance=")
-	builder.WriteString(fmt.Sprintf("%v", _m.Maintenance))
+	builder.WriteString("awaited_regions=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AwaitedRegions))
 	builder.WriteByte(')')
 	return builder.String()
 }

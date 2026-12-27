@@ -24,6 +24,7 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/ent/maintenancewindow"
 	"github.com/ArnoldVanN/argus/apps/server/ent/notification"
 	"github.com/ArnoldVanN/argus/apps/server/ent/predicate"
+	"github.com/ArnoldVanN/argus/apps/server/ent/regionstate"
 	"github.com/ArnoldVanN/argus/apps/server/ent/replica"
 	"github.com/ArnoldVanN/argus/apps/server/ent/result"
 	"github.com/ArnoldVanN/argus/apps/server/ent/rollup"
@@ -58,6 +59,7 @@ const (
 	TypeIncident          = "Incident"
 	TypeMaintenanceWindow = "MaintenanceWindow"
 	TypeNotification      = "Notification"
+	TypeRegionState       = "RegionState"
 	TypeReplica           = "Replica"
 	TypeResult            = "Result"
 	TypeRollup            = "Rollup"
@@ -3799,6 +3801,9 @@ type EndpointMutation struct {
 	clearedFields        map[string]struct{}
 	state                *int
 	clearedstate         bool
+	region_states        map[int]struct{}
+	removedregion_states map[int]struct{}
+	clearedregion_states bool
 	results              map[int64]struct{}
 	removedresults       map[int64]struct{}
 	clearedresults       bool
@@ -4415,6 +4420,60 @@ func (m *EndpointMutation) ResetState() {
 	m.clearedstate = false
 }
 
+// AddRegionStateIDs adds the "region_states" edge to the RegionState entity by ids.
+func (m *EndpointMutation) AddRegionStateIDs(ids ...int) {
+	if m.region_states == nil {
+		m.region_states = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.region_states[ids[i]] = struct{}{}
+	}
+}
+
+// ClearRegionStates clears the "region_states" edge to the RegionState entity.
+func (m *EndpointMutation) ClearRegionStates() {
+	m.clearedregion_states = true
+}
+
+// RegionStatesCleared reports if the "region_states" edge to the RegionState entity was cleared.
+func (m *EndpointMutation) RegionStatesCleared() bool {
+	return m.clearedregion_states
+}
+
+// RemoveRegionStateIDs removes the "region_states" edge to the RegionState entity by IDs.
+func (m *EndpointMutation) RemoveRegionStateIDs(ids ...int) {
+	if m.removedregion_states == nil {
+		m.removedregion_states = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.region_states, ids[i])
+		m.removedregion_states[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedRegionStates returns the removed IDs of the "region_states" edge to the RegionState entity.
+func (m *EndpointMutation) RemovedRegionStatesIDs() (ids []int) {
+	for id := range m.removedregion_states {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// RegionStatesIDs returns the "region_states" edge IDs in the mutation.
+func (m *EndpointMutation) RegionStatesIDs() (ids []int) {
+	for id := range m.region_states {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetRegionStates resets all changes to the "region_states" edge.
+func (m *EndpointMutation) ResetRegionStates() {
+	m.region_states = nil
+	m.clearedregion_states = false
+	m.removedregion_states = nil
+}
+
 // AddResultIDs adds the "results" edge to the Result entity by ids.
 func (m *EndpointMutation) AddResultIDs(ids ...int64) {
 	if m.results == nil {
@@ -4921,9 +4980,12 @@ func (m *EndpointMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *EndpointMutation) AddedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	if m.state != nil {
 		edges = append(edges, endpoint.EdgeState)
+	}
+	if m.region_states != nil {
+		edges = append(edges, endpoint.EdgeRegionStates)
 	}
 	if m.results != nil {
 		edges = append(edges, endpoint.EdgeResults)
@@ -4945,6 +5007,12 @@ func (m *EndpointMutation) AddedIDs(name string) []ent.Value {
 		if id := m.state; id != nil {
 			return []ent.Value{*id}
 		}
+	case endpoint.EdgeRegionStates:
+		ids := make([]ent.Value, 0, len(m.region_states))
+		for id := range m.region_states {
+			ids = append(ids, id)
+		}
+		return ids
 	case endpoint.EdgeResults:
 		ids := make([]ent.Value, 0, len(m.results))
 		for id := range m.results {
@@ -4969,7 +5037,10 @@ func (m *EndpointMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *EndpointMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
+	if m.removedregion_states != nil {
+		edges = append(edges, endpoint.EdgeRegionStates)
+	}
 	if m.removedresults != nil {
 		edges = append(edges, endpoint.EdgeResults)
 	}
@@ -4986,6 +5057,12 @@ func (m *EndpointMutation) RemovedEdges() []string {
 // the given name in this mutation.
 func (m *EndpointMutation) RemovedIDs(name string) []ent.Value {
 	switch name {
+	case endpoint.EdgeRegionStates:
+		ids := make([]ent.Value, 0, len(m.removedregion_states))
+		for id := range m.removedregion_states {
+			ids = append(ids, id)
+		}
+		return ids
 	case endpoint.EdgeResults:
 		ids := make([]ent.Value, 0, len(m.removedresults))
 		for id := range m.removedresults {
@@ -5010,9 +5087,12 @@ func (m *EndpointMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *EndpointMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	if m.clearedstate {
 		edges = append(edges, endpoint.EdgeState)
+	}
+	if m.clearedregion_states {
+		edges = append(edges, endpoint.EdgeRegionStates)
 	}
 	if m.clearedresults {
 		edges = append(edges, endpoint.EdgeResults)
@@ -5032,6 +5112,8 @@ func (m *EndpointMutation) EdgeCleared(name string) bool {
 	switch name {
 	case endpoint.EdgeState:
 		return m.clearedstate
+	case endpoint.EdgeRegionStates:
+		return m.clearedregion_states
 	case endpoint.EdgeResults:
 		return m.clearedresults
 	case endpoint.EdgeRollups:
@@ -5060,6 +5142,9 @@ func (m *EndpointMutation) ResetEdge(name string) error {
 	case endpoint.EdgeState:
 		m.ResetState()
 		return nil
+	case endpoint.EdgeRegionStates:
+		m.ResetRegionStates()
+		return nil
 	case endpoint.EdgeResults:
 		m.ResetResults()
 		return nil
@@ -5080,12 +5165,6 @@ type EndpointStateMutation struct {
 	typ                      string
 	id                       *int
 	status                   *endpointstate.Status
-	version                  *int64
-	addversion               *int64
-	consecutive_failures     *int
-	addconsecutive_failures  *int
-	consecutive_successes    *int
-	addconsecutive_successes *int
 	last_checked_at          *time.Time
 	last_response_time_ms    *int64
 	addlast_response_time_ms *int64
@@ -5093,7 +5172,7 @@ type EndpointStateMutation struct {
 	changed_at               *time.Time
 	triggered_alerts         *[]bool
 	appendtriggered_alerts   []bool
-	maintenance              *bool
+	awaited_regions          *map[string]time.Time
 	clearedFields            map[string]struct{}
 	endpoint                 *int
 	clearedendpoint          bool
@@ -5270,174 +5349,6 @@ func (m *EndpointStateMutation) OldStatus(ctx context.Context) (v endpointstate.
 // ResetStatus resets all changes to the "status" field.
 func (m *EndpointStateMutation) ResetStatus() {
 	m.status = nil
-}
-
-// SetVersion sets the "version" field.
-func (m *EndpointStateMutation) SetVersion(i int64) {
-	m.version = &i
-	m.addversion = nil
-}
-
-// Version returns the value of the "version" field in the mutation.
-func (m *EndpointStateMutation) Version() (r int64, exists bool) {
-	v := m.version
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldVersion returns the old "version" field's value of the EndpointState entity.
-// If the EndpointState object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *EndpointStateMutation) OldVersion(ctx context.Context) (v int64, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldVersion requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
-	}
-	return oldValue.Version, nil
-}
-
-// AddVersion adds i to the "version" field.
-func (m *EndpointStateMutation) AddVersion(i int64) {
-	if m.addversion != nil {
-		*m.addversion += i
-	} else {
-		m.addversion = &i
-	}
-}
-
-// AddedVersion returns the value that was added to the "version" field in this mutation.
-func (m *EndpointStateMutation) AddedVersion() (r int64, exists bool) {
-	v := m.addversion
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// ResetVersion resets all changes to the "version" field.
-func (m *EndpointStateMutation) ResetVersion() {
-	m.version = nil
-	m.addversion = nil
-}
-
-// SetConsecutiveFailures sets the "consecutive_failures" field.
-func (m *EndpointStateMutation) SetConsecutiveFailures(i int) {
-	m.consecutive_failures = &i
-	m.addconsecutive_failures = nil
-}
-
-// ConsecutiveFailures returns the value of the "consecutive_failures" field in the mutation.
-func (m *EndpointStateMutation) ConsecutiveFailures() (r int, exists bool) {
-	v := m.consecutive_failures
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldConsecutiveFailures returns the old "consecutive_failures" field's value of the EndpointState entity.
-// If the EndpointState object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *EndpointStateMutation) OldConsecutiveFailures(ctx context.Context) (v int, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldConsecutiveFailures is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldConsecutiveFailures requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldConsecutiveFailures: %w", err)
-	}
-	return oldValue.ConsecutiveFailures, nil
-}
-
-// AddConsecutiveFailures adds i to the "consecutive_failures" field.
-func (m *EndpointStateMutation) AddConsecutiveFailures(i int) {
-	if m.addconsecutive_failures != nil {
-		*m.addconsecutive_failures += i
-	} else {
-		m.addconsecutive_failures = &i
-	}
-}
-
-// AddedConsecutiveFailures returns the value that was added to the "consecutive_failures" field in this mutation.
-func (m *EndpointStateMutation) AddedConsecutiveFailures() (r int, exists bool) {
-	v := m.addconsecutive_failures
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// ResetConsecutiveFailures resets all changes to the "consecutive_failures" field.
-func (m *EndpointStateMutation) ResetConsecutiveFailures() {
-	m.consecutive_failures = nil
-	m.addconsecutive_failures = nil
-}
-
-// SetConsecutiveSuccesses sets the "consecutive_successes" field.
-func (m *EndpointStateMutation) SetConsecutiveSuccesses(i int) {
-	m.consecutive_successes = &i
-	m.addconsecutive_successes = nil
-}
-
-// ConsecutiveSuccesses returns the value of the "consecutive_successes" field in the mutation.
-func (m *EndpointStateMutation) ConsecutiveSuccesses() (r int, exists bool) {
-	v := m.consecutive_successes
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldConsecutiveSuccesses returns the old "consecutive_successes" field's value of the EndpointState entity.
-// If the EndpointState object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *EndpointStateMutation) OldConsecutiveSuccesses(ctx context.Context) (v int, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldConsecutiveSuccesses is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldConsecutiveSuccesses requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldConsecutiveSuccesses: %w", err)
-	}
-	return oldValue.ConsecutiveSuccesses, nil
-}
-
-// AddConsecutiveSuccesses adds i to the "consecutive_successes" field.
-func (m *EndpointStateMutation) AddConsecutiveSuccesses(i int) {
-	if m.addconsecutive_successes != nil {
-		*m.addconsecutive_successes += i
-	} else {
-		m.addconsecutive_successes = &i
-	}
-}
-
-// AddedConsecutiveSuccesses returns the value that was added to the "consecutive_successes" field in this mutation.
-func (m *EndpointStateMutation) AddedConsecutiveSuccesses() (r int, exists bool) {
-	v := m.addconsecutive_successes
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// ResetConsecutiveSuccesses resets all changes to the "consecutive_successes" field.
-func (m *EndpointStateMutation) ResetConsecutiveSuccesses() {
-	m.consecutive_successes = nil
-	m.addconsecutive_successes = nil
 }
 
 // SetLastCheckedAt sets the "last_checked_at" field.
@@ -5682,40 +5593,53 @@ func (m *EndpointStateMutation) ResetTriggeredAlerts() {
 	delete(m.clearedFields, endpointstate.FieldTriggeredAlerts)
 }
 
-// SetMaintenance sets the "maintenance" field.
-func (m *EndpointStateMutation) SetMaintenance(b bool) {
-	m.maintenance = &b
+// SetAwaitedRegions sets the "awaited_regions" field.
+func (m *EndpointStateMutation) SetAwaitedRegions(value map[string]time.Time) {
+	m.awaited_regions = &value
 }
 
-// Maintenance returns the value of the "maintenance" field in the mutation.
-func (m *EndpointStateMutation) Maintenance() (r bool, exists bool) {
-	v := m.maintenance
+// AwaitedRegions returns the value of the "awaited_regions" field in the mutation.
+func (m *EndpointStateMutation) AwaitedRegions() (r map[string]time.Time, exists bool) {
+	v := m.awaited_regions
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldMaintenance returns the old "maintenance" field's value of the EndpointState entity.
+// OldAwaitedRegions returns the old "awaited_regions" field's value of the EndpointState entity.
 // If the EndpointState object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *EndpointStateMutation) OldMaintenance(ctx context.Context) (v bool, err error) {
+func (m *EndpointStateMutation) OldAwaitedRegions(ctx context.Context) (v map[string]time.Time, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldMaintenance is only allowed on UpdateOne operations")
+		return v, errors.New("OldAwaitedRegions is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldMaintenance requires an ID field in the mutation")
+		return v, errors.New("OldAwaitedRegions requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldMaintenance: %w", err)
+		return v, fmt.Errorf("querying old value for OldAwaitedRegions: %w", err)
 	}
-	return oldValue.Maintenance, nil
+	return oldValue.AwaitedRegions, nil
 }
 
-// ResetMaintenance resets all changes to the "maintenance" field.
-func (m *EndpointStateMutation) ResetMaintenance() {
-	m.maintenance = nil
+// ClearAwaitedRegions clears the value of the "awaited_regions" field.
+func (m *EndpointStateMutation) ClearAwaitedRegions() {
+	m.awaited_regions = nil
+	m.clearedFields[endpointstate.FieldAwaitedRegions] = struct{}{}
+}
+
+// AwaitedRegionsCleared returns if the "awaited_regions" field was cleared in this mutation.
+func (m *EndpointStateMutation) AwaitedRegionsCleared() bool {
+	_, ok := m.clearedFields[endpointstate.FieldAwaitedRegions]
+	return ok
+}
+
+// ResetAwaitedRegions resets all changes to the "awaited_regions" field.
+func (m *EndpointStateMutation) ResetAwaitedRegions() {
+	m.awaited_regions = nil
+	delete(m.clearedFields, endpointstate.FieldAwaitedRegions)
 }
 
 // ClearEndpoint clears the "endpoint" edge to the Endpoint entity.
@@ -5779,21 +5703,12 @@ func (m *EndpointStateMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *EndpointStateMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 8)
 	if m.endpoint != nil {
 		fields = append(fields, endpointstate.FieldEndpointID)
 	}
 	if m.status != nil {
 		fields = append(fields, endpointstate.FieldStatus)
-	}
-	if m.version != nil {
-		fields = append(fields, endpointstate.FieldVersion)
-	}
-	if m.consecutive_failures != nil {
-		fields = append(fields, endpointstate.FieldConsecutiveFailures)
-	}
-	if m.consecutive_successes != nil {
-		fields = append(fields, endpointstate.FieldConsecutiveSuccesses)
 	}
 	if m.last_checked_at != nil {
 		fields = append(fields, endpointstate.FieldLastCheckedAt)
@@ -5810,8 +5725,8 @@ func (m *EndpointStateMutation) Fields() []string {
 	if m.triggered_alerts != nil {
 		fields = append(fields, endpointstate.FieldTriggeredAlerts)
 	}
-	if m.maintenance != nil {
-		fields = append(fields, endpointstate.FieldMaintenance)
+	if m.awaited_regions != nil {
+		fields = append(fields, endpointstate.FieldAwaitedRegions)
 	}
 	return fields
 }
@@ -5825,12 +5740,6 @@ func (m *EndpointStateMutation) Field(name string) (ent.Value, bool) {
 		return m.EndpointID()
 	case endpointstate.FieldStatus:
 		return m.Status()
-	case endpointstate.FieldVersion:
-		return m.Version()
-	case endpointstate.FieldConsecutiveFailures:
-		return m.ConsecutiveFailures()
-	case endpointstate.FieldConsecutiveSuccesses:
-		return m.ConsecutiveSuccesses()
 	case endpointstate.FieldLastCheckedAt:
 		return m.LastCheckedAt()
 	case endpointstate.FieldLastResponseTimeMs:
@@ -5841,8 +5750,8 @@ func (m *EndpointStateMutation) Field(name string) (ent.Value, bool) {
 		return m.ChangedAt()
 	case endpointstate.FieldTriggeredAlerts:
 		return m.TriggeredAlerts()
-	case endpointstate.FieldMaintenance:
-		return m.Maintenance()
+	case endpointstate.FieldAwaitedRegions:
+		return m.AwaitedRegions()
 	}
 	return nil, false
 }
@@ -5856,12 +5765,6 @@ func (m *EndpointStateMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldEndpointID(ctx)
 	case endpointstate.FieldStatus:
 		return m.OldStatus(ctx)
-	case endpointstate.FieldVersion:
-		return m.OldVersion(ctx)
-	case endpointstate.FieldConsecutiveFailures:
-		return m.OldConsecutiveFailures(ctx)
-	case endpointstate.FieldConsecutiveSuccesses:
-		return m.OldConsecutiveSuccesses(ctx)
 	case endpointstate.FieldLastCheckedAt:
 		return m.OldLastCheckedAt(ctx)
 	case endpointstate.FieldLastResponseTimeMs:
@@ -5872,8 +5775,8 @@ func (m *EndpointStateMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldChangedAt(ctx)
 	case endpointstate.FieldTriggeredAlerts:
 		return m.OldTriggeredAlerts(ctx)
-	case endpointstate.FieldMaintenance:
-		return m.OldMaintenance(ctx)
+	case endpointstate.FieldAwaitedRegions:
+		return m.OldAwaitedRegions(ctx)
 	}
 	return nil, fmt.Errorf("unknown EndpointState field %s", name)
 }
@@ -5896,27 +5799,6 @@ func (m *EndpointStateMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetStatus(v)
-		return nil
-	case endpointstate.FieldVersion:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetVersion(v)
-		return nil
-	case endpointstate.FieldConsecutiveFailures:
-		v, ok := value.(int)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetConsecutiveFailures(v)
-		return nil
-	case endpointstate.FieldConsecutiveSuccesses:
-		v, ok := value.(int)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetConsecutiveSuccesses(v)
 		return nil
 	case endpointstate.FieldLastCheckedAt:
 		v, ok := value.(time.Time)
@@ -5953,12 +5835,12 @@ func (m *EndpointStateMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetTriggeredAlerts(v)
 		return nil
-	case endpointstate.FieldMaintenance:
-		v, ok := value.(bool)
+	case endpointstate.FieldAwaitedRegions:
+		v, ok := value.(map[string]time.Time)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetMaintenance(v)
+		m.SetAwaitedRegions(v)
 		return nil
 	}
 	return fmt.Errorf("unknown EndpointState field %s", name)
@@ -5968,15 +5850,6 @@ func (m *EndpointStateMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *EndpointStateMutation) AddedFields() []string {
 	var fields []string
-	if m.addversion != nil {
-		fields = append(fields, endpointstate.FieldVersion)
-	}
-	if m.addconsecutive_failures != nil {
-		fields = append(fields, endpointstate.FieldConsecutiveFailures)
-	}
-	if m.addconsecutive_successes != nil {
-		fields = append(fields, endpointstate.FieldConsecutiveSuccesses)
-	}
 	if m.addlast_response_time_ms != nil {
 		fields = append(fields, endpointstate.FieldLastResponseTimeMs)
 	}
@@ -5988,12 +5861,6 @@ func (m *EndpointStateMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *EndpointStateMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
-	case endpointstate.FieldVersion:
-		return m.AddedVersion()
-	case endpointstate.FieldConsecutiveFailures:
-		return m.AddedConsecutiveFailures()
-	case endpointstate.FieldConsecutiveSuccesses:
-		return m.AddedConsecutiveSuccesses()
 	case endpointstate.FieldLastResponseTimeMs:
 		return m.AddedLastResponseTimeMs()
 	}
@@ -6005,27 +5872,6 @@ func (m *EndpointStateMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *EndpointStateMutation) AddField(name string, value ent.Value) error {
 	switch name {
-	case endpointstate.FieldVersion:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.AddVersion(v)
-		return nil
-	case endpointstate.FieldConsecutiveFailures:
-		v, ok := value.(int)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.AddConsecutiveFailures(v)
-		return nil
-	case endpointstate.FieldConsecutiveSuccesses:
-		v, ok := value.(int)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.AddConsecutiveSuccesses(v)
-		return nil
 	case endpointstate.FieldLastResponseTimeMs:
 		v, ok := value.(int64)
 		if !ok {
@@ -6047,6 +5893,9 @@ func (m *EndpointStateMutation) ClearedFields() []string {
 	if m.FieldCleared(endpointstate.FieldTriggeredAlerts) {
 		fields = append(fields, endpointstate.FieldTriggeredAlerts)
 	}
+	if m.FieldCleared(endpointstate.FieldAwaitedRegions) {
+		fields = append(fields, endpointstate.FieldAwaitedRegions)
+	}
 	return fields
 }
 
@@ -6067,6 +5916,9 @@ func (m *EndpointStateMutation) ClearField(name string) error {
 	case endpointstate.FieldTriggeredAlerts:
 		m.ClearTriggeredAlerts()
 		return nil
+	case endpointstate.FieldAwaitedRegions:
+		m.ClearAwaitedRegions()
+		return nil
 	}
 	return fmt.Errorf("unknown EndpointState nullable field %s", name)
 }
@@ -6080,15 +5932,6 @@ func (m *EndpointStateMutation) ResetField(name string) error {
 		return nil
 	case endpointstate.FieldStatus:
 		m.ResetStatus()
-		return nil
-	case endpointstate.FieldVersion:
-		m.ResetVersion()
-		return nil
-	case endpointstate.FieldConsecutiveFailures:
-		m.ResetConsecutiveFailures()
-		return nil
-	case endpointstate.FieldConsecutiveSuccesses:
-		m.ResetConsecutiveSuccesses()
 		return nil
 	case endpointstate.FieldLastCheckedAt:
 		m.ResetLastCheckedAt()
@@ -6105,8 +5948,8 @@ func (m *EndpointStateMutation) ResetField(name string) error {
 	case endpointstate.FieldTriggeredAlerts:
 		m.ResetTriggeredAlerts()
 		return nil
-	case endpointstate.FieldMaintenance:
-		m.ResetMaintenance()
+	case endpointstate.FieldAwaitedRegions:
+		m.ResetAwaitedRegions()
 		return nil
 	}
 	return fmt.Errorf("unknown EndpointState field %s", name)
@@ -9325,6 +9168,1013 @@ func (m *NotificationMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Notification edge %s", name)
 }
 
+// RegionStateMutation represents an operation that mutates the RegionState nodes in the graph.
+type RegionStateMutation struct {
+	config
+	op                       Op
+	typ                      string
+	id                       *int
+	region                   *string
+	status                   *regionstate.Status
+	consecutive_failures     *int
+	addconsecutive_failures  *int
+	consecutive_successes    *int
+	addconsecutive_successes *int
+	last_checked_at          *time.Time
+	last_response_time_ms    *int64
+	addlast_response_time_ms *int64
+	last_error               *string
+	failing_alerts           *[]bool
+	appendfailing_alerts     []bool
+	maintenance              *bool
+	clearedFields            map[string]struct{}
+	endpoint                 *int
+	clearedendpoint          bool
+	done                     bool
+	oldValue                 func(context.Context) (*RegionState, error)
+	predicates               []predicate.RegionState
+}
+
+var _ ent.Mutation = (*RegionStateMutation)(nil)
+
+// regionstateOption allows management of the mutation configuration using functional options.
+type regionstateOption func(*RegionStateMutation)
+
+// newRegionStateMutation creates new mutation for the RegionState entity.
+func newRegionStateMutation(c config, op Op, opts ...regionstateOption) *RegionStateMutation {
+	m := &RegionStateMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeRegionState,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withRegionStateID sets the ID field of the mutation.
+func withRegionStateID(id int) regionstateOption {
+	return func(m *RegionStateMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *RegionState
+		)
+		m.oldValue = func(ctx context.Context) (*RegionState, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().RegionState.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withRegionState sets the old RegionState of the mutation.
+func withRegionState(node *RegionState) regionstateOption {
+	return func(m *RegionStateMutation) {
+		m.oldValue = func(context.Context) (*RegionState, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m RegionStateMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m RegionStateMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *RegionStateMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *RegionStateMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().RegionState.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetEndpointID sets the "endpoint_id" field.
+func (m *RegionStateMutation) SetEndpointID(i int) {
+	m.endpoint = &i
+}
+
+// EndpointID returns the value of the "endpoint_id" field in the mutation.
+func (m *RegionStateMutation) EndpointID() (r int, exists bool) {
+	v := m.endpoint
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEndpointID returns the old "endpoint_id" field's value of the RegionState entity.
+// If the RegionState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionStateMutation) OldEndpointID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEndpointID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEndpointID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEndpointID: %w", err)
+	}
+	return oldValue.EndpointID, nil
+}
+
+// ResetEndpointID resets all changes to the "endpoint_id" field.
+func (m *RegionStateMutation) ResetEndpointID() {
+	m.endpoint = nil
+}
+
+// SetRegion sets the "region" field.
+func (m *RegionStateMutation) SetRegion(s string) {
+	m.region = &s
+}
+
+// Region returns the value of the "region" field in the mutation.
+func (m *RegionStateMutation) Region() (r string, exists bool) {
+	v := m.region
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRegion returns the old "region" field's value of the RegionState entity.
+// If the RegionState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionStateMutation) OldRegion(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRegion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRegion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRegion: %w", err)
+	}
+	return oldValue.Region, nil
+}
+
+// ResetRegion resets all changes to the "region" field.
+func (m *RegionStateMutation) ResetRegion() {
+	m.region = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *RegionStateMutation) SetStatus(r regionstate.Status) {
+	m.status = &r
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *RegionStateMutation) Status() (r regionstate.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the RegionState entity.
+// If the RegionState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionStateMutation) OldStatus(ctx context.Context) (v regionstate.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *RegionStateMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetConsecutiveFailures sets the "consecutive_failures" field.
+func (m *RegionStateMutation) SetConsecutiveFailures(i int) {
+	m.consecutive_failures = &i
+	m.addconsecutive_failures = nil
+}
+
+// ConsecutiveFailures returns the value of the "consecutive_failures" field in the mutation.
+func (m *RegionStateMutation) ConsecutiveFailures() (r int, exists bool) {
+	v := m.consecutive_failures
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldConsecutiveFailures returns the old "consecutive_failures" field's value of the RegionState entity.
+// If the RegionState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionStateMutation) OldConsecutiveFailures(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldConsecutiveFailures is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldConsecutiveFailures requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldConsecutiveFailures: %w", err)
+	}
+	return oldValue.ConsecutiveFailures, nil
+}
+
+// AddConsecutiveFailures adds i to the "consecutive_failures" field.
+func (m *RegionStateMutation) AddConsecutiveFailures(i int) {
+	if m.addconsecutive_failures != nil {
+		*m.addconsecutive_failures += i
+	} else {
+		m.addconsecutive_failures = &i
+	}
+}
+
+// AddedConsecutiveFailures returns the value that was added to the "consecutive_failures" field in this mutation.
+func (m *RegionStateMutation) AddedConsecutiveFailures() (r int, exists bool) {
+	v := m.addconsecutive_failures
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetConsecutiveFailures resets all changes to the "consecutive_failures" field.
+func (m *RegionStateMutation) ResetConsecutiveFailures() {
+	m.consecutive_failures = nil
+	m.addconsecutive_failures = nil
+}
+
+// SetConsecutiveSuccesses sets the "consecutive_successes" field.
+func (m *RegionStateMutation) SetConsecutiveSuccesses(i int) {
+	m.consecutive_successes = &i
+	m.addconsecutive_successes = nil
+}
+
+// ConsecutiveSuccesses returns the value of the "consecutive_successes" field in the mutation.
+func (m *RegionStateMutation) ConsecutiveSuccesses() (r int, exists bool) {
+	v := m.consecutive_successes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldConsecutiveSuccesses returns the old "consecutive_successes" field's value of the RegionState entity.
+// If the RegionState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionStateMutation) OldConsecutiveSuccesses(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldConsecutiveSuccesses is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldConsecutiveSuccesses requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldConsecutiveSuccesses: %w", err)
+	}
+	return oldValue.ConsecutiveSuccesses, nil
+}
+
+// AddConsecutiveSuccesses adds i to the "consecutive_successes" field.
+func (m *RegionStateMutation) AddConsecutiveSuccesses(i int) {
+	if m.addconsecutive_successes != nil {
+		*m.addconsecutive_successes += i
+	} else {
+		m.addconsecutive_successes = &i
+	}
+}
+
+// AddedConsecutiveSuccesses returns the value that was added to the "consecutive_successes" field in this mutation.
+func (m *RegionStateMutation) AddedConsecutiveSuccesses() (r int, exists bool) {
+	v := m.addconsecutive_successes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetConsecutiveSuccesses resets all changes to the "consecutive_successes" field.
+func (m *RegionStateMutation) ResetConsecutiveSuccesses() {
+	m.consecutive_successes = nil
+	m.addconsecutive_successes = nil
+}
+
+// SetLastCheckedAt sets the "last_checked_at" field.
+func (m *RegionStateMutation) SetLastCheckedAt(t time.Time) {
+	m.last_checked_at = &t
+}
+
+// LastCheckedAt returns the value of the "last_checked_at" field in the mutation.
+func (m *RegionStateMutation) LastCheckedAt() (r time.Time, exists bool) {
+	v := m.last_checked_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastCheckedAt returns the old "last_checked_at" field's value of the RegionState entity.
+// If the RegionState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionStateMutation) OldLastCheckedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastCheckedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastCheckedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastCheckedAt: %w", err)
+	}
+	return oldValue.LastCheckedAt, nil
+}
+
+// ResetLastCheckedAt resets all changes to the "last_checked_at" field.
+func (m *RegionStateMutation) ResetLastCheckedAt() {
+	m.last_checked_at = nil
+}
+
+// SetLastResponseTimeMs sets the "last_response_time_ms" field.
+func (m *RegionStateMutation) SetLastResponseTimeMs(i int64) {
+	m.last_response_time_ms = &i
+	m.addlast_response_time_ms = nil
+}
+
+// LastResponseTimeMs returns the value of the "last_response_time_ms" field in the mutation.
+func (m *RegionStateMutation) LastResponseTimeMs() (r int64, exists bool) {
+	v := m.last_response_time_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastResponseTimeMs returns the old "last_response_time_ms" field's value of the RegionState entity.
+// If the RegionState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionStateMutation) OldLastResponseTimeMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastResponseTimeMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastResponseTimeMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastResponseTimeMs: %w", err)
+	}
+	return oldValue.LastResponseTimeMs, nil
+}
+
+// AddLastResponseTimeMs adds i to the "last_response_time_ms" field.
+func (m *RegionStateMutation) AddLastResponseTimeMs(i int64) {
+	if m.addlast_response_time_ms != nil {
+		*m.addlast_response_time_ms += i
+	} else {
+		m.addlast_response_time_ms = &i
+	}
+}
+
+// AddedLastResponseTimeMs returns the value that was added to the "last_response_time_ms" field in this mutation.
+func (m *RegionStateMutation) AddedLastResponseTimeMs() (r int64, exists bool) {
+	v := m.addlast_response_time_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLastResponseTimeMs resets all changes to the "last_response_time_ms" field.
+func (m *RegionStateMutation) ResetLastResponseTimeMs() {
+	m.last_response_time_ms = nil
+	m.addlast_response_time_ms = nil
+}
+
+// SetLastError sets the "last_error" field.
+func (m *RegionStateMutation) SetLastError(s string) {
+	m.last_error = &s
+}
+
+// LastError returns the value of the "last_error" field in the mutation.
+func (m *RegionStateMutation) LastError() (r string, exists bool) {
+	v := m.last_error
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastError returns the old "last_error" field's value of the RegionState entity.
+// If the RegionState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionStateMutation) OldLastError(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastError is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastError requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastError: %w", err)
+	}
+	return oldValue.LastError, nil
+}
+
+// ResetLastError resets all changes to the "last_error" field.
+func (m *RegionStateMutation) ResetLastError() {
+	m.last_error = nil
+}
+
+// SetFailingAlerts sets the "failing_alerts" field.
+func (m *RegionStateMutation) SetFailingAlerts(b []bool) {
+	m.failing_alerts = &b
+	m.appendfailing_alerts = nil
+}
+
+// FailingAlerts returns the value of the "failing_alerts" field in the mutation.
+func (m *RegionStateMutation) FailingAlerts() (r []bool, exists bool) {
+	v := m.failing_alerts
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFailingAlerts returns the old "failing_alerts" field's value of the RegionState entity.
+// If the RegionState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionStateMutation) OldFailingAlerts(ctx context.Context) (v []bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFailingAlerts is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFailingAlerts requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFailingAlerts: %w", err)
+	}
+	return oldValue.FailingAlerts, nil
+}
+
+// AppendFailingAlerts adds b to the "failing_alerts" field.
+func (m *RegionStateMutation) AppendFailingAlerts(b []bool) {
+	m.appendfailing_alerts = append(m.appendfailing_alerts, b...)
+}
+
+// AppendedFailingAlerts returns the list of values that were appended to the "failing_alerts" field in this mutation.
+func (m *RegionStateMutation) AppendedFailingAlerts() ([]bool, bool) {
+	if len(m.appendfailing_alerts) == 0 {
+		return nil, false
+	}
+	return m.appendfailing_alerts, true
+}
+
+// ClearFailingAlerts clears the value of the "failing_alerts" field.
+func (m *RegionStateMutation) ClearFailingAlerts() {
+	m.failing_alerts = nil
+	m.appendfailing_alerts = nil
+	m.clearedFields[regionstate.FieldFailingAlerts] = struct{}{}
+}
+
+// FailingAlertsCleared returns if the "failing_alerts" field was cleared in this mutation.
+func (m *RegionStateMutation) FailingAlertsCleared() bool {
+	_, ok := m.clearedFields[regionstate.FieldFailingAlerts]
+	return ok
+}
+
+// ResetFailingAlerts resets all changes to the "failing_alerts" field.
+func (m *RegionStateMutation) ResetFailingAlerts() {
+	m.failing_alerts = nil
+	m.appendfailing_alerts = nil
+	delete(m.clearedFields, regionstate.FieldFailingAlerts)
+}
+
+// SetMaintenance sets the "maintenance" field.
+func (m *RegionStateMutation) SetMaintenance(b bool) {
+	m.maintenance = &b
+}
+
+// Maintenance returns the value of the "maintenance" field in the mutation.
+func (m *RegionStateMutation) Maintenance() (r bool, exists bool) {
+	v := m.maintenance
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMaintenance returns the old "maintenance" field's value of the RegionState entity.
+// If the RegionState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionStateMutation) OldMaintenance(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMaintenance is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMaintenance requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMaintenance: %w", err)
+	}
+	return oldValue.Maintenance, nil
+}
+
+// ResetMaintenance resets all changes to the "maintenance" field.
+func (m *RegionStateMutation) ResetMaintenance() {
+	m.maintenance = nil
+}
+
+// ClearEndpoint clears the "endpoint" edge to the Endpoint entity.
+func (m *RegionStateMutation) ClearEndpoint() {
+	m.clearedendpoint = true
+	m.clearedFields[regionstate.FieldEndpointID] = struct{}{}
+}
+
+// EndpointCleared reports if the "endpoint" edge to the Endpoint entity was cleared.
+func (m *RegionStateMutation) EndpointCleared() bool {
+	return m.clearedendpoint
+}
+
+// EndpointIDs returns the "endpoint" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// EndpointID instead. It exists only for internal usage by the builders.
+func (m *RegionStateMutation) EndpointIDs() (ids []int) {
+	if id := m.endpoint; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetEndpoint resets all changes to the "endpoint" edge.
+func (m *RegionStateMutation) ResetEndpoint() {
+	m.endpoint = nil
+	m.clearedendpoint = false
+}
+
+// Where appends a list predicates to the RegionStateMutation builder.
+func (m *RegionStateMutation) Where(ps ...predicate.RegionState) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the RegionStateMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *RegionStateMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.RegionState, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *RegionStateMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *RegionStateMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (RegionState).
+func (m *RegionStateMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *RegionStateMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.endpoint != nil {
+		fields = append(fields, regionstate.FieldEndpointID)
+	}
+	if m.region != nil {
+		fields = append(fields, regionstate.FieldRegion)
+	}
+	if m.status != nil {
+		fields = append(fields, regionstate.FieldStatus)
+	}
+	if m.consecutive_failures != nil {
+		fields = append(fields, regionstate.FieldConsecutiveFailures)
+	}
+	if m.consecutive_successes != nil {
+		fields = append(fields, regionstate.FieldConsecutiveSuccesses)
+	}
+	if m.last_checked_at != nil {
+		fields = append(fields, regionstate.FieldLastCheckedAt)
+	}
+	if m.last_response_time_ms != nil {
+		fields = append(fields, regionstate.FieldLastResponseTimeMs)
+	}
+	if m.last_error != nil {
+		fields = append(fields, regionstate.FieldLastError)
+	}
+	if m.failing_alerts != nil {
+		fields = append(fields, regionstate.FieldFailingAlerts)
+	}
+	if m.maintenance != nil {
+		fields = append(fields, regionstate.FieldMaintenance)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *RegionStateMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case regionstate.FieldEndpointID:
+		return m.EndpointID()
+	case regionstate.FieldRegion:
+		return m.Region()
+	case regionstate.FieldStatus:
+		return m.Status()
+	case regionstate.FieldConsecutiveFailures:
+		return m.ConsecutiveFailures()
+	case regionstate.FieldConsecutiveSuccesses:
+		return m.ConsecutiveSuccesses()
+	case regionstate.FieldLastCheckedAt:
+		return m.LastCheckedAt()
+	case regionstate.FieldLastResponseTimeMs:
+		return m.LastResponseTimeMs()
+	case regionstate.FieldLastError:
+		return m.LastError()
+	case regionstate.FieldFailingAlerts:
+		return m.FailingAlerts()
+	case regionstate.FieldMaintenance:
+		return m.Maintenance()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *RegionStateMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case regionstate.FieldEndpointID:
+		return m.OldEndpointID(ctx)
+	case regionstate.FieldRegion:
+		return m.OldRegion(ctx)
+	case regionstate.FieldStatus:
+		return m.OldStatus(ctx)
+	case regionstate.FieldConsecutiveFailures:
+		return m.OldConsecutiveFailures(ctx)
+	case regionstate.FieldConsecutiveSuccesses:
+		return m.OldConsecutiveSuccesses(ctx)
+	case regionstate.FieldLastCheckedAt:
+		return m.OldLastCheckedAt(ctx)
+	case regionstate.FieldLastResponseTimeMs:
+		return m.OldLastResponseTimeMs(ctx)
+	case regionstate.FieldLastError:
+		return m.OldLastError(ctx)
+	case regionstate.FieldFailingAlerts:
+		return m.OldFailingAlerts(ctx)
+	case regionstate.FieldMaintenance:
+		return m.OldMaintenance(ctx)
+	}
+	return nil, fmt.Errorf("unknown RegionState field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RegionStateMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case regionstate.FieldEndpointID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEndpointID(v)
+		return nil
+	case regionstate.FieldRegion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRegion(v)
+		return nil
+	case regionstate.FieldStatus:
+		v, ok := value.(regionstate.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case regionstate.FieldConsecutiveFailures:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetConsecutiveFailures(v)
+		return nil
+	case regionstate.FieldConsecutiveSuccesses:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetConsecutiveSuccesses(v)
+		return nil
+	case regionstate.FieldLastCheckedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastCheckedAt(v)
+		return nil
+	case regionstate.FieldLastResponseTimeMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastResponseTimeMs(v)
+		return nil
+	case regionstate.FieldLastError:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastError(v)
+		return nil
+	case regionstate.FieldFailingAlerts:
+		v, ok := value.([]bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFailingAlerts(v)
+		return nil
+	case regionstate.FieldMaintenance:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMaintenance(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RegionState field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *RegionStateMutation) AddedFields() []string {
+	var fields []string
+	if m.addconsecutive_failures != nil {
+		fields = append(fields, regionstate.FieldConsecutiveFailures)
+	}
+	if m.addconsecutive_successes != nil {
+		fields = append(fields, regionstate.FieldConsecutiveSuccesses)
+	}
+	if m.addlast_response_time_ms != nil {
+		fields = append(fields, regionstate.FieldLastResponseTimeMs)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *RegionStateMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case regionstate.FieldConsecutiveFailures:
+		return m.AddedConsecutiveFailures()
+	case regionstate.FieldConsecutiveSuccesses:
+		return m.AddedConsecutiveSuccesses()
+	case regionstate.FieldLastResponseTimeMs:
+		return m.AddedLastResponseTimeMs()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RegionStateMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case regionstate.FieldConsecutiveFailures:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddConsecutiveFailures(v)
+		return nil
+	case regionstate.FieldConsecutiveSuccesses:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddConsecutiveSuccesses(v)
+		return nil
+	case regionstate.FieldLastResponseTimeMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLastResponseTimeMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RegionState numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *RegionStateMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(regionstate.FieldFailingAlerts) {
+		fields = append(fields, regionstate.FieldFailingAlerts)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *RegionStateMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *RegionStateMutation) ClearField(name string) error {
+	switch name {
+	case regionstate.FieldFailingAlerts:
+		m.ClearFailingAlerts()
+		return nil
+	}
+	return fmt.Errorf("unknown RegionState nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *RegionStateMutation) ResetField(name string) error {
+	switch name {
+	case regionstate.FieldEndpointID:
+		m.ResetEndpointID()
+		return nil
+	case regionstate.FieldRegion:
+		m.ResetRegion()
+		return nil
+	case regionstate.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case regionstate.FieldConsecutiveFailures:
+		m.ResetConsecutiveFailures()
+		return nil
+	case regionstate.FieldConsecutiveSuccesses:
+		m.ResetConsecutiveSuccesses()
+		return nil
+	case regionstate.FieldLastCheckedAt:
+		m.ResetLastCheckedAt()
+		return nil
+	case regionstate.FieldLastResponseTimeMs:
+		m.ResetLastResponseTimeMs()
+		return nil
+	case regionstate.FieldLastError:
+		m.ResetLastError()
+		return nil
+	case regionstate.FieldFailingAlerts:
+		m.ResetFailingAlerts()
+		return nil
+	case regionstate.FieldMaintenance:
+		m.ResetMaintenance()
+		return nil
+	}
+	return fmt.Errorf("unknown RegionState field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *RegionStateMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.endpoint != nil {
+		edges = append(edges, regionstate.EdgeEndpoint)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *RegionStateMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case regionstate.EdgeEndpoint:
+		if id := m.endpoint; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *RegionStateMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *RegionStateMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *RegionStateMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedendpoint {
+		edges = append(edges, regionstate.EdgeEndpoint)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *RegionStateMutation) EdgeCleared(name string) bool {
+	switch name {
+	case regionstate.EdgeEndpoint:
+		return m.clearedendpoint
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *RegionStateMutation) ClearEdge(name string) error {
+	switch name {
+	case regionstate.EdgeEndpoint:
+		m.ClearEndpoint()
+		return nil
+	}
+	return fmt.Errorf("unknown RegionState unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *RegionStateMutation) ResetEdge(name string) error {
+	switch name {
+	case regionstate.EdgeEndpoint:
+		m.ResetEndpoint()
+		return nil
+	}
+	return fmt.Errorf("unknown RegionState edge %s", name)
+}
+
 // ReplicaMutation represents an operation that mutates the Replica nodes in the graph.
 type ReplicaMutation struct {
 	config
@@ -9773,6 +10623,7 @@ type ResultMutation struct {
 	id                  *int64
 	slot                *int64
 	addslot             *int64
+	region              *string
 	checked_at          *time.Time
 	success             *bool
 	response_time_ms    *int64
@@ -9983,6 +10834,42 @@ func (m *ResultMutation) AddedSlot() (r int64, exists bool) {
 func (m *ResultMutation) ResetSlot() {
 	m.slot = nil
 	m.addslot = nil
+}
+
+// SetRegion sets the "region" field.
+func (m *ResultMutation) SetRegion(s string) {
+	m.region = &s
+}
+
+// Region returns the value of the "region" field in the mutation.
+func (m *ResultMutation) Region() (r string, exists bool) {
+	v := m.region
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRegion returns the old "region" field's value of the Result entity.
+// If the Result object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ResultMutation) OldRegion(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRegion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRegion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRegion: %w", err)
+	}
+	return oldValue.Region, nil
+}
+
+// ResetRegion resets all changes to the "region" field.
+func (m *ResultMutation) ResetRegion() {
+	m.region = nil
 }
 
 // SetCheckedAt sets the "checked_at" field.
@@ -10311,12 +11198,15 @@ func (m *ResultMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ResultMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.endpoint != nil {
 		fields = append(fields, result.FieldEndpointID)
 	}
 	if m.slot != nil {
 		fields = append(fields, result.FieldSlot)
+	}
+	if m.region != nil {
+		fields = append(fields, result.FieldRegion)
 	}
 	if m.checked_at != nil {
 		fields = append(fields, result.FieldCheckedAt)
@@ -10348,6 +11238,8 @@ func (m *ResultMutation) Field(name string) (ent.Value, bool) {
 		return m.EndpointID()
 	case result.FieldSlot:
 		return m.Slot()
+	case result.FieldRegion:
+		return m.Region()
 	case result.FieldCheckedAt:
 		return m.CheckedAt()
 	case result.FieldSuccess:
@@ -10373,6 +11265,8 @@ func (m *ResultMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldEndpointID(ctx)
 	case result.FieldSlot:
 		return m.OldSlot(ctx)
+	case result.FieldRegion:
+		return m.OldRegion(ctx)
 	case result.FieldCheckedAt:
 		return m.OldCheckedAt(ctx)
 	case result.FieldSuccess:
@@ -10407,6 +11301,13 @@ func (m *ResultMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSlot(v)
+		return nil
+	case result.FieldRegion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRegion(v)
 		return nil
 	case result.FieldCheckedAt:
 		v, ok := value.(time.Time)
@@ -10541,6 +11442,9 @@ func (m *ResultMutation) ResetField(name string) error {
 	case result.FieldSlot:
 		m.ResetSlot()
 		return nil
+	case result.FieldRegion:
+		m.ResetRegion()
+		return nil
 	case result.FieldCheckedAt:
 		m.ResetCheckedAt()
 		return nil
@@ -10643,6 +11547,7 @@ type RollupMutation struct {
 	op              Op
 	typ             string
 	id              *int64
+	region          *string
 	resolution      *rollup.Resolution
 	bucket          *time.Time
 	checks          *int64
@@ -10803,6 +11708,42 @@ func (m *RollupMutation) OldEndpointID(ctx context.Context) (v int, err error) {
 // ResetEndpointID resets all changes to the "endpoint_id" field.
 func (m *RollupMutation) ResetEndpointID() {
 	m.endpoint = nil
+}
+
+// SetRegion sets the "region" field.
+func (m *RollupMutation) SetRegion(s string) {
+	m.region = &s
+}
+
+// Region returns the value of the "region" field in the mutation.
+func (m *RollupMutation) Region() (r string, exists bool) {
+	v := m.region
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRegion returns the old "region" field's value of the Rollup entity.
+// If the Rollup object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RollupMutation) OldRegion(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRegion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRegion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRegion: %w", err)
+	}
+	return oldValue.Region, nil
+}
+
+// ResetRegion resets all changes to the "region" field.
+func (m *RollupMutation) ResetRegion() {
+	m.region = nil
 }
 
 // SetResolution sets the "resolution" field.
@@ -11274,9 +12215,12 @@ func (m *RollupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RollupMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 10)
 	if m.endpoint != nil {
 		fields = append(fields, rollup.FieldEndpointID)
+	}
+	if m.region != nil {
+		fields = append(fields, rollup.FieldRegion)
 	}
 	if m.resolution != nil {
 		fields = append(fields, rollup.FieldResolution)
@@ -11312,6 +12256,8 @@ func (m *RollupMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case rollup.FieldEndpointID:
 		return m.EndpointID()
+	case rollup.FieldRegion:
+		return m.Region()
 	case rollup.FieldResolution:
 		return m.Resolution()
 	case rollup.FieldBucket:
@@ -11339,6 +12285,8 @@ func (m *RollupMutation) OldField(ctx context.Context, name string) (ent.Value, 
 	switch name {
 	case rollup.FieldEndpointID:
 		return m.OldEndpointID(ctx)
+	case rollup.FieldRegion:
+		return m.OldRegion(ctx)
 	case rollup.FieldResolution:
 		return m.OldResolution(ctx)
 	case rollup.FieldBucket:
@@ -11370,6 +12318,13 @@ func (m *RollupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetEndpointID(v)
+		return nil
+	case rollup.FieldRegion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRegion(v)
 		return nil
 	case rollup.FieldResolution:
 		v, ok := value.(rollup.Resolution)
@@ -11553,6 +12508,9 @@ func (m *RollupMutation) ResetField(name string) error {
 	switch name {
 	case rollup.FieldEndpointID:
 		m.ResetEndpointID()
+		return nil
+	case rollup.FieldRegion:
+		m.ResetRegion()
 		return nil
 	case rollup.FieldResolution:
 		m.ResetResolution()
