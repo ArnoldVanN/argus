@@ -52,7 +52,7 @@
     "eslint-config-next": "16.5.3",
     "jsdom": "^31.3.0",
     "tailwindcss": "^4.3.3",
-    "typescript": "^5",
+    "typescript": "^7.0.0",
     "vitest": "^4.1.12"
   },
   "packageManager": "pnpm@10.34.10"
