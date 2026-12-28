@@ -38,9 +38,9 @@ async function Secrets() {
         <div>
           <h1 className="text-2xl font-semibold">Secrets</h1>
           <p className="text-sm text-muted-foreground">
-            Credentials that definitions reference as {"${secret:NAME}"}, in endpoint URLs, bodies, tokens and headers,
-            and in alert target URLs and headers. Argus stores them encrypted, and their values can&apos;t be read back.
-            A token, webhook URL or credential header pasted into a form is stored here automatically.
+            Credentials that definitions reference as {"${secret:NAME}"}, in endpoint URLs, bodies, tokens, conditions
+            and headers, and in alert target URLs and headers. Argus stores them encrypted, and their values can&apos;t
+            be read back. A token, webhook URL or credential header pasted into a form is stored here automatically.
           </p>
         </div>
         <NewSecretButton sites={siteKeys(sites)} disabled={!enabled} />

@@ -75,11 +75,6 @@ func LastError(v string) predicate.EndpointState {
 	return predicate.EndpointState(sql.FieldEQ(FieldLastError, v))
 }
 
-// ChangedAt applies equality check predicate on the "changed_at" field. It's identical to ChangedAtEQ.
-func ChangedAt(v time.Time) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldEQ(FieldChangedAt, v))
-}
-
 // EndpointIDEQ applies the EQ predicate on the "endpoint_id" field.
 func EndpointIDEQ(v int) predicate.EndpointState {
 	return predicate.EndpointState(sql.FieldEQ(FieldEndpointID, v))
@@ -275,44 +270,14 @@ func LastErrorContainsFold(v string) predicate.EndpointState {
 	return predicate.EndpointState(sql.FieldContainsFold(FieldLastError, v))
 }
 
-// ChangedAtEQ applies the EQ predicate on the "changed_at" field.
-func ChangedAtEQ(v time.Time) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldEQ(FieldChangedAt, v))
+// DowntimesIsNil applies the IsNil predicate on the "downtimes" field.
+func DowntimesIsNil() predicate.EndpointState {
+	return predicate.EndpointState(sql.FieldIsNull(FieldDowntimes))
 }
 
-// ChangedAtNEQ applies the NEQ predicate on the "changed_at" field.
-func ChangedAtNEQ(v time.Time) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldNEQ(FieldChangedAt, v))
-}
-
-// ChangedAtIn applies the In predicate on the "changed_at" field.
-func ChangedAtIn(vs ...time.Time) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldIn(FieldChangedAt, vs...))
-}
-
-// ChangedAtNotIn applies the NotIn predicate on the "changed_at" field.
-func ChangedAtNotIn(vs ...time.Time) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldNotIn(FieldChangedAt, vs...))
-}
-
-// ChangedAtGT applies the GT predicate on the "changed_at" field.
-func ChangedAtGT(v time.Time) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldGT(FieldChangedAt, v))
-}
-
-// ChangedAtGTE applies the GTE predicate on the "changed_at" field.
-func ChangedAtGTE(v time.Time) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldGTE(FieldChangedAt, v))
-}
-
-// ChangedAtLT applies the LT predicate on the "changed_at" field.
-func ChangedAtLT(v time.Time) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldLT(FieldChangedAt, v))
-}
-
-// ChangedAtLTE applies the LTE predicate on the "changed_at" field.
-func ChangedAtLTE(v time.Time) predicate.EndpointState {
-	return predicate.EndpointState(sql.FieldLTE(FieldChangedAt, v))
+// DowntimesNotNil applies the NotNil predicate on the "downtimes" field.
+func DowntimesNotNil() predicate.EndpointState {
+	return predicate.EndpointState(sql.FieldNotNull(FieldDowntimes))
 }
 
 // TriggeredAlertsIsNil applies the IsNil predicate on the "triggered_alerts" field.

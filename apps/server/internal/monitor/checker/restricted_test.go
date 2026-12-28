@@ -20,7 +20,7 @@ func guarded(t *testing.T, e config.Endpoint, g *netguard.Guard, conds ...string
 	e.Conditions = conds
 	e.Timeout = config.Duration(3 * time.Second)
 	e.ApplyDefaults()
-	return Run(context.Background(), &e, g)
+	return Run(context.Background(), &e, g, nil, nil)
 }
 
 // Every probe type refuses loopback with the guard, and names no address.

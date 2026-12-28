@@ -262,7 +262,7 @@ func (w *Worker) check(ctx context.Context, endpointID int, spec *config.Endpoin
 	if !stored {
 		return
 	}
-	observe(spec, out.Success, out.ResponseTime)
+	observe(spec, out)
 	checksTotal.WithLabelValues(spec.Key, spec.Site, strconv.FormatBool(out.Success)).Inc()
 }
 
@@ -271,14 +271,11 @@ func (w *Worker) check(ctx context.Context, endpointID int, spec *config.Endpoin
 // of results and alerts.
 func (w *Worker) run(ctx context.Context, spec *config.Endpoint, scope string, guard *netguard.Guard) checker.Outcome {
 	resolved := *spec
-	redact, err := w.Secrets.ResolveEndpoint(ctx, scope, &resolved)
+	fill, redact, err := w.Secrets.ResolveEndpoint(ctx, scope, &resolved)
 	if err != nil {
 		return checker.Outcome{CheckedAt: time.Now(), Error: err.Error()}
 	}
-	out := checker.Run(ctx, &resolved, guard)
+	out := checker.Run(ctx, &resolved, guard, fill, redact)
 	out.Error = redact(out.Error)
-	for i, f := range out.Failed {
-		out.Failed[i] = redact(f)
-	}
 	return out
 }

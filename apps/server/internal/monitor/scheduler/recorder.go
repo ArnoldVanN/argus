@@ -53,6 +53,7 @@ type regionResult struct {
 	Slot          int64
 	Outcome       checker.Outcome
 	ResumedAt     *time.Time
+	Windows       *maintenance.Set
 	InMaintenance bool
 }
 
@@ -80,6 +81,7 @@ func (r *Recorder) Record(ctx context.Context, endpointID int, spec *config.Endp
 		return false, nil
 	}
 
+	windows := r.windows(ctx)
 	update, err := r.apply(ctx, regionResult{
 		EndpointID:    endpointID,
 		Spec:          spec,
@@ -87,7 +89,8 @@ func (r *Recorder) Record(ctx context.Context, endpointID int, spec *config.Endp
 		Slot:          slot,
 		Outcome:       out,
 		ResumedAt:     ep.ResumedAt,
-		InMaintenance: r.windows(ctx).Active(config.Ref(spec.Site, spec.Key), out.CheckedAt),
+		Windows:       windows,
+		InMaintenance: windows.Active(config.Ref(spec.Site, spec.Key), out.CheckedAt),
 	})
 	return update != nil, err
 }
@@ -105,8 +108,8 @@ func (r *Recorder) Record(ctx context.Context, endpointID int, spec *config.Endp
 // A result during maintenance leaves the status, counters and alerts alone.
 // A region's first result after it restarts its failure and success counts
 // but keeps the status and triggered alerts. An alert that fired before the
-// window still resolves after it, with its down-since, and one that's still
-// failing doesn't fire again.
+// window still resolves after it, with the downtime outside the window, and
+// one that's still failing doesn't fire again.
 func (r *Recorder) apply(ctx context.Context, res regionResult) (*events.Update, error) {
 	tx, err := r.DB.Ent.Tx(ctx)
 	if err != nil {
@@ -126,9 +129,13 @@ func (r *Recorder) apply(ctx context.Context, res regionResult) (*events.Update,
 		return nil, err
 	}
 
-	prev := state{Status: string(st.Status), Triggered: st.TriggeredAlerts, ChangedAt: st.ChangedAt}
+	prev := state{
+		Status:    string(st.Status),
+		Triggered: st.TriggeredAlerts,
+		Downtimes: st.Downtimes,
+	}
 	if resumed(st.LastCheckedAt, res.ResumedAt) {
-		prev = state{Status: string(endpointstate.StatusUnknown), ChangedAt: *res.ResumedAt}
+		prev = state{Status: string(endpointstate.StatusUnknown)}
 	}
 	prevRegion := regions[res.Region]
 	cur := regionState{Status: string(regionstate.StatusUnknown)}
@@ -143,10 +150,21 @@ func (r *Recorder) apply(ctx context.Context, res regionResult) (*events.Update,
 		return nil, err
 	}
 
+	if isDown(prev.Status) {
+		from, to := *st.LastCheckedAt, res.Outcome.CheckedAt
+		down := max(0, to.Sub(from)-res.Windows.Overlap(config.Ref(res.Spec.Site, res.Spec.Key), from, to))
+		downtimes := make([]time.Duration, len(res.Spec.Alerts))
+		copy(downtimes, prev.Downtimes)
+		for i := range downtimes {
+			downtimes[i] += down
+		}
+		prev.Downtimes = downtimes
+	}
+
 	updated, evs := prev, []notify.Event(nil)
 	if !res.InMaintenance {
 		if prevRegion != nil && prevRegion.Maintenance {
-			cur.Failures, cur.Successes = 0, 0
+			cur.Failures, cur.Successes, cur.Unhealthy, cur.Healthy = 0, 0, 0, 0
 		}
 		cur = nextRegion(cur, prev.Triggered, res.Outcome, res.Spec)
 		updated, evs = next(prev, cur, others, res.Outcome, res.Spec)
@@ -231,10 +249,8 @@ func saveState(ctx context.Context, tx *ent.Tx, res regionResult, stored *ent.En
 	upd := tx.EndpointState.UpdateOne(stored).
 		SetStatus(endpointstate.Status(updated.Status)).
 		SetTriggeredAlerts(orEmpty(updated.Triggered)).
+		SetDowntimes(orEmpty(updated.Downtimes)).
 		SetAwaitedRegions(awaited)
-	if updated.Status != string(stored.Status) {
-		upd.SetChangedAt(out.CheckedAt)
-	}
 	if stored.LastCheckedAt == nil || !out.CheckedAt.Before(*stored.LastCheckedAt) {
 		upd.SetLastCheckedAt(out.CheckedAt).
 			SetLastResponseTimeMs(out.ResponseTime.Milliseconds()).
@@ -300,19 +316,21 @@ func otherRegions(spec *config.Endpoint, region string, regions map[string]*ent.
 
 func toRegionState(rs *ent.RegionState) regionState {
 	return regionState{
-		Status:    string(rs.Status),
-		Failures:  rs.ConsecutiveFailures,
-		Successes: rs.ConsecutiveSuccesses,
-		Failing:   rs.FailingAlerts,
+		Status:        string(rs.Status),
+		Failures:      rs.ConsecutiveFailures,
+		Successes:     rs.ConsecutiveSuccesses,
+		Unhealthy:     rs.ConsecutiveUnhealthy,
+		Healthy:       rs.ConsecutiveHealthy,
+		AlertStatuses: rs.AlertStatuses,
 	}
 }
 
-// orEmpty keeps an upsert or a JSON column from treating nil flags as unset.
-func orEmpty(flags []bool) []bool {
-	if flags == nil {
-		return []bool{}
+// orEmpty keeps an upsert or a JSON column from treating nil values as unset.
+func orEmpty[T any](values []T) []T {
+	if values == nil {
+		return []T{}
 	}
-	return flags
+	return values
 }
 
 // saveRegion replaces stored, which is nil for a new region, with updated. The
@@ -329,7 +347,9 @@ func saveRegion(ctx context.Context, tx *ent.Tx, res regionResult, stored *ent.R
 		SetStatus(regionstate.Status(updated.Status)).
 		SetConsecutiveFailures(updated.Failures).
 		SetConsecutiveSuccesses(updated.Successes).
-		SetFailingAlerts(orEmpty(updated.Failing)).
+		SetConsecutiveUnhealthy(updated.Unhealthy).
+		SetConsecutiveHealthy(updated.Healthy).
+		SetAlertStatuses(orEmpty(updated.AlertStatuses)).
 		SetLastCheckedAt(at).
 		SetLastResponseTimeMs(rt).
 		SetLastError(msg).

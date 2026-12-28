@@ -27,16 +27,20 @@ type RegionState struct {
 	Status regionstate.Status `json:"status,omitempty"`
 	// ConsecutiveFailures holds the value of the "consecutive_failures" field.
 	ConsecutiveFailures int `json:"consecutive_failures,omitempty"`
-	// ConsecutiveSuccesses holds the value of the "consecutive_successes" field.
+	// Includes degraded checks.
 	ConsecutiveSuccesses int `json:"consecutive_successes,omitempty"`
+	// Failed or degraded checks in a row.
+	ConsecutiveUnhealthy int `json:"consecutive_unhealthy,omitempty"`
+	// Checks in a row that were neither failed nor degraded.
+	ConsecutiveHealthy int `json:"consecutive_healthy,omitempty"`
 	// LastCheckedAt holds the value of the "last_checked_at" field.
 	LastCheckedAt time.Time `json:"last_checked_at,omitempty"`
 	// LastResponseTimeMs holds the value of the "last_response_time_ms" field.
 	LastResponseTimeMs int64 `json:"last_response_time_ms,omitempty"`
 	// LastError holds the value of the "last_error" field.
 	LastError string `json:"last_error,omitempty"`
-	// Per alert index: whether this region is past the alert's failure threshold
-	FailingAlerts []bool `json:"failing_alerts,omitempty"`
+	// Per alert index: this region's status by the alert's thresholds instead of the endpoint's
+	AlertStatuses []string `json:"alert_statuses,omitempty"`
 	// The last result was during maintenance, so the next one outside it restarts the counts.
 	Maintenance bool `json:"maintenance,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -70,11 +74,11 @@ func (*RegionState) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case regionstate.FieldFailingAlerts:
+		case regionstate.FieldAlertStatuses:
 			values[i] = new([]byte)
 		case regionstate.FieldMaintenance:
 			values[i] = new(sql.NullBool)
-		case regionstate.FieldID, regionstate.FieldEndpointID, regionstate.FieldConsecutiveFailures, regionstate.FieldConsecutiveSuccesses, regionstate.FieldLastResponseTimeMs:
+		case regionstate.FieldID, regionstate.FieldEndpointID, regionstate.FieldConsecutiveFailures, regionstate.FieldConsecutiveSuccesses, regionstate.FieldConsecutiveUnhealthy, regionstate.FieldConsecutiveHealthy, regionstate.FieldLastResponseTimeMs:
 			values[i] = new(sql.NullInt64)
 		case regionstate.FieldRegion, regionstate.FieldStatus, regionstate.FieldLastError:
 			values[i] = new(sql.NullString)
@@ -131,6 +135,18 @@ func (_m *RegionState) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ConsecutiveSuccesses = int(value.Int64)
 			}
+		case regionstate.FieldConsecutiveUnhealthy:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field consecutive_unhealthy", values[i])
+			} else if value.Valid {
+				_m.ConsecutiveUnhealthy = int(value.Int64)
+			}
+		case regionstate.FieldConsecutiveHealthy:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field consecutive_healthy", values[i])
+			} else if value.Valid {
+				_m.ConsecutiveHealthy = int(value.Int64)
+			}
 		case regionstate.FieldLastCheckedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field last_checked_at", values[i])
@@ -149,12 +165,12 @@ func (_m *RegionState) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.LastError = value.String
 			}
-		case regionstate.FieldFailingAlerts:
+		case regionstate.FieldAlertStatuses:
 			if value, ok := values[i].(*[]byte); !ok {
-				return fmt.Errorf("unexpected type %T for field failing_alerts", values[i])
+				return fmt.Errorf("unexpected type %T for field alert_statuses", values[i])
 			} else if value != nil && len(*value) > 0 {
-				if err := json.Unmarshal(*value, &_m.FailingAlerts); err != nil {
-					return fmt.Errorf("unmarshal field failing_alerts: %w", err)
+				if err := json.Unmarshal(*value, &_m.AlertStatuses); err != nil {
+					return fmt.Errorf("unmarshal field alert_statuses: %w", err)
 				}
 			}
 		case regionstate.FieldMaintenance:
@@ -219,6 +235,12 @@ func (_m *RegionState) String() string {
 	builder.WriteString("consecutive_successes=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ConsecutiveSuccesses))
 	builder.WriteString(", ")
+	builder.WriteString("consecutive_unhealthy=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ConsecutiveUnhealthy))
+	builder.WriteString(", ")
+	builder.WriteString("consecutive_healthy=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ConsecutiveHealthy))
+	builder.WriteString(", ")
 	builder.WriteString("last_checked_at=")
 	builder.WriteString(_m.LastCheckedAt.Format(time.ANSIC))
 	builder.WriteString(", ")
@@ -228,8 +250,8 @@ func (_m *RegionState) String() string {
 	builder.WriteString("last_error=")
 	builder.WriteString(_m.LastError)
 	builder.WriteString(", ")
-	builder.WriteString("failing_alerts=")
-	builder.WriteString(fmt.Sprintf("%v", _m.FailingAlerts))
+	builder.WriteString("alert_statuses=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AlertStatuses))
 	builder.WriteString(", ")
 	builder.WriteString("maintenance=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Maintenance))

@@ -16,8 +16,10 @@ import (
 
 // Outcome is a finished check, ready to be stored.
 type Outcome struct {
-	CheckedAt    time.Time
-	Success      bool
+	CheckedAt time.Time
+	Success   bool
+	// Succeeded, but a condition that only degrades the endpoint failed.
+	Degraded     bool
 	ResponseTime time.Duration
 	Error        string
 	Conditions   []schema.ConditionResult
@@ -45,8 +47,10 @@ var probes = map[string]probe{
 }
 
 // Run checks e. With a Guard, the check only connects to the addresses it
-// allows. A nil Guard allows every address.
-func Run(ctx context.Context, e *config.Endpoint, g *netguard.Guard) Outcome {
+// allows. A nil Guard allows every address. fill replaces the secret
+// references in e's conditions, and redact masks secret values. Both may be nil
+// for an endpoint without secrets.
+func Run(ctx context.Context, e *config.Endpoint, g *netguard.Guard, fill, redact func(string) string) Outcome {
 	start := time.Now()
 	p, ok := probes[e.Type]
 	if !ok {
@@ -56,7 +60,7 @@ func Run(ctx context.Context, e *config.Endpoint, g *netguard.Guard) Outcome {
 	ctx, cancel := context.WithTimeout(ctx, e.Timeout.D())
 	defer cancel()
 
-	var cctx condition.Context
+	cctx := condition.Context{Secrets: fill, Redact: redact}
 	probeErr := p(ctx, e, g, &cctx)
 	var dnsErr *net.DNSError
 	if g != nil && (errors.Is(probeErr, netguard.ErrNotAllowed) || errors.As(probeErr, &dnsErr)) {
@@ -81,10 +85,15 @@ func Run(ctx context.Context, e *config.Endpoint, g *netguard.Guard) Outcome {
 		}
 		out.Conditions = append(out.Conditions, schema.ConditionResult{Condition: c, Success: ok})
 		if !ok {
-			out.Success = false
+			if probeErr == nil && err == nil && condition.Degrades(c, &cctx) {
+				out.Degraded = true
+			} else {
+				out.Success = false
+			}
 			out.Failed = append(out.Failed, condition.Describe(c, &cctx))
 		}
 	}
+	out.Degraded = out.Degraded && out.Success
 	if err := errors.Join(errs...); err != nil {
 		out.Error = err.Error()
 		// A connection error only fails the check through the conditions, so

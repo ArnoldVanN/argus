@@ -77,6 +77,34 @@ func (_c *RegionStateCreate) SetNillableConsecutiveSuccesses(v *int) *RegionStat
 	return _c
 }
 
+// SetConsecutiveUnhealthy sets the "consecutive_unhealthy" field.
+func (_c *RegionStateCreate) SetConsecutiveUnhealthy(v int) *RegionStateCreate {
+	_c.mutation.SetConsecutiveUnhealthy(v)
+	return _c
+}
+
+// SetNillableConsecutiveUnhealthy sets the "consecutive_unhealthy" field if the given value is not nil.
+func (_c *RegionStateCreate) SetNillableConsecutiveUnhealthy(v *int) *RegionStateCreate {
+	if v != nil {
+		_c.SetConsecutiveUnhealthy(*v)
+	}
+	return _c
+}
+
+// SetConsecutiveHealthy sets the "consecutive_healthy" field.
+func (_c *RegionStateCreate) SetConsecutiveHealthy(v int) *RegionStateCreate {
+	_c.mutation.SetConsecutiveHealthy(v)
+	return _c
+}
+
+// SetNillableConsecutiveHealthy sets the "consecutive_healthy" field if the given value is not nil.
+func (_c *RegionStateCreate) SetNillableConsecutiveHealthy(v *int) *RegionStateCreate {
+	if v != nil {
+		_c.SetConsecutiveHealthy(*v)
+	}
+	return _c
+}
+
 // SetLastCheckedAt sets the "last_checked_at" field.
 func (_c *RegionStateCreate) SetLastCheckedAt(v time.Time) *RegionStateCreate {
 	_c.mutation.SetLastCheckedAt(v)
@@ -111,9 +139,9 @@ func (_c *RegionStateCreate) SetNillableLastError(v *string) *RegionStateCreate 
 	return _c
 }
 
-// SetFailingAlerts sets the "failing_alerts" field.
-func (_c *RegionStateCreate) SetFailingAlerts(v []bool) *RegionStateCreate {
-	_c.mutation.SetFailingAlerts(v)
+// SetAlertStatuses sets the "alert_statuses" field.
+func (_c *RegionStateCreate) SetAlertStatuses(v []string) *RegionStateCreate {
+	_c.mutation.SetAlertStatuses(v)
 	return _c
 }
 
@@ -183,6 +211,14 @@ func (_c *RegionStateCreate) defaults() {
 		v := regionstate.DefaultConsecutiveSuccesses
 		_c.mutation.SetConsecutiveSuccesses(v)
 	}
+	if _, ok := _c.mutation.ConsecutiveUnhealthy(); !ok {
+		v := regionstate.DefaultConsecutiveUnhealthy
+		_c.mutation.SetConsecutiveUnhealthy(v)
+	}
+	if _, ok := _c.mutation.ConsecutiveHealthy(); !ok {
+		v := regionstate.DefaultConsecutiveHealthy
+		_c.mutation.SetConsecutiveHealthy(v)
+	}
 	if _, ok := _c.mutation.LastResponseTimeMs(); !ok {
 		v := regionstate.DefaultLastResponseTimeMs
 		_c.mutation.SetLastResponseTimeMs(v)
@@ -223,6 +259,12 @@ func (_c *RegionStateCreate) check() error {
 	}
 	if _, ok := _c.mutation.ConsecutiveSuccesses(); !ok {
 		return &ValidationError{Name: "consecutive_successes", err: errors.New(`ent: missing required field "RegionState.consecutive_successes"`)}
+	}
+	if _, ok := _c.mutation.ConsecutiveUnhealthy(); !ok {
+		return &ValidationError{Name: "consecutive_unhealthy", err: errors.New(`ent: missing required field "RegionState.consecutive_unhealthy"`)}
+	}
+	if _, ok := _c.mutation.ConsecutiveHealthy(); !ok {
+		return &ValidationError{Name: "consecutive_healthy", err: errors.New(`ent: missing required field "RegionState.consecutive_healthy"`)}
 	}
 	if _, ok := _c.mutation.LastCheckedAt(); !ok {
 		return &ValidationError{Name: "last_checked_at", err: errors.New(`ent: missing required field "RegionState.last_checked_at"`)}
@@ -282,6 +324,14 @@ func (_c *RegionStateCreate) createSpec() (*RegionState, *sqlgraph.CreateSpec) {
 		_spec.SetField(regionstate.FieldConsecutiveSuccesses, field.TypeInt, value)
 		_node.ConsecutiveSuccesses = value
 	}
+	if value, ok := _c.mutation.ConsecutiveUnhealthy(); ok {
+		_spec.SetField(regionstate.FieldConsecutiveUnhealthy, field.TypeInt, value)
+		_node.ConsecutiveUnhealthy = value
+	}
+	if value, ok := _c.mutation.ConsecutiveHealthy(); ok {
+		_spec.SetField(regionstate.FieldConsecutiveHealthy, field.TypeInt, value)
+		_node.ConsecutiveHealthy = value
+	}
 	if value, ok := _c.mutation.LastCheckedAt(); ok {
 		_spec.SetField(regionstate.FieldLastCheckedAt, field.TypeTime, value)
 		_node.LastCheckedAt = value
@@ -294,9 +344,9 @@ func (_c *RegionStateCreate) createSpec() (*RegionState, *sqlgraph.CreateSpec) {
 		_spec.SetField(regionstate.FieldLastError, field.TypeString, value)
 		_node.LastError = value
 	}
-	if value, ok := _c.mutation.FailingAlerts(); ok {
-		_spec.SetField(regionstate.FieldFailingAlerts, field.TypeJSON, value)
-		_node.FailingAlerts = value
+	if value, ok := _c.mutation.AlertStatuses(); ok {
+		_spec.SetField(regionstate.FieldAlertStatuses, field.TypeJSON, value)
+		_node.AlertStatuses = value
 	}
 	if value, ok := _c.mutation.Maintenance(); ok {
 		_spec.SetField(regionstate.FieldMaintenance, field.TypeBool, value)
@@ -443,6 +493,42 @@ func (u *RegionStateUpsert) AddConsecutiveSuccesses(v int) *RegionStateUpsert {
 	return u
 }
 
+// SetConsecutiveUnhealthy sets the "consecutive_unhealthy" field.
+func (u *RegionStateUpsert) SetConsecutiveUnhealthy(v int) *RegionStateUpsert {
+	u.Set(regionstate.FieldConsecutiveUnhealthy, v)
+	return u
+}
+
+// UpdateConsecutiveUnhealthy sets the "consecutive_unhealthy" field to the value that was provided on create.
+func (u *RegionStateUpsert) UpdateConsecutiveUnhealthy() *RegionStateUpsert {
+	u.SetExcluded(regionstate.FieldConsecutiveUnhealthy)
+	return u
+}
+
+// AddConsecutiveUnhealthy adds v to the "consecutive_unhealthy" field.
+func (u *RegionStateUpsert) AddConsecutiveUnhealthy(v int) *RegionStateUpsert {
+	u.Add(regionstate.FieldConsecutiveUnhealthy, v)
+	return u
+}
+
+// SetConsecutiveHealthy sets the "consecutive_healthy" field.
+func (u *RegionStateUpsert) SetConsecutiveHealthy(v int) *RegionStateUpsert {
+	u.Set(regionstate.FieldConsecutiveHealthy, v)
+	return u
+}
+
+// UpdateConsecutiveHealthy sets the "consecutive_healthy" field to the value that was provided on create.
+func (u *RegionStateUpsert) UpdateConsecutiveHealthy() *RegionStateUpsert {
+	u.SetExcluded(regionstate.FieldConsecutiveHealthy)
+	return u
+}
+
+// AddConsecutiveHealthy adds v to the "consecutive_healthy" field.
+func (u *RegionStateUpsert) AddConsecutiveHealthy(v int) *RegionStateUpsert {
+	u.Add(regionstate.FieldConsecutiveHealthy, v)
+	return u
+}
+
 // SetLastCheckedAt sets the "last_checked_at" field.
 func (u *RegionStateUpsert) SetLastCheckedAt(v time.Time) *RegionStateUpsert {
 	u.Set(regionstate.FieldLastCheckedAt, v)
@@ -485,21 +571,21 @@ func (u *RegionStateUpsert) UpdateLastError() *RegionStateUpsert {
 	return u
 }
 
-// SetFailingAlerts sets the "failing_alerts" field.
-func (u *RegionStateUpsert) SetFailingAlerts(v []bool) *RegionStateUpsert {
-	u.Set(regionstate.FieldFailingAlerts, v)
+// SetAlertStatuses sets the "alert_statuses" field.
+func (u *RegionStateUpsert) SetAlertStatuses(v []string) *RegionStateUpsert {
+	u.Set(regionstate.FieldAlertStatuses, v)
 	return u
 }
 
-// UpdateFailingAlerts sets the "failing_alerts" field to the value that was provided on create.
-func (u *RegionStateUpsert) UpdateFailingAlerts() *RegionStateUpsert {
-	u.SetExcluded(regionstate.FieldFailingAlerts)
+// UpdateAlertStatuses sets the "alert_statuses" field to the value that was provided on create.
+func (u *RegionStateUpsert) UpdateAlertStatuses() *RegionStateUpsert {
+	u.SetExcluded(regionstate.FieldAlertStatuses)
 	return u
 }
 
-// ClearFailingAlerts clears the value of the "failing_alerts" field.
-func (u *RegionStateUpsert) ClearFailingAlerts() *RegionStateUpsert {
-	u.SetNull(regionstate.FieldFailingAlerts)
+// ClearAlertStatuses clears the value of the "alert_statuses" field.
+func (u *RegionStateUpsert) ClearAlertStatuses() *RegionStateUpsert {
+	u.SetNull(regionstate.FieldAlertStatuses)
 	return u
 }
 
@@ -639,6 +725,48 @@ func (u *RegionStateUpsertOne) UpdateConsecutiveSuccesses() *RegionStateUpsertOn
 	})
 }
 
+// SetConsecutiveUnhealthy sets the "consecutive_unhealthy" field.
+func (u *RegionStateUpsertOne) SetConsecutiveUnhealthy(v int) *RegionStateUpsertOne {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.SetConsecutiveUnhealthy(v)
+	})
+}
+
+// AddConsecutiveUnhealthy adds v to the "consecutive_unhealthy" field.
+func (u *RegionStateUpsertOne) AddConsecutiveUnhealthy(v int) *RegionStateUpsertOne {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.AddConsecutiveUnhealthy(v)
+	})
+}
+
+// UpdateConsecutiveUnhealthy sets the "consecutive_unhealthy" field to the value that was provided on create.
+func (u *RegionStateUpsertOne) UpdateConsecutiveUnhealthy() *RegionStateUpsertOne {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.UpdateConsecutiveUnhealthy()
+	})
+}
+
+// SetConsecutiveHealthy sets the "consecutive_healthy" field.
+func (u *RegionStateUpsertOne) SetConsecutiveHealthy(v int) *RegionStateUpsertOne {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.SetConsecutiveHealthy(v)
+	})
+}
+
+// AddConsecutiveHealthy adds v to the "consecutive_healthy" field.
+func (u *RegionStateUpsertOne) AddConsecutiveHealthy(v int) *RegionStateUpsertOne {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.AddConsecutiveHealthy(v)
+	})
+}
+
+// UpdateConsecutiveHealthy sets the "consecutive_healthy" field to the value that was provided on create.
+func (u *RegionStateUpsertOne) UpdateConsecutiveHealthy() *RegionStateUpsertOne {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.UpdateConsecutiveHealthy()
+	})
+}
+
 // SetLastCheckedAt sets the "last_checked_at" field.
 func (u *RegionStateUpsertOne) SetLastCheckedAt(v time.Time) *RegionStateUpsertOne {
 	return u.Update(func(s *RegionStateUpsert) {
@@ -688,24 +816,24 @@ func (u *RegionStateUpsertOne) UpdateLastError() *RegionStateUpsertOne {
 	})
 }
 
-// SetFailingAlerts sets the "failing_alerts" field.
-func (u *RegionStateUpsertOne) SetFailingAlerts(v []bool) *RegionStateUpsertOne {
+// SetAlertStatuses sets the "alert_statuses" field.
+func (u *RegionStateUpsertOne) SetAlertStatuses(v []string) *RegionStateUpsertOne {
 	return u.Update(func(s *RegionStateUpsert) {
-		s.SetFailingAlerts(v)
+		s.SetAlertStatuses(v)
 	})
 }
 
-// UpdateFailingAlerts sets the "failing_alerts" field to the value that was provided on create.
-func (u *RegionStateUpsertOne) UpdateFailingAlerts() *RegionStateUpsertOne {
+// UpdateAlertStatuses sets the "alert_statuses" field to the value that was provided on create.
+func (u *RegionStateUpsertOne) UpdateAlertStatuses() *RegionStateUpsertOne {
 	return u.Update(func(s *RegionStateUpsert) {
-		s.UpdateFailingAlerts()
+		s.UpdateAlertStatuses()
 	})
 }
 
-// ClearFailingAlerts clears the value of the "failing_alerts" field.
-func (u *RegionStateUpsertOne) ClearFailingAlerts() *RegionStateUpsertOne {
+// ClearAlertStatuses clears the value of the "alert_statuses" field.
+func (u *RegionStateUpsertOne) ClearAlertStatuses() *RegionStateUpsertOne {
 	return u.Update(func(s *RegionStateUpsert) {
-		s.ClearFailingAlerts()
+		s.ClearAlertStatuses()
 	})
 }
 
@@ -1011,6 +1139,48 @@ func (u *RegionStateUpsertBulk) UpdateConsecutiveSuccesses() *RegionStateUpsertB
 	})
 }
 
+// SetConsecutiveUnhealthy sets the "consecutive_unhealthy" field.
+func (u *RegionStateUpsertBulk) SetConsecutiveUnhealthy(v int) *RegionStateUpsertBulk {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.SetConsecutiveUnhealthy(v)
+	})
+}
+
+// AddConsecutiveUnhealthy adds v to the "consecutive_unhealthy" field.
+func (u *RegionStateUpsertBulk) AddConsecutiveUnhealthy(v int) *RegionStateUpsertBulk {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.AddConsecutiveUnhealthy(v)
+	})
+}
+
+// UpdateConsecutiveUnhealthy sets the "consecutive_unhealthy" field to the value that was provided on create.
+func (u *RegionStateUpsertBulk) UpdateConsecutiveUnhealthy() *RegionStateUpsertBulk {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.UpdateConsecutiveUnhealthy()
+	})
+}
+
+// SetConsecutiveHealthy sets the "consecutive_healthy" field.
+func (u *RegionStateUpsertBulk) SetConsecutiveHealthy(v int) *RegionStateUpsertBulk {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.SetConsecutiveHealthy(v)
+	})
+}
+
+// AddConsecutiveHealthy adds v to the "consecutive_healthy" field.
+func (u *RegionStateUpsertBulk) AddConsecutiveHealthy(v int) *RegionStateUpsertBulk {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.AddConsecutiveHealthy(v)
+	})
+}
+
+// UpdateConsecutiveHealthy sets the "consecutive_healthy" field to the value that was provided on create.
+func (u *RegionStateUpsertBulk) UpdateConsecutiveHealthy() *RegionStateUpsertBulk {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.UpdateConsecutiveHealthy()
+	})
+}
+
 // SetLastCheckedAt sets the "last_checked_at" field.
 func (u *RegionStateUpsertBulk) SetLastCheckedAt(v time.Time) *RegionStateUpsertBulk {
 	return u.Update(func(s *RegionStateUpsert) {
@@ -1060,24 +1230,24 @@ func (u *RegionStateUpsertBulk) UpdateLastError() *RegionStateUpsertBulk {
 	})
 }
 
-// SetFailingAlerts sets the "failing_alerts" field.
-func (u *RegionStateUpsertBulk) SetFailingAlerts(v []bool) *RegionStateUpsertBulk {
+// SetAlertStatuses sets the "alert_statuses" field.
+func (u *RegionStateUpsertBulk) SetAlertStatuses(v []string) *RegionStateUpsertBulk {
 	return u.Update(func(s *RegionStateUpsert) {
-		s.SetFailingAlerts(v)
+		s.SetAlertStatuses(v)
 	})
 }
 
-// UpdateFailingAlerts sets the "failing_alerts" field to the value that was provided on create.
-func (u *RegionStateUpsertBulk) UpdateFailingAlerts() *RegionStateUpsertBulk {
+// UpdateAlertStatuses sets the "alert_statuses" field to the value that was provided on create.
+func (u *RegionStateUpsertBulk) UpdateAlertStatuses() *RegionStateUpsertBulk {
 	return u.Update(func(s *RegionStateUpsert) {
-		s.UpdateFailingAlerts()
+		s.UpdateAlertStatuses()
 	})
 }
 
-// ClearFailingAlerts clears the value of the "failing_alerts" field.
-func (u *RegionStateUpsertBulk) ClearFailingAlerts() *RegionStateUpsertBulk {
+// ClearAlertStatuses clears the value of the "alert_statuses" field.
+func (u *RegionStateUpsertBulk) ClearAlertStatuses() *RegionStateUpsertBulk {
 	return u.Update(func(s *RegionStateUpsert) {
-		s.ClearFailingAlerts()
+		s.ClearAlertStatuses()
 	})
 }
 

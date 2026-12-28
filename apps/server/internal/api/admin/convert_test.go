@@ -44,3 +44,15 @@ func TestEndpointRegionsRoundTrip(t *testing.T) {
 		t.Errorf("regions = %v quorum %d, want %v quorum %d", out.Regions, out.Quorum, in.Regions, in.Quorum)
 	}
 }
+
+func TestEndpointAlertsRoundTrip(t *testing.T) {
+	off := false
+	in := config.Endpoint{Key: "a", URL: "https://a", Alerts: []config.Alert{
+		{Target: "ops", FailureThreshold: 3, SuccessThreshold: 2},
+		{Target: "ops", FailureThreshold: 1, SuccessThreshold: 1, SendOnResolved: &off, SendOnDegraded: &off, SendOnDisrupted: true},
+	}}
+	out := endpointFromProto(endpointToProto(in))
+	if !reflect.DeepEqual(out.Alerts, in.Alerts) {
+		t.Errorf("alerts = %+v, want %+v", out.Alerts, in.Alerts)
+	}
+}

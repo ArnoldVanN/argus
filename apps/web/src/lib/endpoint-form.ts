@@ -48,6 +48,10 @@ const alertSchema = z.object({
   failureThreshold: requiredCount,
   successThreshold: requiredCount,
   sendOnResolved: z.boolean(),
+  sendOnDegraded: z.boolean(),
+  // Has no checkbox while endpoints can only have one region. Saving replaces
+  // the whole endpoint, so omitting the field here would disable the setting.
+  sendOnDisrupted: z.boolean(),
   description: z.string(),
 })
 
@@ -227,6 +231,8 @@ export function endpointToFields(e: Endpoint): EndpointFields {
       failureThreshold: countText(a.failureThreshold),
       successThreshold: countText(a.successThreshold),
       sendOnResolved: a.sendOnResolved ?? true,
+      sendOnDegraded: a.sendOnDegraded ?? true,
+      sendOnDisrupted: a.sendOnDisrupted,
       description: a.description,
     })),
   }
@@ -282,6 +288,8 @@ export function fieldsToEndpoint(f: EndpointFields): Endpoint {
         successThreshold: parseCount(`Alert ${i + 1} success threshold`, a.successThreshold),
         // Unset means send, so only a "no" is sent.
         sendOnResolved: a.sendOnResolved ? undefined : false,
+        sendOnDegraded: a.sendOnDegraded ? undefined : false,
+        sendOnDisrupted: a.sendOnDisrupted,
         description: a.description.trim(),
       }),
     ),

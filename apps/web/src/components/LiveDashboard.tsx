@@ -70,13 +70,14 @@ function setUrlParam(name: string, value: string) {
   window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname)
 }
 
-// "unstable": disrupted, or currently up but with failed checks in the shown
-// range.
+// "unstable": disrupted or degraded, or currently up but with failed checks in
+// the shown range.
 function matchesFilter(e: EndpointView, f: Filter): boolean {
   if (f === "down") return e.status === "down"
   if (f === "unstable")
     return (
       e.status === "disrupted" ||
+      e.status === "degraded" ||
       (e.status !== "down" &&
         e.status !== "paused" &&
         e.status !== "maintenance" &&
@@ -322,7 +323,7 @@ export function LiveDashboard({ initial, scope, linkBase, range, tabs, heading, 
           >
             <ToggleGroupItem value="all">All</ToggleGroupItem>
             <ToggleGroupItem value="down">Down{counts.down > 0 && ` (${counts.down})`}</ToggleGroupItem>
-            <ToggleGroupItem value="unstable" title="Disrupted now, or up with failed checks in this range">
+            <ToggleGroupItem value="unstable" title="Disrupted or degraded now, or up with failed checks in this range">
               Unstable{counts.unstable > 0 && ` (${counts.unstable})`}
             </ToggleGroupItem>
           </ToggleGroup>
@@ -386,6 +387,7 @@ export function LiveDashboard({ initial, scope, linkBase, range, tabs, heading, 
 function SectionHeader({ title, endpoints, open }: { title: string; endpoints: EndpointView[]; open: boolean }) {
   const down = endpoints.filter((e) => e.status === "down").length
   const disrupted = endpoints.filter((e) => e.status === "disrupted").length
+  const degraded = endpoints.filter((e) => e.status === "degraded").length
   const up = endpoints.filter((e) => e.status === "up").length
   const paused = endpoints.filter((e) => e.status === "paused").length
   const maintenance = endpoints.filter((e) => e.status === "maintenance").length
@@ -395,13 +397,15 @@ function SectionHeader({ title, endpoints, open }: { title: string; endpoints: E
       ? "down"
       : disrupted > 0
         ? "disrupted"
-        : paused === endpoints.length
-          ? "paused"
-          : maintenance > 0
-            ? "maintenance"
-            : up === counted
-              ? "up"
-              : "unknown"
+        : degraded > 0
+          ? "degraded"
+          : paused === endpoints.length
+            ? "paused"
+            : maintenance > 0
+              ? "maintenance"
+              : up === counted
+                ? "up"
+                : "unknown"
   return (
     <CollapsibleTrigger className="argus-section-title mb-2 flex w-full items-center gap-1.5 text-left text-xs font-medium tracking-wider text-muted-foreground uppercase hover:text-foreground disabled:hover:text-muted-foreground">
       <ChevronRight className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")} />
@@ -411,7 +415,7 @@ function SectionHeader({ title, endpoints, open }: { title: string; endpoints: E
           <span className="argus-status-dot" data-status={status} />
           {status === "paused"
             ? "paused"
-            : `${up}/${counted} up${disrupted > 0 ? ` · ${disrupted} disrupted` : ""}${maintenance > 0 ? ` · ${maintenance} in maintenance` : ""}`}
+            : `${up}/${counted} up${disrupted > 0 ? ` · ${disrupted} disrupted` : ""}${degraded > 0 ? ` · ${degraded} degraded` : ""}${maintenance > 0 ? ` · ${maintenance} in maintenance` : ""}`}
         </span>
       )}
     </CollapsibleTrigger>
@@ -436,6 +440,7 @@ function OverallStatus({
 }) {
   const down = endpoints.filter((e) => e.status === "down")
   const disrupted = endpoints.filter((e) => e.status === "disrupted")
+  const degraded = endpoints.filter((e) => e.status === "degraded")
   const maintenance = endpoints.filter((e) => e.status === "maintenance")
   let state: "operational" | "degraded" | "outage" | "paused" | "maintenance" = "operational"
   let text: React.ReactNode = "All systems operational"
@@ -463,6 +468,14 @@ function OverallStatus({
         <Named endpoints={disrupted} verb="disrupted" onReveal={onReveal} />
       ) : (
         `${disrupted.length} services disrupted`
+      )
+  } else if (degraded.length > 0) {
+    state = "degraded"
+    text =
+      degraded.length <= NAMED_MAX ? (
+        <Named endpoints={degraded} verb="degraded" onReveal={onReveal} />
+      ) : (
+        `${degraded.length} services degraded`
       )
   } else if (maintenance.length > 0) {
     state = "maintenance"
@@ -566,9 +579,7 @@ function EndpointRow({
           </Badge>
         )}
         <span className="argus-endpoint-meta ml-auto hidden shrink-0 text-xs whitespace-nowrap text-muted-foreground sm:inline">
-          {(e.status === "up" || e.status === "disrupted" || e.status === "down") && (
-            <span>{e.lastResponseTimeMs} ms · </span>
-          )}
+          {["up", "degraded", "disrupted", "down"].includes(e.status) && <span>{e.lastResponseTimeMs} ms · </span>}
           {now !== null && <span>{formatAgo(e.lastCheckedAt, now)}</span>}
         </span>
         <span className="argus-uptime min-w-16 text-right text-sm tabular-nums max-sm:ml-auto">

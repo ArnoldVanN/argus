@@ -4,8 +4,10 @@ package condition
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,18 +25,20 @@ type Context struct {
 	// Zero when the check had no TLS.
 	CertificateExpiration time.Duration
 	DNSRcode              string
+	// Fills in the secret references in a text.
+	Secrets func(string) string
+	// Masks secret values in a text. Nil when there are none.
+	Redact func(string) string
 
 	json    any
 	jsonErr error
 	parsed  bool
 }
 
-var operators = []string{"==", "!=", "<=", ">=", "<", ">"}
-
 // Evaluate reports whether cond holds. A malformed condition is an error,
 // which callers count as a failed condition.
 func Evaluate(cond string, ctx *Context) (bool, error) {
-	op, left, right, err := split(cond)
+	op, left, right, err := config.SplitCondition(cond)
 	if err != nil {
 		return false, err
 	}
@@ -44,17 +48,17 @@ func Evaluate(cond string, ctx *Context) (bool, error) {
 	}
 
 	// pat() and any() only make sense on the right of == / !=.
-	if inner, ok := fn(right, "pat"); ok && (op == "==" || op == "!=") {
-		m, err := path.Match(inner, l)
+	if inner, ok := config.CutCall(right, "pat"); ok && (op == "==" || op == "!=") {
+		m, err := path.Match(ctx.fillPattern(inner), l)
 		if err != nil {
-			return false, fmt.Errorf("bad pattern %q: %w", inner, err)
+			return false, fmt.Errorf("%s: %w", Placeholder(cond), err)
 		}
 		return m == (op == "=="), nil
 	}
-	if inner, ok := fn(right, "any"); ok && (op == "==" || op == "!=") {
+	if inner, ok := config.CutCall(right, "any"); ok && (op == "==" || op == "!=") {
 		hit := false
 		for _, v := range strings.Split(inner, ",") {
-			if equal(l, strings.TrimSpace(v)) {
+			if equal(l, ctx.fill(strings.TrimSpace(v))) {
 				hit = true
 				break
 			}
@@ -66,16 +70,45 @@ func Evaluate(cond string, ctx *Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return compare(op, l, r)
+	ok, err := compare(op, l, r)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", Placeholder(cond), err)
+	}
+	return ok, nil
+}
+
+// fill replaces the secret references in s with their values.
+func (c *Context) fill(s string) string {
+	if !config.HasSecretRef(s) {
+		return s
+	}
+	return c.Secrets(s)
+}
+
+func (c *Context) redact(s string) string {
+	if c.Redact == nil {
+		return s
+	}
+	return c.Redact(s)
+}
+
+var escapePattern = strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`)
+
+// fillPattern is fill for a pat() pattern, in which the values match as text.
+func (c *Context) fillPattern(s string) string {
+	return config.ReplaceSecretRefs(s, func(name string) string {
+		return escapePattern.Replace(c.Secrets(config.SecretRef(name)))
+	})
 }
 
 // Describe is cond with the value its left side resolved to, e.g.
 // "[STATUS] (503) == 200", to say why a check failed. Durations read as
-// such, and long values such as a whole body are cut short.
+// such, and long values such as a whole body are cut short. The value is
+// omitted if cond references a secret, since it can be the secret's.
 func Describe(cond string, ctx *Context) string {
-	_, left, _, err := split(cond)
-	if err != nil {
-		return cond
+	_, left, _, err := config.SplitCondition(cond)
+	if err != nil || config.HasSecretRef(cond) {
+		return ctx.redact(cond)
 	}
 	var v string
 	switch left {
@@ -86,35 +119,44 @@ func Describe(cond string, ctx *Context) string {
 		v = strings.TrimSuffix(v, "0m0s")
 	default:
 		if v, err = ctx.resolve(left); err != nil || v == left {
-			return cond
+			return ctx.redact(cond)
 		}
 	}
-	v = strings.Join(strings.Fields(v), " ")
+	v = strings.Join(strings.Fields(ctx.redact(v)), " ")
 	if r := []rune(v); len(r) > 80 {
 		v = string(r[:80]) + "…"
 	}
-	return left + " (" + v + ")" + cond[len(left):]
+	return ctx.redact(left) + " (" + v + ")" + ctx.redact(cond[len(left):])
 }
 
-func split(cond string) (op, left, right string, err error) {
-	for _, o := range operators {
-		if i := strings.Index(cond, " "+o+" "); i >= 0 {
-			return o, strings.TrimSpace(cond[:i]), strings.TrimSpace(cond[i+len(o)+2:]), nil
+// Degrades reports whether a check that reached its target is degraded rather
+// than failed when cond doesn't hold.
+func Degrades(cond string, ctx *Context) bool {
+	_, left, right, err := config.SplitCondition(cond)
+	if err != nil {
+		return false
+	}
+	degrading := []string{"[RESPONSE_TIME]"}
+	if ctx.CertificateExpiration != 0 {
+		degrading = append(degrading, "[CERTIFICATE_EXPIRATION]")
+	}
+	return slices.Contains(degrading, left) || slices.Contains(degrading, right)
+}
+
+// Placeholder returns the placeholder cond checks, such as "[BODY]" for
+// "len([BODY].items) > 0", or an empty string without one.
+func Placeholder(cond string) string {
+	for _, p := range config.Placeholders {
+		if strings.Contains(cond, p) {
+			return p
 		}
 	}
-	return "", "", "", fmt.Errorf("condition %q has no operator (use spaces around it)", cond)
-}
-
-func fn(s, name string) (string, bool) {
-	if strings.HasPrefix(s, name+"(") && strings.HasSuffix(s, ")") {
-		return s[len(name)+1 : len(s)-1], true
-	}
-	return "", false
+	return ""
 }
 
 // resolve turns one side of a condition into a string. Literals pass through.
 func (c *Context) resolve(s string) (string, error) {
-	if inner, ok := fn(s, "len"); ok {
+	if inner, ok := config.CutCall(s, "len"); ok {
 		v, err := c.resolveValue(inner)
 		if err != nil {
 			return "", err
@@ -140,8 +182,7 @@ func (c *Context) resolve(s string) (string, error) {
 	case float64:
 		return strconv.FormatFloat(t, 'f', -1, 64), nil
 	default:
-		b, _ := json.Marshal(t)
-		return string(b), nil
+		return encodeJSON(t), nil
 	}
 }
 
@@ -163,10 +204,13 @@ func (c *Context) resolveValue(s string) (any, error) {
 		return c.DNSRcode, nil
 	}
 	if p, ok := strings.CutPrefix(s, "[BODY]."); ok {
-		return c.jsonPath(p)
+		return c.jsonPath(c.fill(p))
 	}
 	if strings.HasPrefix(s, "[") && strings.HasSuffix(s, "]") {
-		return nil, fmt.Errorf("unknown placeholder %s", s)
+		return nil, errors.New("condition with an unknown placeholder")
+	}
+	if config.HasSecretRef(s) {
+		return c.fill(strings.Trim(s, `"`)), nil
 	}
 	// Durations on the right of [CERTIFICATE_EXPIRATION] or [RESPONSE_TIME]
 	// compare as milliseconds. They take d, w and y as well as Go's units.
@@ -191,7 +235,7 @@ func (c *Context) jsonPath(p string) (any, error) {
 		if i := strings.Index(part, "["); i >= 0 && strings.HasSuffix(part, "]") {
 			n, err := strconv.Atoi(part[i+1 : len(part)-1])
 			if err != nil {
-				return nil, fmt.Errorf("bad index in %q", part)
+				return nil, errors.New("bad index in a [BODY] path")
 			}
 			name, idx = part[:i], n
 		}
@@ -237,7 +281,7 @@ func compare(op, l, r string) (bool, error) {
 	lf, lerr := strconv.ParseFloat(l, 64)
 	rf, rerr := strconv.ParseFloat(r, 64)
 	if lerr != nil || rerr != nil {
-		return false, fmt.Errorf("%s needs numbers, got %q and %q", op, l, r)
+		return false, fmt.Errorf("%s needs numbers on both sides", op)
 	}
 	switch op {
 	case "<":
@@ -249,4 +293,13 @@ func compare(op, l, r string) (bool, error) {
 	default:
 		return lf >= rf, nil
 	}
+}
+
+// encodeJSON returns v as JSON, with &, < and > as they are.
+func encodeJSON(v any) string {
+	var b strings.Builder
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(v)
+	return strings.TrimSuffix(b.String(), "\n")
 }

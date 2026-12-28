@@ -23,8 +23,8 @@ const (
 )
 
 // A value that definitions reference as ${secret:NAME}. Endpoint URLs,
-// bodies, tokens and header values, and alert target URLs and header values,
-// resolve references when they're used.
+// bodies, tokens, conditions and header values, and alert target URLs and
+// header values, resolve references when they're used.
 type Secret struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Key of the site whose definitions may reference it. Empty for the

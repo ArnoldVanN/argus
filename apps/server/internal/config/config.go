@@ -362,12 +362,16 @@ type Alert struct {
 	FailureThreshold int    `yaml:"failureThreshold,omitempty" json:"failureThreshold"`
 	SuccessThreshold int    `yaml:"successThreshold,omitempty" json:"successThreshold"`
 	SendOnResolved   *bool  `yaml:"sendOnResolved,omitempty" json:"sendOnResolved,omitempty"`
+	SendOnDegraded   *bool  `yaml:"sendOnDegraded,omitempty" json:"sendOnDegraded,omitempty"`
+	SendOnDisrupted  bool   `yaml:"sendOnDisrupted,omitempty" json:"sendOnDisrupted,omitempty"`
 	Description      string `yaml:"description,omitempty" json:"description,omitempty"`
 }
 
 func (e Endpoint) IsEnabled() bool { return e.Enabled == nil || *e.Enabled }
 
 func (a Alert) ResolvedEnabled() bool { return a.SendOnResolved == nil || *a.SendOnResolved }
+
+func (a Alert) DegradedEnabled() bool { return a.SendOnDegraded == nil || *a.SendOnDegraded }
 
 // Duration accepts Go duration strings ("30s") plus d, w and y suffixes
 // ("14d", "2y") for retention periods. A year is 365 days.
@@ -695,6 +699,12 @@ func (e Endpoint) Validate(where string) []error {
 		}
 		if len(e.Conditions) == 0 {
 			errs = append(errs, fmt.Errorf("%s: at least one condition is required", where))
+		}
+		for i, c := range e.Conditions {
+			if err := validateCondition(c); err != nil {
+				// Without its text, which can hold a value from the environment.
+				errs = append(errs, fmt.Errorf("%s: conditions[%d]: %w", where, i, err))
+			}
 		}
 		if e.Token != "" {
 			errs = append(errs, fmt.Errorf("%s: token is only for push endpoints", where))

@@ -114,28 +114,32 @@ func (_u *EndpointStateUpdate) SetNillableLastError(v *string) *EndpointStateUpd
 	return _u
 }
 
-// SetChangedAt sets the "changed_at" field.
-func (_u *EndpointStateUpdate) SetChangedAt(v time.Time) *EndpointStateUpdate {
-	_u.mutation.SetChangedAt(v)
+// SetDowntimes sets the "downtimes" field.
+func (_u *EndpointStateUpdate) SetDowntimes(v []time.Duration) *EndpointStateUpdate {
+	_u.mutation.SetDowntimes(v)
 	return _u
 }
 
-// SetNillableChangedAt sets the "changed_at" field if the given value is not nil.
-func (_u *EndpointStateUpdate) SetNillableChangedAt(v *time.Time) *EndpointStateUpdate {
-	if v != nil {
-		_u.SetChangedAt(*v)
-	}
+// AppendDowntimes appends value to the "downtimes" field.
+func (_u *EndpointStateUpdate) AppendDowntimes(v []time.Duration) *EndpointStateUpdate {
+	_u.mutation.AppendDowntimes(v)
+	return _u
+}
+
+// ClearDowntimes clears the value of the "downtimes" field.
+func (_u *EndpointStateUpdate) ClearDowntimes() *EndpointStateUpdate {
+	_u.mutation.ClearDowntimes()
 	return _u
 }
 
 // SetTriggeredAlerts sets the "triggered_alerts" field.
-func (_u *EndpointStateUpdate) SetTriggeredAlerts(v []bool) *EndpointStateUpdate {
+func (_u *EndpointStateUpdate) SetTriggeredAlerts(v []string) *EndpointStateUpdate {
 	_u.mutation.SetTriggeredAlerts(v)
 	return _u
 }
 
 // AppendTriggeredAlerts appends value to the "triggered_alerts" field.
-func (_u *EndpointStateUpdate) AppendTriggeredAlerts(v []bool) *EndpointStateUpdate {
+func (_u *EndpointStateUpdate) AppendTriggeredAlerts(v []string) *EndpointStateUpdate {
 	_u.mutation.AppendTriggeredAlerts(v)
 	return _u
 }
@@ -250,8 +254,16 @@ func (_u *EndpointStateUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.LastError(); ok {
 		_spec.SetField(endpointstate.FieldLastError, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.ChangedAt(); ok {
-		_spec.SetField(endpointstate.FieldChangedAt, field.TypeTime, value)
+	if value, ok := _u.mutation.Downtimes(); ok {
+		_spec.SetField(endpointstate.FieldDowntimes, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedDowntimes(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, endpointstate.FieldDowntimes, value)
+		})
+	}
+	if _u.mutation.DowntimesCleared() {
+		_spec.ClearField(endpointstate.FieldDowntimes, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.TriggeredAlerts(); ok {
 		_spec.SetField(endpointstate.FieldTriggeredAlerts, field.TypeJSON, value)
@@ -404,28 +416,32 @@ func (_u *EndpointStateUpdateOne) SetNillableLastError(v *string) *EndpointState
 	return _u
 }
 
-// SetChangedAt sets the "changed_at" field.
-func (_u *EndpointStateUpdateOne) SetChangedAt(v time.Time) *EndpointStateUpdateOne {
-	_u.mutation.SetChangedAt(v)
+// SetDowntimes sets the "downtimes" field.
+func (_u *EndpointStateUpdateOne) SetDowntimes(v []time.Duration) *EndpointStateUpdateOne {
+	_u.mutation.SetDowntimes(v)
 	return _u
 }
 
-// SetNillableChangedAt sets the "changed_at" field if the given value is not nil.
-func (_u *EndpointStateUpdateOne) SetNillableChangedAt(v *time.Time) *EndpointStateUpdateOne {
-	if v != nil {
-		_u.SetChangedAt(*v)
-	}
+// AppendDowntimes appends value to the "downtimes" field.
+func (_u *EndpointStateUpdateOne) AppendDowntimes(v []time.Duration) *EndpointStateUpdateOne {
+	_u.mutation.AppendDowntimes(v)
+	return _u
+}
+
+// ClearDowntimes clears the value of the "downtimes" field.
+func (_u *EndpointStateUpdateOne) ClearDowntimes() *EndpointStateUpdateOne {
+	_u.mutation.ClearDowntimes()
 	return _u
 }
 
 // SetTriggeredAlerts sets the "triggered_alerts" field.
-func (_u *EndpointStateUpdateOne) SetTriggeredAlerts(v []bool) *EndpointStateUpdateOne {
+func (_u *EndpointStateUpdateOne) SetTriggeredAlerts(v []string) *EndpointStateUpdateOne {
 	_u.mutation.SetTriggeredAlerts(v)
 	return _u
 }
 
 // AppendTriggeredAlerts appends value to the "triggered_alerts" field.
-func (_u *EndpointStateUpdateOne) AppendTriggeredAlerts(v []bool) *EndpointStateUpdateOne {
+func (_u *EndpointStateUpdateOne) AppendTriggeredAlerts(v []string) *EndpointStateUpdateOne {
 	_u.mutation.AppendTriggeredAlerts(v)
 	return _u
 }
@@ -570,8 +586,16 @@ func (_u *EndpointStateUpdateOne) sqlSave(ctx context.Context) (_node *EndpointS
 	if value, ok := _u.mutation.LastError(); ok {
 		_spec.SetField(endpointstate.FieldLastError, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.ChangedAt(); ok {
-		_spec.SetField(endpointstate.FieldChangedAt, field.TypeTime, value)
+	if value, ok := _u.mutation.Downtimes(); ok {
+		_spec.SetField(endpointstate.FieldDowntimes, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedDowntimes(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, endpointstate.FieldDowntimes, value)
+		})
+	}
+	if _u.mutation.DowntimesCleared() {
+		_spec.ClearField(endpointstate.FieldDowntimes, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.TriggeredAlerts(); ok {
 		_spec.SetField(endpointstate.FieldTriggeredAlerts, field.TypeJSON, value)

@@ -38,7 +38,7 @@ func (w *Worker) watchPush(ctx context.Context, endpointID int, spec *config.End
 				log.Error().Err(err).Str("endpoint", spec.Key).Msg("read last ping")
 			}
 		default:
-			observe(spec, last.Success, time.Duration(last.ResponseTimeMs)*time.Millisecond)
+			observe(spec, checker.Outcome{Success: last.Success, ResponseTime: time.Duration(last.ResponseTimeMs) * time.Millisecond})
 			at, missed := missedAt(countFrom(last.CheckedAt, resumedAt), time.Now(), period)
 			if !missed {
 				wait = min(wait, time.Until(at))
@@ -102,11 +102,15 @@ func shortDuration(d time.Duration) string {
 	return s
 }
 
-func observe(spec *config.Endpoint, success bool, rt time.Duration) {
-	up := 0.0
-	if success {
+func observe(spec *config.Endpoint, out checker.Outcome) {
+	up, degraded := 0.0, 0.0
+	if out.Success {
 		up = 1
 	}
+	if out.Degraded {
+		degraded = 1
+	}
 	endpointUp.WithLabelValues(spec.Key, spec.Site).Set(up)
-	endpointResponse.WithLabelValues(spec.Key, spec.Site).Set(rt.Seconds())
+	endpointDegraded.WithLabelValues(spec.Key, spec.Site).Set(degraded)
+	endpointResponse.WithLabelValues(spec.Key, spec.Site).Set(out.ResponseTime.Seconds())
 }

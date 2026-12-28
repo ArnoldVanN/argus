@@ -115,6 +115,48 @@ func (_u *RegionStateUpdate) AddConsecutiveSuccesses(v int) *RegionStateUpdate {
 	return _u
 }
 
+// SetConsecutiveUnhealthy sets the "consecutive_unhealthy" field.
+func (_u *RegionStateUpdate) SetConsecutiveUnhealthy(v int) *RegionStateUpdate {
+	_u.mutation.ResetConsecutiveUnhealthy()
+	_u.mutation.SetConsecutiveUnhealthy(v)
+	return _u
+}
+
+// SetNillableConsecutiveUnhealthy sets the "consecutive_unhealthy" field if the given value is not nil.
+func (_u *RegionStateUpdate) SetNillableConsecutiveUnhealthy(v *int) *RegionStateUpdate {
+	if v != nil {
+		_u.SetConsecutiveUnhealthy(*v)
+	}
+	return _u
+}
+
+// AddConsecutiveUnhealthy adds value to the "consecutive_unhealthy" field.
+func (_u *RegionStateUpdate) AddConsecutiveUnhealthy(v int) *RegionStateUpdate {
+	_u.mutation.AddConsecutiveUnhealthy(v)
+	return _u
+}
+
+// SetConsecutiveHealthy sets the "consecutive_healthy" field.
+func (_u *RegionStateUpdate) SetConsecutiveHealthy(v int) *RegionStateUpdate {
+	_u.mutation.ResetConsecutiveHealthy()
+	_u.mutation.SetConsecutiveHealthy(v)
+	return _u
+}
+
+// SetNillableConsecutiveHealthy sets the "consecutive_healthy" field if the given value is not nil.
+func (_u *RegionStateUpdate) SetNillableConsecutiveHealthy(v *int) *RegionStateUpdate {
+	if v != nil {
+		_u.SetConsecutiveHealthy(*v)
+	}
+	return _u
+}
+
+// AddConsecutiveHealthy adds value to the "consecutive_healthy" field.
+func (_u *RegionStateUpdate) AddConsecutiveHealthy(v int) *RegionStateUpdate {
+	_u.mutation.AddConsecutiveHealthy(v)
+	return _u
+}
+
 // SetLastCheckedAt sets the "last_checked_at" field.
 func (_u *RegionStateUpdate) SetLastCheckedAt(v time.Time) *RegionStateUpdate {
 	_u.mutation.SetLastCheckedAt(v)
@@ -164,21 +206,21 @@ func (_u *RegionStateUpdate) SetNillableLastError(v *string) *RegionStateUpdate 
 	return _u
 }
 
-// SetFailingAlerts sets the "failing_alerts" field.
-func (_u *RegionStateUpdate) SetFailingAlerts(v []bool) *RegionStateUpdate {
-	_u.mutation.SetFailingAlerts(v)
+// SetAlertStatuses sets the "alert_statuses" field.
+func (_u *RegionStateUpdate) SetAlertStatuses(v []string) *RegionStateUpdate {
+	_u.mutation.SetAlertStatuses(v)
 	return _u
 }
 
-// AppendFailingAlerts appends value to the "failing_alerts" field.
-func (_u *RegionStateUpdate) AppendFailingAlerts(v []bool) *RegionStateUpdate {
-	_u.mutation.AppendFailingAlerts(v)
+// AppendAlertStatuses appends value to the "alert_statuses" field.
+func (_u *RegionStateUpdate) AppendAlertStatuses(v []string) *RegionStateUpdate {
+	_u.mutation.AppendAlertStatuses(v)
 	return _u
 }
 
-// ClearFailingAlerts clears the value of the "failing_alerts" field.
-func (_u *RegionStateUpdate) ClearFailingAlerts() *RegionStateUpdate {
-	_u.mutation.ClearFailingAlerts()
+// ClearAlertStatuses clears the value of the "alert_statuses" field.
+func (_u *RegionStateUpdate) ClearAlertStatuses() *RegionStateUpdate {
+	_u.mutation.ClearAlertStatuses()
 	return _u
 }
 
@@ -293,6 +335,18 @@ func (_u *RegionStateUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if value, ok := _u.mutation.AddedConsecutiveSuccesses(); ok {
 		_spec.AddField(regionstate.FieldConsecutiveSuccesses, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.ConsecutiveUnhealthy(); ok {
+		_spec.SetField(regionstate.FieldConsecutiveUnhealthy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedConsecutiveUnhealthy(); ok {
+		_spec.AddField(regionstate.FieldConsecutiveUnhealthy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.ConsecutiveHealthy(); ok {
+		_spec.SetField(regionstate.FieldConsecutiveHealthy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedConsecutiveHealthy(); ok {
+		_spec.AddField(regionstate.FieldConsecutiveHealthy, field.TypeInt, value)
+	}
 	if value, ok := _u.mutation.LastCheckedAt(); ok {
 		_spec.SetField(regionstate.FieldLastCheckedAt, field.TypeTime, value)
 	}
@@ -305,16 +359,16 @@ func (_u *RegionStateUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if value, ok := _u.mutation.LastError(); ok {
 		_spec.SetField(regionstate.FieldLastError, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.FailingAlerts(); ok {
-		_spec.SetField(regionstate.FieldFailingAlerts, field.TypeJSON, value)
+	if value, ok := _u.mutation.AlertStatuses(); ok {
+		_spec.SetField(regionstate.FieldAlertStatuses, field.TypeJSON, value)
 	}
-	if value, ok := _u.mutation.AppendedFailingAlerts(); ok {
+	if value, ok := _u.mutation.AppendedAlertStatuses(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
-			sqljson.Append(u, regionstate.FieldFailingAlerts, value)
+			sqljson.Append(u, regionstate.FieldAlertStatuses, value)
 		})
 	}
-	if _u.mutation.FailingAlertsCleared() {
-		_spec.ClearField(regionstate.FieldFailingAlerts, field.TypeJSON)
+	if _u.mutation.AlertStatusesCleared() {
+		_spec.ClearField(regionstate.FieldAlertStatuses, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.Maintenance(); ok {
 		_spec.SetField(regionstate.FieldMaintenance, field.TypeBool, value)
@@ -454,6 +508,48 @@ func (_u *RegionStateUpdateOne) AddConsecutiveSuccesses(v int) *RegionStateUpdat
 	return _u
 }
 
+// SetConsecutiveUnhealthy sets the "consecutive_unhealthy" field.
+func (_u *RegionStateUpdateOne) SetConsecutiveUnhealthy(v int) *RegionStateUpdateOne {
+	_u.mutation.ResetConsecutiveUnhealthy()
+	_u.mutation.SetConsecutiveUnhealthy(v)
+	return _u
+}
+
+// SetNillableConsecutiveUnhealthy sets the "consecutive_unhealthy" field if the given value is not nil.
+func (_u *RegionStateUpdateOne) SetNillableConsecutiveUnhealthy(v *int) *RegionStateUpdateOne {
+	if v != nil {
+		_u.SetConsecutiveUnhealthy(*v)
+	}
+	return _u
+}
+
+// AddConsecutiveUnhealthy adds value to the "consecutive_unhealthy" field.
+func (_u *RegionStateUpdateOne) AddConsecutiveUnhealthy(v int) *RegionStateUpdateOne {
+	_u.mutation.AddConsecutiveUnhealthy(v)
+	return _u
+}
+
+// SetConsecutiveHealthy sets the "consecutive_healthy" field.
+func (_u *RegionStateUpdateOne) SetConsecutiveHealthy(v int) *RegionStateUpdateOne {
+	_u.mutation.ResetConsecutiveHealthy()
+	_u.mutation.SetConsecutiveHealthy(v)
+	return _u
+}
+
+// SetNillableConsecutiveHealthy sets the "consecutive_healthy" field if the given value is not nil.
+func (_u *RegionStateUpdateOne) SetNillableConsecutiveHealthy(v *int) *RegionStateUpdateOne {
+	if v != nil {
+		_u.SetConsecutiveHealthy(*v)
+	}
+	return _u
+}
+
+// AddConsecutiveHealthy adds value to the "consecutive_healthy" field.
+func (_u *RegionStateUpdateOne) AddConsecutiveHealthy(v int) *RegionStateUpdateOne {
+	_u.mutation.AddConsecutiveHealthy(v)
+	return _u
+}
+
 // SetLastCheckedAt sets the "last_checked_at" field.
 func (_u *RegionStateUpdateOne) SetLastCheckedAt(v time.Time) *RegionStateUpdateOne {
 	_u.mutation.SetLastCheckedAt(v)
@@ -503,21 +599,21 @@ func (_u *RegionStateUpdateOne) SetNillableLastError(v *string) *RegionStateUpda
 	return _u
 }
 
-// SetFailingAlerts sets the "failing_alerts" field.
-func (_u *RegionStateUpdateOne) SetFailingAlerts(v []bool) *RegionStateUpdateOne {
-	_u.mutation.SetFailingAlerts(v)
+// SetAlertStatuses sets the "alert_statuses" field.
+func (_u *RegionStateUpdateOne) SetAlertStatuses(v []string) *RegionStateUpdateOne {
+	_u.mutation.SetAlertStatuses(v)
 	return _u
 }
 
-// AppendFailingAlerts appends value to the "failing_alerts" field.
-func (_u *RegionStateUpdateOne) AppendFailingAlerts(v []bool) *RegionStateUpdateOne {
-	_u.mutation.AppendFailingAlerts(v)
+// AppendAlertStatuses appends value to the "alert_statuses" field.
+func (_u *RegionStateUpdateOne) AppendAlertStatuses(v []string) *RegionStateUpdateOne {
+	_u.mutation.AppendAlertStatuses(v)
 	return _u
 }
 
-// ClearFailingAlerts clears the value of the "failing_alerts" field.
-func (_u *RegionStateUpdateOne) ClearFailingAlerts() *RegionStateUpdateOne {
-	_u.mutation.ClearFailingAlerts()
+// ClearAlertStatuses clears the value of the "alert_statuses" field.
+func (_u *RegionStateUpdateOne) ClearAlertStatuses() *RegionStateUpdateOne {
+	_u.mutation.ClearAlertStatuses()
 	return _u
 }
 
@@ -662,6 +758,18 @@ func (_u *RegionStateUpdateOne) sqlSave(ctx context.Context) (_node *RegionState
 	if value, ok := _u.mutation.AddedConsecutiveSuccesses(); ok {
 		_spec.AddField(regionstate.FieldConsecutiveSuccesses, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.ConsecutiveUnhealthy(); ok {
+		_spec.SetField(regionstate.FieldConsecutiveUnhealthy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedConsecutiveUnhealthy(); ok {
+		_spec.AddField(regionstate.FieldConsecutiveUnhealthy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.ConsecutiveHealthy(); ok {
+		_spec.SetField(regionstate.FieldConsecutiveHealthy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedConsecutiveHealthy(); ok {
+		_spec.AddField(regionstate.FieldConsecutiveHealthy, field.TypeInt, value)
+	}
 	if value, ok := _u.mutation.LastCheckedAt(); ok {
 		_spec.SetField(regionstate.FieldLastCheckedAt, field.TypeTime, value)
 	}
@@ -674,16 +782,16 @@ func (_u *RegionStateUpdateOne) sqlSave(ctx context.Context) (_node *RegionState
 	if value, ok := _u.mutation.LastError(); ok {
 		_spec.SetField(regionstate.FieldLastError, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.FailingAlerts(); ok {
-		_spec.SetField(regionstate.FieldFailingAlerts, field.TypeJSON, value)
+	if value, ok := _u.mutation.AlertStatuses(); ok {
+		_spec.SetField(regionstate.FieldAlertStatuses, field.TypeJSON, value)
 	}
-	if value, ok := _u.mutation.AppendedFailingAlerts(); ok {
+	if value, ok := _u.mutation.AppendedAlertStatuses(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
-			sqljson.Append(u, regionstate.FieldFailingAlerts, value)
+			sqljson.Append(u, regionstate.FieldAlertStatuses, value)
 		})
 	}
-	if _u.mutation.FailingAlertsCleared() {
-		_spec.ClearField(regionstate.FieldFailingAlerts, field.TypeJSON)
+	if _u.mutation.AlertStatusesCleared() {
+		_spec.ClearField(regionstate.FieldAlertStatuses, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.Maintenance(); ok {
 		_spec.SetField(regionstate.FieldMaintenance, field.TypeBool, value)

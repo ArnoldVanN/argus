@@ -150,4 +150,4 @@ func listen(t *testing.T) net.Listener {
 }
 
 // runOpen runs a check without a guard, as for the config files' endpoints.
-func runOpen(e *config.Endpoint) Outcome { return Run(context.Background(), e, nil) }
+func runOpen(e *config.Endpoint) Outcome { return Run(context.Background(), e, nil, nil, nil) }

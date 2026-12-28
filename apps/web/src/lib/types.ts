@@ -1,7 +1,7 @@
 // Plain view models handed to client components. Protobuf messages carry
 // bigints and class-like metadata, so pages convert them first.
 
-export type Status = "up" | "disrupted" | "down" | "unknown" | "paused" | "maintenance"
+export type Status = "up" | "degraded" | "disrupted" | "down" | "unknown" | "paused" | "maintenance"
 
 // Response times (avgMs, minMs, maxMs) cover successful checks only, and are
 // 0 when there were none. Checks during maintenance are counted apart and
@@ -96,8 +96,11 @@ export type DashboardSummary = {
 export type ResultView = {
   checkedAt: string
   success: boolean
+  // Succeeded, but too slow or with a certificate that expires soon.
+  degraded: boolean
   responseTimeMs: number
   error: string
+  failedConditions: string[]
   maintenance: boolean
 }
 

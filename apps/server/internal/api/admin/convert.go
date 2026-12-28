@@ -54,6 +54,8 @@ func endpointFromProto(in *adminv1.Endpoint) config.Endpoint {
 			FailureThreshold: int(a.FailureThreshold),
 			SuccessThreshold: int(a.SuccessThreshold),
 			SendOnResolved:   a.SendOnResolved,
+			SendOnDegraded:   a.SendOnDegraded,
+			SendOnDisrupted:  a.SendOnDisrupted,
 			Description:      a.Description,
 		})
 	}
@@ -105,6 +107,8 @@ func endpointToProto(e config.Endpoint) *adminv1.Endpoint {
 			FailureThreshold: int32(a.FailureThreshold),
 			SuccessThreshold: int32(a.SuccessThreshold),
 			SendOnResolved:   a.SendOnResolved,
+			SendOnDegraded:   a.SendOnDegraded,
+			SendOnDisrupted:  a.SendOnDisrupted,
 			Description:      a.Description,
 		})
 	}

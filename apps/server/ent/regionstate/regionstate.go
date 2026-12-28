@@ -24,14 +24,18 @@ const (
 	FieldConsecutiveFailures = "consecutive_failures"
 	// FieldConsecutiveSuccesses holds the string denoting the consecutive_successes field in the database.
 	FieldConsecutiveSuccesses = "consecutive_successes"
+	// FieldConsecutiveUnhealthy holds the string denoting the consecutive_unhealthy field in the database.
+	FieldConsecutiveUnhealthy = "consecutive_unhealthy"
+	// FieldConsecutiveHealthy holds the string denoting the consecutive_healthy field in the database.
+	FieldConsecutiveHealthy = "consecutive_healthy"
 	// FieldLastCheckedAt holds the string denoting the last_checked_at field in the database.
 	FieldLastCheckedAt = "last_checked_at"
 	// FieldLastResponseTimeMs holds the string denoting the last_response_time_ms field in the database.
 	FieldLastResponseTimeMs = "last_response_time_ms"
 	// FieldLastError holds the string denoting the last_error field in the database.
 	FieldLastError = "last_error"
-	// FieldFailingAlerts holds the string denoting the failing_alerts field in the database.
-	FieldFailingAlerts = "failing_alerts"
+	// FieldAlertStatuses holds the string denoting the alert_statuses field in the database.
+	FieldAlertStatuses = "alert_statuses"
 	// FieldMaintenance holds the string denoting the maintenance field in the database.
 	FieldMaintenance = "maintenance"
 	// EdgeEndpoint holds the string denoting the endpoint edge name in mutations.
@@ -55,10 +59,12 @@ var Columns = []string{
 	FieldStatus,
 	FieldConsecutiveFailures,
 	FieldConsecutiveSuccesses,
+	FieldConsecutiveUnhealthy,
+	FieldConsecutiveHealthy,
 	FieldLastCheckedAt,
 	FieldLastResponseTimeMs,
 	FieldLastError,
-	FieldFailingAlerts,
+	FieldAlertStatuses,
 	FieldMaintenance,
 }
 
@@ -79,6 +85,10 @@ var (
 	DefaultConsecutiveFailures int
 	// DefaultConsecutiveSuccesses holds the default value on creation for the "consecutive_successes" field.
 	DefaultConsecutiveSuccesses int
+	// DefaultConsecutiveUnhealthy holds the default value on creation for the "consecutive_unhealthy" field.
+	DefaultConsecutiveUnhealthy int
+	// DefaultConsecutiveHealthy holds the default value on creation for the "consecutive_healthy" field.
+	DefaultConsecutiveHealthy int
 	// DefaultLastResponseTimeMs holds the default value on creation for the "last_response_time_ms" field.
 	DefaultLastResponseTimeMs int64
 	// DefaultLastError holds the default value on creation for the "last_error" field.
@@ -95,9 +105,10 @@ const DefaultStatus = StatusUnknown
 
 // Status values.
 const (
-	StatusUnknown Status = "unknown"
-	StatusUp      Status = "up"
-	StatusDown    Status = "down"
+	StatusUnknown  Status = "unknown"
+	StatusUp       Status = "up"
+	StatusDegraded Status = "degraded"
+	StatusDown     Status = "down"
 )
 
 func (s Status) String() string {
@@ -107,7 +118,7 @@ func (s Status) String() string {
 // StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
 func StatusValidator(s Status) error {
 	switch s {
-	case StatusUnknown, StatusUp, StatusDown:
+	case StatusUnknown, StatusUp, StatusDegraded, StatusDown:
 		return nil
 	default:
 		return fmt.Errorf("regionstate: invalid enum value for status field: %q", s)
@@ -145,6 +156,16 @@ func ByConsecutiveFailures(opts ...sql.OrderTermOption) OrderOption {
 // ByConsecutiveSuccesses orders the results by the consecutive_successes field.
 func ByConsecutiveSuccesses(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldConsecutiveSuccesses, opts...).ToFunc()
+}
+
+// ByConsecutiveUnhealthy orders the results by the consecutive_unhealthy field.
+func ByConsecutiveUnhealthy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldConsecutiveUnhealthy, opts...).ToFunc()
+}
+
+// ByConsecutiveHealthy orders the results by the consecutive_healthy field.
+func ByConsecutiveHealthy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldConsecutiveHealthy, opts...).ToFunc()
 }
 
 // ByLastCheckedAt orders the results by the last_checked_at field.

@@ -178,10 +178,6 @@ func init() {
 	endpointstateDescLastError := endpointstateFields[4].Descriptor()
 	// endpointstate.DefaultLastError holds the default value on creation for the last_error field.
 	endpointstate.DefaultLastError = endpointstateDescLastError.Default.(string)
-	// endpointstateDescChangedAt is the schema descriptor for changed_at field.
-	endpointstateDescChangedAt := endpointstateFields[5].Descriptor()
-	// endpointstate.DefaultChangedAt holds the default value on creation for the changed_at field.
-	endpointstate.DefaultChangedAt = endpointstateDescChangedAt.Default.(func() time.Time)
 	gitsourceFields := schema.GitSource{}.Fields()
 	_ = gitsourceFields
 	// gitsourceDescKey is the schema descriptor for key field.
@@ -282,16 +278,24 @@ func init() {
 	regionstateDescConsecutiveSuccesses := regionstateFields[4].Descriptor()
 	// regionstate.DefaultConsecutiveSuccesses holds the default value on creation for the consecutive_successes field.
 	regionstate.DefaultConsecutiveSuccesses = regionstateDescConsecutiveSuccesses.Default.(int)
+	// regionstateDescConsecutiveUnhealthy is the schema descriptor for consecutive_unhealthy field.
+	regionstateDescConsecutiveUnhealthy := regionstateFields[5].Descriptor()
+	// regionstate.DefaultConsecutiveUnhealthy holds the default value on creation for the consecutive_unhealthy field.
+	regionstate.DefaultConsecutiveUnhealthy = regionstateDescConsecutiveUnhealthy.Default.(int)
+	// regionstateDescConsecutiveHealthy is the schema descriptor for consecutive_healthy field.
+	regionstateDescConsecutiveHealthy := regionstateFields[6].Descriptor()
+	// regionstate.DefaultConsecutiveHealthy holds the default value on creation for the consecutive_healthy field.
+	regionstate.DefaultConsecutiveHealthy = regionstateDescConsecutiveHealthy.Default.(int)
 	// regionstateDescLastResponseTimeMs is the schema descriptor for last_response_time_ms field.
-	regionstateDescLastResponseTimeMs := regionstateFields[6].Descriptor()
+	regionstateDescLastResponseTimeMs := regionstateFields[8].Descriptor()
 	// regionstate.DefaultLastResponseTimeMs holds the default value on creation for the last_response_time_ms field.
 	regionstate.DefaultLastResponseTimeMs = regionstateDescLastResponseTimeMs.Default.(int64)
 	// regionstateDescLastError is the schema descriptor for last_error field.
-	regionstateDescLastError := regionstateFields[7].Descriptor()
+	regionstateDescLastError := regionstateFields[9].Descriptor()
 	// regionstate.DefaultLastError holds the default value on creation for the last_error field.
 	regionstate.DefaultLastError = regionstateDescLastError.Default.(string)
 	// regionstateDescMaintenance is the schema descriptor for maintenance field.
-	regionstateDescMaintenance := regionstateFields[9].Descriptor()
+	regionstateDescMaintenance := regionstateFields[11].Descriptor()
 	// regionstate.DefaultMaintenance holds the default value on creation for the maintenance field.
 	regionstate.DefaultMaintenance = regionstateDescMaintenance.Default.(bool)
 	replicaFields := schema.Replica{}.Fields()

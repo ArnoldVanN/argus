@@ -17,8 +17,8 @@ export const file_argus_admin_v1_secrets: GenFile = /*@__PURE__*/
 
 /**
  * A value that definitions reference as ${secret:NAME}. Endpoint URLs,
- * bodies, tokens and header values, and alert target URLs and header values,
- * resolve references when they're used.
+ * bodies, tokens, conditions and header values, and alert target URLs and
+ * header values, resolve references when they're used.
  *
  * @generated from message argus.admin.v1.Secret
  */
@@ -52,8 +52,8 @@ export type Secret = Message<"argus.admin.v1.Secret"> & {
 
 /**
  * A value that definitions reference as ${secret:NAME}. Endpoint URLs,
- * bodies, tokens and header values, and alert target URLs and header values,
- * resolve references when they're used.
+ * bodies, tokens, conditions and header values, and alert target URLs and
+ * header values, resolve references when they're used.
  *
  * @generated from message argus.admin.v1.Secret
  */

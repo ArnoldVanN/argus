@@ -32,7 +32,7 @@ endpoints:
 | `dns`                       |          | `{name, type}` for DNS checks; type defaults to `A`.                                                                                                                                                                                                                                                |
 | `conditions`                | required | All must pass. Not for push endpoints.                                                                                                                                                                                                                                                              |
 | `token`, `grace`            |          | Push endpoints only; see [Push endpoints](/docs/push).                                                                                                                                                                                                                                              |
-| `failureThreshold`          | `1`      | Consecutive failures before the status turns down.                                                                                                                                                                                                                                                  |
+| `failureThreshold`          | `1`      | Consecutive failures before the status turns down or degraded.                                                                                                                                                                                                                                      |
 | `successThreshold`          | `1`      | Consecutive successes before it turns up.                                                                                                                                                                                                                                                           |
 | `alerts`                    |          | See [Alerts](#alerts).                                                                                                                                                                                                                                                                              |
 
@@ -167,7 +167,8 @@ endpoints:
 ## Conditions
 
 `<left> <op> <right>` with spaces around the operator (`==`, `!=`, `<`, `<=`,
-`>`, `>=`).
+`>`, `>=`). At least one side needs a placeholder. A condition is split at its
+first operator, so put a value that contains an operator on the right.
 
 | Placeholder                |                                                                                                                                       |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -182,6 +183,27 @@ endpoints:
 
 Functions: `len([BODY].items) > 0`, `[BODY] == pat(*ok*)`,
 `[STATUS] == any(200, 204)`.
+
+### Degraded or down
+
+A failed condition doesn't always mean the endpoint is down:
+
+- **Degraded:** the check reached the endpoint, and only `[RESPONSE_TIME]` or
+  `[CERTIFICATE_EXPIRATION]` conditions failed. Degraded checks count as up in
+  the uptime.
+- **Down:** any other condition failed, the check couldn't connect or timed out,
+  or a `[CERTIFICATE_EXPIRATION]` condition failed because there was no
+  certificate.
+
+An expired certificate makes the connection fail, so the endpoint is down. With
+`insecure: true` the check still connects, so a failed
+`[CERTIFICATE_EXPIRATION]` condition only makes the endpoint degraded, even once
+the certificate has expired. An alert with `sendOnDegraded: false` isn't sent for
+that.
+
+`failureThreshold` and `successThreshold` apply to both. When failed and
+degraded checks alternate, the endpoint is degraded until enough checks in a row
+fail.
 
 ## Client options
 
@@ -219,9 +241,16 @@ alerts:
     failureThreshold: 3 # consecutive failures before it triggers
     successThreshold: 2 # consecutive successes before it resolves
     sendOnResolved: true
+    sendOnDegraded: true # false only alerts when the endpoint is down
     description: Paging the API team
 ```
 
 `target` is the key of an [alert target](/docs/configuration/alerting): a
 global one, or one of the endpoint's site. Alerts fire exactly once per
 trigger or resolve across all replicas.
+
+An alert triggers again when the endpoint gets worse, such as from
+[degraded](#degraded-or-down) to down. When the endpoint goes from down to
+degraded, a message says it's no longer down, and the alert triggers again for
+the next outage. Another message follows once the endpoint is no longer degraded
+either, unless `sendOnDegraded` is `false`.

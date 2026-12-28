@@ -420,7 +420,7 @@ func (s *Service) endpointSecrets(ctx context.Context, e *config.Endpoint, store
 		}
 	}
 	// References typed into the other fields.
-	if _, err := s.Secrets.ResolveEndpoint(ctx, scope, &check); err != nil {
+	if _, _, err := s.Secrets.ResolveEndpoint(ctx, scope, &check); err != nil {
 		c.errs = append(c.errs, err)
 	} else if e.Type == "" && config.HasSecretRef(e.URL) {
 		// The type is inferred from the URL, which only the resolved one

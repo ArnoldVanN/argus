@@ -103,6 +103,11 @@ message Alert {
   // Unset sends on resolve.
   optional bool send_on_resolved = 4;
   string description = 5;
+  // Unset sends when the endpoint is degraded.
+  optional bool send_on_degraded = 6;
+  // Sends when any region is down, even when too few are for the endpoint to
+  // be down.
+  bool send_on_disrupted = 7;
 }
 
 message PutEndpointRequest {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -16,8 +17,10 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/internal/config"
 	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/checker"
 	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/jobs"
+	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/maintenance"
 	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/notify"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/db"
+	"github.com/ArnoldVanN/argus/apps/server/internal/store/events"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/rounds"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/testdb"
 )
@@ -96,12 +99,113 @@ func TestResolvedAlertSaysDisrupted(t *testing.T) {
 		if len(rows) != 2 {
 			t.Fatalf("eu recovers %v: %d notifications, want 2", euRecovers, len(rows))
 		}
+		want := "disrupted"
+		if euRecovers {
+			want = "up"
+		}
 		var ev notify.Event
 		if err := json.Unmarshal(rows[1].Event, &ev); err != nil {
 			t.Fatal(err)
 		}
-		if ev.Kind != notify.Resolved || ev.Disrupted == euRecovers {
-			t.Errorf("eu recovers %v: %s event with disrupted %v", euRecovers, ev.Kind, ev.Disrupted)
+		if ev.Kind != notify.Resolved || ev.PreviousStatus != "down" || ev.Status != want {
+			t.Errorf("eu recovers %v: %s event from %s to %s, want resolved from down to %s", euRecovers, ev.Kind, ev.PreviousStatus, ev.Status, want)
+		}
+	}
+}
+
+func TestDegradedIsStored(t *testing.T) {
+	r := newRegionRig(t, "home")
+	degraded := func(minute float64) *events.Update {
+		at := r.at(minute)
+		u, err := r.rec.apply(context.Background(), regionResult{
+			EndpointID: r.ep, Spec: &r.spec, Region: "home", Slot: at.UnixMilli(),
+			Outcome: checker.Outcome{CheckedAt: at, Success: true, Degraded: true},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	r.record(0, "home", true)
+	if u := degraded(1); u.Status != "degraded" || u.Successes != 1 {
+		t.Errorf("live update has status %s and %d successes, want degraded and 1", u.Status, u.Successes)
+	}
+	r.expect("degraded", endpointstate.StatusDegraded, 1)
+	degraded(2)
+	r.expect("still degraded", endpointstate.StatusDegraded, 1)
+	r.record(3, "home", false)
+	r.expect("down", endpointstate.StatusDown, 2)
+	degraded(4)
+	r.expect("degraded again", endpointstate.StatusDegraded, 3)
+	r.record(5, "home", true)
+	r.expect("recovered", endpointstate.StatusUp, 4)
+}
+
+// TestDowntime records a check every minute and lists the downtime in minutes
+// of each resolved event. The checks are o healthy, d degraded and x failed.
+func TestDowntime(t *testing.T) {
+	r := newRegionRig(t, "home")
+	r.rec.Maintenance = &maintenance.Cache{Ent: r.d.Ent}
+	off := false
+	after := func(failures, successes int) config.Alert {
+		return config.Alert{Target: "test", FailureThreshold: failures, SuccessThreshold: successes}
+	}
+	onlyDown := after(1, 1)
+	onlyDown.SendOnDegraded = &off
+	minute, sent := 0.0, 0
+	for _, tc := range []struct {
+		name             string
+		successThreshold int
+		alerts           []config.Alert
+		checks           string
+		// Start and end of a maintenance window, in checks.
+		window [2]float64
+		want   []float64
+	}{
+		{"down", 1, []config.Alert{after(1, 1)}, "oxxxo", [2]float64{}, []float64{3}},
+		{"down, then degraded", 1, []config.Alert{after(1, 1)}, "oxxdddo", [2]float64{}, []float64{2, 0}},
+		{"two outages without being healthy in between", 1, []config.Alert{after(1, 1)}, "oxxdxdo", [2]float64{}, []float64{2, 1, 0}},
+		{"two outages", 1, []config.Alert{after(1, 1)}, "oxxoxo", [2]float64{}, []float64{2, 1}},
+		{"two outages, degraded in between", 1, []config.Alert{onlyDown}, "oxxdxdo", [2]float64{}, []float64{2, 1}},
+		{"resolved after the endpoint is up", 1, []config.Alert{after(1, 3)}, "oxxooo", [2]float64{}, []float64{2}},
+		{"resolved while the endpoint is down", 3, []config.Alert{after(1, 1)}, "oxxooo", [2]float64{}, []float64{2}},
+		{"degraded after an outage without an alert", 1, []config.Alert{after(2, 1)}, "oxddo", [2]float64{}, []float64{0}},
+		{"two alerts, one ignores degraded", 1, []config.Alert{onlyDown, after(1, 1)}, "oxxddxdo", [2]float64{}, []float64{2, 2, 1, 1, 0}},
+		{"maintenance", 1, []config.Alert{after(1, 1)}, "oxxxxxxxo", [2]float64{3.5, 7.5}, []float64{3}},
+		{"up right after maintenance", 1, []config.Alert{after(1, 1)}, "oxxxxxxo", [2]float64{3.25, 7.5}, []float64{1.75}},
+		{"maintenance between two checks", 1, []config.Alert{after(1, 1)}, "oxxo", [2]float64{2.25, 2.75}, []float64{1.5}},
+	} {
+		r.spec.SuccessThreshold, r.spec.Alerts = tc.successThreshold, tc.alerts
+		if tc.window[1] > 0 {
+			w, _ := json.Marshal(config.Maintenance{
+				Endpoints: []string{"api"},
+				Start:     r.at(minute + tc.window[0]).Format(time.RFC3339),
+				End:       r.at(minute + tc.window[1]).Format(time.RFC3339),
+			})
+			r.d.Ent.MaintenanceWindow.Create().SetKey(fmt.Sprintf("w%v", minute)).SetSpec(w).SetSource("api").ExecX(context.Background())
+		}
+		for _, c := range tc.checks {
+			minute++
+			at := r.at(minute)
+			out := checker.Outcome{CheckedAt: at, Success: c != 'x', Degraded: c == 'd'}
+			if _, err := r.rec.Record(context.Background(), r.ep, &r.spec, "home", at.UnixMilli(), out); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rows := r.d.Ent.Notification.Query().Order(ent.Asc(notification.FieldID)).AllX(context.Background())
+		var got []float64
+		for _, row := range rows[sent:] {
+			var ev notify.Event
+			if err := json.Unmarshal(row.Event, &ev); err != nil {
+				t.Fatal(err)
+			}
+			if ev.Kind == notify.Resolved {
+				got = append(got, float64(ev.DowntimeMs)/float64(time.Minute.Milliseconds()))
+			}
+		}
+		sent = len(rows)
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s: downtimes of %v minutes, want %v", tc.name, got, tc.want)
 		}
 	}
 }

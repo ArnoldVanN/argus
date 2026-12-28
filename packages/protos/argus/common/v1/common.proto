@@ -17,6 +17,9 @@ enum Status {
   STATUS_MAINTENANCE = 5;
   // Down in at least one region, but in too few to count as down.
   STATUS_DISRUPTED = 6;
+  // Reachable in enough regions, but too slow or with a certificate that
+  // expires soon.
+  STATUS_DEGRADED = 7;
 }
 
 // What a signed-in user may change in the web app.
@@ -196,6 +199,12 @@ message Result {
   string error = 4;
   // Checked during maintenance, so it doesn't count toward uptime.
   bool maintenance = 5;
+  // Succeeded, but a response time or certificate expiration condition failed.
+  bool degraded = 6;
+  // What each failed condition checks, e.g. "[BODY]" for
+  // "[BODY].token == abc123". The full text is omitted because it can contain
+  // sensitive values.
+  repeated string failed_conditions = 7;
 }
 
 message ListDashboardsRequest {}

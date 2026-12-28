@@ -526,8 +526,13 @@ type Alert struct {
 	// Unset sends on resolve.
 	SendOnResolved *bool  `protobuf:"varint,4,opt,name=send_on_resolved,json=sendOnResolved,proto3,oneof" json:"send_on_resolved,omitempty"`
 	Description    string `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Unset sends when the endpoint is degraded.
+	SendOnDegraded *bool `protobuf:"varint,6,opt,name=send_on_degraded,json=sendOnDegraded,proto3,oneof" json:"send_on_degraded,omitempty"`
+	// Sends when any region is down, even when too few are for the endpoint to
+	// be down.
+	SendOnDisrupted bool `protobuf:"varint,7,opt,name=send_on_disrupted,json=sendOnDisrupted,proto3" json:"send_on_disrupted,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Alert) Reset() {
@@ -593,6 +598,20 @@ func (x *Alert) GetDescription() string {
 		return x.Description
 	}
 	return ""
+}
+
+func (x *Alert) GetSendOnDegraded() bool {
+	if x != nil && x.SendOnDegraded != nil {
+		return *x.SendOnDegraded
+	}
+	return false
+}
+
+func (x *Alert) GetSendOnDisrupted() bool {
+	if x != nil {
+		return x.SendOnDisrupted
+	}
+	return false
 }
 
 type PutEndpointRequest struct {
@@ -1099,14 +1118,17 @@ const file_argus_admin_v1_endpoints_proto_rawDesc = "" +
 	"\aca_file\x18\x03 \x01(\tR\x06caFile\"2\n" +
 	"\bDNSQuery\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
-	"\x04type\x18\x02 \x01(\tR\x04type\"\xdf\x01\n" +
+	"\x04type\x18\x02 \x01(\tR\x04type\"\xcf\x02\n" +
 	"\x05Alert\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12+\n" +
 	"\x11failure_threshold\x18\x02 \x01(\x05R\x10failureThreshold\x12+\n" +
 	"\x11success_threshold\x18\x03 \x01(\x05R\x10successThreshold\x12-\n" +
 	"\x10send_on_resolved\x18\x04 \x01(\bH\x00R\x0esendOnResolved\x88\x01\x01\x12 \n" +
-	"\vdescription\x18\x05 \x01(\tR\vdescriptionB\x13\n" +
-	"\x11_send_on_resolved\"\x85\x01\n" +
+	"\vdescription\x18\x05 \x01(\tR\vdescription\x12-\n" +
+	"\x10send_on_degraded\x18\x06 \x01(\bH\x01R\x0esendOnDegraded\x88\x01\x01\x12*\n" +
+	"\x11send_on_disrupted\x18\a \x01(\bR\x0fsendOnDisruptedB\x13\n" +
+	"\x11_send_on_resolvedB\x13\n" +
+	"\x11_send_on_degraded\"\x85\x01\n" +
 	"\x12PutEndpointRequest\x124\n" +
 	"\bendpoint\x18\x01 \x01(\v2\x18.argus.admin.v1.EndpointR\bendpoint\x12\x1f\n" +
 	"\vcreate_only\x18\x02 \x01(\bR\n" +

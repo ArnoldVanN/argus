@@ -37,6 +37,9 @@ const (
 	Status_STATUS_MAINTENANCE Status = 5
 	// Down in at least one region, but in too few to count as down.
 	Status_STATUS_DISRUPTED Status = 6
+	// Reachable in enough regions, but too slow or with a certificate that
+	// expires soon.
+	Status_STATUS_DEGRADED Status = 7
 )
 
 // Enum value maps for Status.
@@ -49,6 +52,7 @@ var (
 		4: "STATUS_PAUSED",
 		5: "STATUS_MAINTENANCE",
 		6: "STATUS_DISRUPTED",
+		7: "STATUS_DEGRADED",
 	}
 	Status_value = map[string]int32{
 		"STATUS_UNSPECIFIED": 0,
@@ -58,6 +62,7 @@ var (
 		"STATUS_PAUSED":      4,
 		"STATUS_MAINTENANCE": 5,
 		"STATUS_DISRUPTED":   6,
+		"STATUS_DEGRADED":    7,
 	}
 )
 
@@ -1200,9 +1205,15 @@ type Result struct {
 	ResponseTimeMs int64                  `protobuf:"varint,3,opt,name=response_time_ms,json=responseTimeMs,proto3" json:"response_time_ms,omitempty"`
 	Error          string                 `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
 	// Checked during maintenance, so it doesn't count toward uptime.
-	Maintenance   bool `protobuf:"varint,5,opt,name=maintenance,proto3" json:"maintenance,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Maintenance bool `protobuf:"varint,5,opt,name=maintenance,proto3" json:"maintenance,omitempty"`
+	// Succeeded, but a response time or certificate expiration condition failed.
+	Degraded bool `protobuf:"varint,6,opt,name=degraded,proto3" json:"degraded,omitempty"`
+	// What each failed condition checks, e.g. "[BODY]" for
+	// "[BODY].token == abc123". The full text is omitted because it can contain
+	// sensitive values.
+	FailedConditions []string `protobuf:"bytes,7,rep,name=failed_conditions,json=failedConditions,proto3" json:"failed_conditions,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Result) Reset() {
@@ -1268,6 +1279,20 @@ func (x *Result) GetMaintenance() bool {
 		return x.Maintenance
 	}
 	return false
+}
+
+func (x *Result) GetDegraded() bool {
+	if x != nil {
+		return x.Degraded
+	}
+	return false
+}
+
+func (x *Result) GetFailedConditions() []string {
+	if x != nil {
+		return x.FailedConditions
+	}
+	return nil
 }
 
 type ListDashboardsRequest struct {
@@ -2365,14 +2390,16 @@ const file_argus_common_v1_common_proto_rawDesc = "" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x120\n" +
 	"\x05start\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x05start\x12,\n" +
 	"\x03end\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x03end\x12#\n" +
-	"\rendpoint_keys\x18\x06 \x03(\tR\fendpointKeys\"\xbf\x01\n" +
+	"\rendpoint_keys\x18\x06 \x03(\tR\fendpointKeys\"\x88\x02\n" +
 	"\x06Result\x129\n" +
 	"\n" +
 	"checked_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\x12\x18\n" +
 	"\asuccess\x18\x02 \x01(\bR\asuccess\x12(\n" +
 	"\x10response_time_ms\x18\x03 \x01(\x03R\x0eresponseTimeMs\x12\x14\n" +
 	"\x05error\x18\x04 \x01(\tR\x05error\x12 \n" +
-	"\vmaintenance\x18\x05 \x01(\bR\vmaintenance\"\x17\n" +
+	"\vmaintenance\x18\x05 \x01(\bR\vmaintenance\x12\x1a\n" +
+	"\bdegraded\x18\x06 \x01(\bR\bdegraded\x12+\n" +
+	"\x11failed_conditions\x18\a \x03(\tR\x10failedConditions\"\x17\n" +
 	"\x15ListDashboardsRequest\"[\n" +
 	"\x16ListDashboardsResponse\x12A\n" +
 	"\n" +
@@ -2444,7 +2471,7 @@ const file_argus_common_v1_common_proto_rawDesc = "" +
 	"publicOnly\"\x16\n" +
 	"\x14GetSiteConfigRequest\"H\n" +
 	"\x15GetSiteConfigResponse\x12/\n" +
-	"\x04site\x18\x01 \x01(\v2\x1b.argus.common.v1.SiteConfigR\x04site*\x95\x01\n" +
+	"\x04site\x18\x01 \x01(\v2\x1b.argus.common.v1.SiteConfigR\x04site*\xaa\x01\n" +
 	"\x06Status\x12\x16\n" +
 	"\x12STATUS_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tSTATUS_UP\x10\x01\x12\x0f\n" +
@@ -2452,7 +2479,8 @@ const file_argus_common_v1_common_proto_rawDesc = "" +
 	"\x0eSTATUS_UNKNOWN\x10\x03\x12\x11\n" +
 	"\rSTATUS_PAUSED\x10\x04\x12\x16\n" +
 	"\x12STATUS_MAINTENANCE\x10\x05\x12\x14\n" +
-	"\x10STATUS_DISRUPTED\x10\x06*L\n" +
+	"\x10STATUS_DISRUPTED\x10\x06\x12\x13\n" +
+	"\x0fSTATUS_DEGRADED\x10\a*L\n" +
 	"\x04Role\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tROLE_NONE\x10\x01\x12\x0f\n" +

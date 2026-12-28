@@ -13,6 +13,7 @@ import (
 
 	"github.com/ArnoldVanN/argus/apps/server/ent/endpoint"
 	"github.com/ArnoldVanN/argus/apps/server/ent/rollup"
+	"github.com/ArnoldVanN/argus/apps/server/ent/schema"
 	"github.com/ArnoldVanN/argus/apps/server/internal/api/auth"
 	"github.com/ArnoldVanN/argus/apps/server/internal/config"
 	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/jobs"
@@ -163,6 +164,65 @@ func equal(a, b []string) bool {
 
 // An unlisted dashboard has no tab, but its page and its endpoints' badges
 // still work.
+// TestRecentResults checks which results count as degraded, and that no port
+// shows the values in the failed conditions.
+func TestRecentResults(t *testing.T) {
+	d := testdb.New(t)
+	ctx := context.Background()
+	cfg, err := config.Parse([]byte(`
+endpoints: [{ key: web, url: "http://x", conditions: ["[STATUS] == 200"] }]
+dashboards: [{ key: status, sections: [{ endpoints: [web] }] }]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := jobs.SyncConfig(ctx, d, cfg, 0, "test"); err != nil {
+		t.Fatal(err)
+	}
+	webID := d.Ent.Endpoint.Query().Where(endpoint.Key("web")).OnlyIDX(ctx)
+	now := time.Now()
+	for i, r := range []struct{ success, fast, bodyOK bool }{{true, true, true}, {true, false, true}, {false, false, false}} {
+		at := now.Add(-time.Duration(i) * time.Minute)
+		d.Ent.Result.Create().SetEndpointID(webID).SetSlot(at.Unix()).SetRegion("home").SetCheckedAt(at).SetSuccess(r.success).SetResponseTimeMs(100).
+			SetConditions([]schema.ConditionResult{
+				{Condition: "[RESPONSE_TIME] < 500", Success: r.fast},
+				{Condition: "[BODY].token == hunter2", Success: r.bodyOK},
+				{Condition: "[BODY].ok == true", Success: r.bodyOK},
+			}).ExecX(ctx)
+	}
+
+	bus, st, sessions := events.NewBus(d.DSN), sites.New(d, cfg.UI), session.New(d)
+	mux := http.NewServeMux()
+	mux.Handle(publicv1connect.NewStatusServiceHandler(NewPublic(d, bus, st)))
+	mux.Handle(privatev1connect.NewPrivateStatusServiceHandler(NewPrivate(d, bus, st, sessions),
+		connect.WithInterceptors(auth.NewInterceptor(secret, sessions))))
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	public, err := publicv1connect.NewStatusServiceClient(http.DefaultClient, srv.URL).
+		GetEndpointHistory(ctx, connect.NewRequest(&commonv1.GetEndpointHistoryRequest{Key: "web"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := connect.NewRequest(&commonv1.GetEndpointHistoryRequest{Key: "web"})
+	req.Header().Set("Authorization", "Bearer "+viewerToken(t, sessions, []string{"dev"}))
+	private, err := privatev1connect.NewPrivateStatusServiceClient(http.DefaultClient, srv.URL).GetEndpointHistory(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{nil, {"[RESPONSE_TIME]"}, {"[RESPONSE_TIME]", "[BODY]"}}
+	for port, results := range map[string][]*commonv1.Result{"public": public.Msg.RecentResults, "private": private.Msg.RecentResults} {
+		if len(results) != len(want) {
+			t.Fatalf("%s: %d results, want %d", port, len(results), len(want))
+		}
+		for i, r := range results {
+			if wantDegraded := i == 1; r.Degraded != wantDegraded || !equal(r.FailedConditions, want[i]) {
+				t.Errorf("%s result %d: degraded %v with failed conditions %q, want %v with %q", port, i, r.Degraded, r.FailedConditions, wantDegraded, want[i])
+			}
+		}
+	}
+}
+
 func TestUnlisted(t *testing.T) {
 	d := testdb.New(t)
 	ctx := context.Background()
@@ -442,7 +502,7 @@ func TestPublicError(t *testing.T) {
 		`Get "https://api.internal/": context deadline exceeded (Client.Timeout exceeded while awaiting headers)`: "timeout",
 		`dial tcp: lookup db.internal on 10.96.0.10:53: no such host`:                                             "DNS lookup failed",
 		`Get "https://x/": tls: failed to verify certificate: x509: certificate has expired`:                      "TLS certificate error",
-		`[BODY].status needs numbers, got "secret-value" and "1"`:                                                 "check failed",
+		`[BODY]: < needs numbers on both sides`:                                                                   "check failed",
 	} {
 		if got := publicError(in); got != want {
 			t.Errorf("publicError(%q) = %q, want %q", in, got, want)

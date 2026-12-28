@@ -161,11 +161,11 @@ var (
 	// EndpointStatesColumns holds the columns for the "endpoint_states" table.
 	EndpointStatesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"unknown", "up", "disrupted", "down"}, Default: "unknown"},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"unknown", "up", "degraded", "disrupted", "down"}, Default: "unknown"},
 		{Name: "last_checked_at", Type: field.TypeTime, Nullable: true},
 		{Name: "last_response_time_ms", Type: field.TypeInt64, Default: 0},
 		{Name: "last_error", Type: field.TypeString, Default: ""},
-		{Name: "changed_at", Type: field.TypeTime},
+		{Name: "downtimes", Type: field.TypeJSON, Nullable: true},
 		{Name: "triggered_alerts", Type: field.TypeJSON, Nullable: true},
 		{Name: "awaited_regions", Type: field.TypeJSON, Nullable: true},
 		{Name: "endpoint_id", Type: field.TypeInt, Unique: true},
@@ -289,13 +289,15 @@ var (
 	RegionStatesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "region", Type: field.TypeString},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"unknown", "up", "down"}, Default: "unknown"},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"unknown", "up", "degraded", "down"}, Default: "unknown"},
 		{Name: "consecutive_failures", Type: field.TypeInt, Default: 0},
 		{Name: "consecutive_successes", Type: field.TypeInt, Default: 0},
+		{Name: "consecutive_unhealthy", Type: field.TypeInt, Default: 0},
+		{Name: "consecutive_healthy", Type: field.TypeInt, Default: 0},
 		{Name: "last_checked_at", Type: field.TypeTime},
 		{Name: "last_response_time_ms", Type: field.TypeInt64, Default: 0},
 		{Name: "last_error", Type: field.TypeString, Default: ""},
-		{Name: "failing_alerts", Type: field.TypeJSON, Nullable: true},
+		{Name: "alert_statuses", Type: field.TypeJSON, Nullable: true},
 		{Name: "maintenance", Type: field.TypeBool, Default: false},
 		{Name: "endpoint_id", Type: field.TypeInt},
 	}
@@ -307,7 +309,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "region_states_endpoints_region_states",
-				Columns:    []*schema.Column{RegionStatesColumns[10]},
+				Columns:    []*schema.Column{RegionStatesColumns[12]},
 				RefColumns: []*schema.Column{EndpointsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -316,7 +318,7 @@ var (
 			{
 				Name:    "regionstate_endpoint_id_region",
 				Unique:  true,
-				Columns: []*schema.Column{RegionStatesColumns[10], RegionStatesColumns[1]},
+				Columns: []*schema.Column{RegionStatesColumns[12], RegionStatesColumns[1]},
 			},
 		},
 	}

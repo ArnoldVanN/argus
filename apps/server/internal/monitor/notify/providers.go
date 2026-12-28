@@ -18,16 +18,16 @@ import (
 )
 
 const (
-	colorDown      = 0xe5484d
-	colorDisrupted = 0xf59e0b
-	colorUp        = 0x30a46c
+	colorDown    = 0xe5484d
+	colorPartial = 0xf59e0b
+	colorUp      = 0x30a46c
 )
 
 func color(ev Event) int {
-	if ev.Kind == Resolved {
-		if ev.Disrupted {
-			return colorDisrupted
-		}
+	switch {
+	case partial(ev.Status):
+		return colorPartial
+	case ev.Kind == Resolved:
 		return colorUp
 	}
 	return colorDown
@@ -61,8 +61,8 @@ func facts(ev Event) []fact {
 	if ev.Failures > 0 {
 		fs = append(fs, fact{"Consecutive failures", strconv.Itoa(ev.Failures), false})
 	}
-	if ev.DownSince != nil {
-		fs = append(fs, fact{"Downtime", downtime(ev.At.Sub(*ev.DownSince)), false})
+	if ev.DowntimeMs > 0 {
+		fs = append(fs, fact{"Downtime", downtime(time.Duration(ev.DowntimeMs) * time.Millisecond), false})
 	}
 	if ev.URL != "" {
 		fs = append(fs, fact{"URL", ev.URL, false})

@@ -56,17 +56,67 @@ func TestStore(t *testing.T) {
 		t.Errorf("another key: %v", err)
 	}
 
-	e := config.Endpoint{URL: "https://x.test/?k=${secret:TOKEN}", Headers: map[string]string{"Authorization": "Bearer ${secret:TOKEN}"}}
+	e := config.Endpoint{URL: "https://x.test/?k=${secret:TOKEN}", Headers: map[string]string{"Authorization": "Bearer ${secret:TOKEN}"},
+		Conditions: []string{"[STATUS] == 200", "[BODY].token == ${secret:TOKEN}"}}
 	stored := e.Headers
-	redact, err := sec.ResolveEndpoint(ctx, "", &e)
+	fill, redact, err := sec.ResolveEndpoint(ctx, "", &e)
 	if err != nil || e.URL != "https://x.test/?k=deployment-value" || e.Headers["Authorization"] != "Bearer deployment-value" {
 		t.Fatalf("resolved endpoint = %+v, %v", e, err)
+	}
+	if c := e.Conditions[1]; c != "[BODY].token == ${secret:TOKEN}" || fill(c) != "[BODY].token == deployment-value" {
+		t.Errorf("condition = %q, filled in %q", c, fill(c))
 	}
 	if stored["Authorization"] != "Bearer ${secret:TOKEN}" {
 		t.Error("resolving changed the stored headers")
 	}
 	if got := redact(`Get "https://x.test/?k=deployment-value": timeout`); got != `Get "https://x.test/?k=${secret:TOKEN}": timeout` {
 		t.Errorf("redacted = %q", got)
+	}
+
+	if err := sec.Set(ctx, "odd", "TOKEN", "p&ss\"wo\\rd\"\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := sec.Set(ctx, "odd", "PREFIX", "p&ss\"wo\n\n\n\n\n\n"); err != nil {
+		t.Fatal(err)
+	}
+	e = config.Endpoint{Body: "${secret:PREFIX}", Conditions: []string{"[BODY] == ${secret:TOKEN}"}}
+	fill, redact, err = sec.ResolveEndpoint(ctx, "odd", &e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.Body != "p&ss\"wo\n\n\n\n\n\n" {
+		t.Errorf("body = %q, want the value as stored", e.Body)
+	}
+	if got, want := fill(e.Conditions[0]), `[BODY] == p&ss"wo\rd"`; got != want {
+		t.Errorf("condition filled in %q, want %q", got, want)
+	}
+	for _, text := range []string{`p&ss"wo\rd"`, `p&ss\"wo\\rd\"`} {
+		if got := redact("[" + text + "]"); got != "[${secret:TOKEN}]" {
+			t.Errorf("redacted %s = %q", text, got)
+		}
+	}
+	if err := sec.Set(ctx, "odd", "TOKEN", "ab/cd+é&<gh"); err != nil {
+		t.Fatal(err)
+	}
+	if err := sec.Set(ctx, "odd", "PREFIX", "ab/cd+"); err != nil {
+		t.Fatal(err)
+	}
+	_, redact, err = sec.ResolveEndpoint(ctx, "odd", &config.Endpoint{Body: "${secret:TOKEN} ${secret:PREFIX}"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{`ab/cd+é&<gh`, `ab\/cd+\u00e9&<gh`, `ab/cd+é\u0026\u003cgh`, `ab/cd\u002B\u00E9\u0026\u003Cgh`} {
+		if got := redact(`{"k":"` + text + `"}`); got != `{"k":"${secret:TOKEN}"}` {
+			t.Errorf("redacted %s = %q", text, got)
+		}
+	}
+	if got := redact(`{"k":"a\/b"}`); got != `{"k":"a\/b"}` {
+		t.Errorf("text without a secret = %q, want it unchanged", got)
+	}
+	for _, name := range []string{"TOKEN", "PREFIX"} {
+		if _, err := sec.Delete(ctx, "odd", name); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	if err := sec.Missing(ctx, "", "${secret:TOKEN} ${secret:NOPE}"); err == nil || !strings.Contains(err.Error(), "${secret:NOPE}") || strings.Contains(err.Error(), "${secret:TOKEN}") {

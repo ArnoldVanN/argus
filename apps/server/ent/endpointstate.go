@@ -29,10 +29,10 @@ type EndpointState struct {
 	LastResponseTimeMs int64 `json:"last_response_time_ms,omitempty"`
 	// LastError holds the value of the "last_error" field.
 	LastError string `json:"last_error,omitempty"`
-	// ChangedAt holds the value of the "changed_at" field.
-	ChangedAt time.Time `json:"changed_at,omitempty"`
-	// Per alert index: whether it is currently triggered
-	TriggeredAlerts []bool `json:"triggered_alerts,omitempty"`
+	// Per alert index: how long the endpoint has been down in nanoseconds, without maintenance, since the alert last resolved
+	Downtimes []time.Duration `json:"downtimes,omitempty"`
+	// Per alert index: the worst status it was sent for since it triggered, empty while it isn't triggered
+	TriggeredAlerts []string `json:"triggered_alerts,omitempty"`
 	// Since when each region without a recent result has been expected to report
 	AwaitedRegions map[string]time.Time `json:"awaited_regions,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -66,13 +66,13 @@ func (*EndpointState) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case endpointstate.FieldTriggeredAlerts, endpointstate.FieldAwaitedRegions:
+		case endpointstate.FieldDowntimes, endpointstate.FieldTriggeredAlerts, endpointstate.FieldAwaitedRegions:
 			values[i] = new([]byte)
 		case endpointstate.FieldID, endpointstate.FieldEndpointID, endpointstate.FieldLastResponseTimeMs:
 			values[i] = new(sql.NullInt64)
 		case endpointstate.FieldStatus, endpointstate.FieldLastError:
 			values[i] = new(sql.NullString)
-		case endpointstate.FieldLastCheckedAt, endpointstate.FieldChangedAt:
+		case endpointstate.FieldLastCheckedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -126,11 +126,13 @@ func (_m *EndpointState) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.LastError = value.String
 			}
-		case endpointstate.FieldChangedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field changed_at", values[i])
-			} else if value.Valid {
-				_m.ChangedAt = value.Time
+		case endpointstate.FieldDowntimes:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field downtimes", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Downtimes); err != nil {
+					return fmt.Errorf("unmarshal field downtimes: %w", err)
+				}
 			}
 		case endpointstate.FieldTriggeredAlerts:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -206,8 +208,8 @@ func (_m *EndpointState) String() string {
 	builder.WriteString("last_error=")
 	builder.WriteString(_m.LastError)
 	builder.WriteString(", ")
-	builder.WriteString("changed_at=")
-	builder.WriteString(_m.ChangedAt.Format(time.ANSIC))
+	builder.WriteString("downtimes=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Downtimes))
 	builder.WriteString(", ")
 	builder.WriteString("triggered_alerts=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TriggeredAlerts))

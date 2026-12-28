@@ -43,15 +43,22 @@ type Event struct {
 	Error       string    `json:"error,omitempty"`
 	At          time.Time `json:"at"`
 	URL         string    `json:"url,omitempty"`
+	// Triggered: the status it's sent for, which is degraded, disrupted or
+	// down. Resolved: the endpoint's status or the one the alert is still
+	// triggered for, whichever is worse.
+	Status string `json:"status"`
+	// Triggered: the less severe status the alert was already triggered for,
+	// if any. Resolved: the status that ended.
+	PreviousStatus string `json:"previousStatus,omitempty"`
 	// Triggered only: the conditions that failed, with the values they saw,
-	// and how many checks in a row have failed.
+	// and how many checks in a row have failed, or were degraded if it's sent
+	// for that.
 	FailedConditions []string `json:"failedConditions,omitempty"`
 	Failures         int      `json:"failures,omitempty"`
-	// Resolved only: when the endpoint went down, if known.
-	DownSince *time.Time `json:"downSince,omitempty"`
-	// Resolved only: the endpoint is still down in some regions, but in too few
-	// to count as down.
-	Disrupted bool `json:"disrupted,omitempty"`
+	// Resolved only: how long the endpoint was down in total before the alert
+	// resolved, without maintenance and the time it was only degraded or
+	// disrupted.
+	DowntimeMs int64 `json:"downtimeMs,omitempty"`
 }
 
 // Title is the one-line summary notifications lead with. The site tells apart
@@ -61,14 +68,24 @@ func (ev Event) Title() string {
 	if ev.Site != "" {
 		name = ev.Site + " / " + name
 	}
-	if ev.Kind == Resolved {
-		if ev.Disrupted {
-			return name + " is no longer down, but still disrupted"
-		}
-		return name + " is back up"
+	switch {
+	case ev.Kind == Triggered && partial(ev.Status):
+		return name + " is " + ev.Status
+	case ev.Kind == Triggered:
+		return name + " is down"
+	case partial(ev.Status) && ev.Status != ev.PreviousStatus:
+		return name + " is no longer " + ev.PreviousStatus + ", but still " + ev.Status
+	case ev.Status != "up" && ev.Status != "":
+		return name + " is passing checks again"
+	case partial(ev.PreviousStatus):
+		return name + " is no longer " + ev.PreviousStatus
 	}
-	return name + " is down"
+	return name + " is back up"
 }
+
+// partial reports whether an endpoint with the status has a problem without
+// being down.
+func partial(status string) bool { return status == "degraded" || status == "disrupted" }
 
 type Notifier interface {
 	Notify(ctx context.Context, ev Event) error

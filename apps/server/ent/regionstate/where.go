@@ -75,6 +75,16 @@ func ConsecutiveSuccesses(v int) predicate.RegionState {
 	return predicate.RegionState(sql.FieldEQ(FieldConsecutiveSuccesses, v))
 }
 
+// ConsecutiveUnhealthy applies equality check predicate on the "consecutive_unhealthy" field. It's identical to ConsecutiveUnhealthyEQ.
+func ConsecutiveUnhealthy(v int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldEQ(FieldConsecutiveUnhealthy, v))
+}
+
+// ConsecutiveHealthy applies equality check predicate on the "consecutive_healthy" field. It's identical to ConsecutiveHealthyEQ.
+func ConsecutiveHealthy(v int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldEQ(FieldConsecutiveHealthy, v))
+}
+
 // LastCheckedAt applies equality check predicate on the "last_checked_at" field. It's identical to LastCheckedAtEQ.
 func LastCheckedAt(v time.Time) predicate.RegionState {
 	return predicate.RegionState(sql.FieldEQ(FieldLastCheckedAt, v))
@@ -280,6 +290,86 @@ func ConsecutiveSuccessesLTE(v int) predicate.RegionState {
 	return predicate.RegionState(sql.FieldLTE(FieldConsecutiveSuccesses, v))
 }
 
+// ConsecutiveUnhealthyEQ applies the EQ predicate on the "consecutive_unhealthy" field.
+func ConsecutiveUnhealthyEQ(v int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldEQ(FieldConsecutiveUnhealthy, v))
+}
+
+// ConsecutiveUnhealthyNEQ applies the NEQ predicate on the "consecutive_unhealthy" field.
+func ConsecutiveUnhealthyNEQ(v int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldNEQ(FieldConsecutiveUnhealthy, v))
+}
+
+// ConsecutiveUnhealthyIn applies the In predicate on the "consecutive_unhealthy" field.
+func ConsecutiveUnhealthyIn(vs ...int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldIn(FieldConsecutiveUnhealthy, vs...))
+}
+
+// ConsecutiveUnhealthyNotIn applies the NotIn predicate on the "consecutive_unhealthy" field.
+func ConsecutiveUnhealthyNotIn(vs ...int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldNotIn(FieldConsecutiveUnhealthy, vs...))
+}
+
+// ConsecutiveUnhealthyGT applies the GT predicate on the "consecutive_unhealthy" field.
+func ConsecutiveUnhealthyGT(v int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldGT(FieldConsecutiveUnhealthy, v))
+}
+
+// ConsecutiveUnhealthyGTE applies the GTE predicate on the "consecutive_unhealthy" field.
+func ConsecutiveUnhealthyGTE(v int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldGTE(FieldConsecutiveUnhealthy, v))
+}
+
+// ConsecutiveUnhealthyLT applies the LT predicate on the "consecutive_unhealthy" field.
+func ConsecutiveUnhealthyLT(v int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldLT(FieldConsecutiveUnhealthy, v))
+}
+
+// ConsecutiveUnhealthyLTE applies the LTE predicate on the "consecutive_unhealthy" field.
+func ConsecutiveUnhealthyLTE(v int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldLTE(FieldConsecutiveUnhealthy, v))
+}
+
+// ConsecutiveHealthyEQ applies the EQ predicate on the "consecutive_healthy" field.
+func ConsecutiveHealthyEQ(v int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldEQ(FieldConsecutiveHealthy, v))
+}
+
+// ConsecutiveHealthyNEQ applies the NEQ predicate on the "consecutive_healthy" field.
+func ConsecutiveHealthyNEQ(v int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldNEQ(FieldConsecutiveHealthy, v))
+}
+
+// ConsecutiveHealthyIn applies the In predicate on the "consecutive_healthy" field.
+func ConsecutiveHealthyIn(vs ...int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldIn(FieldConsecutiveHealthy, vs...))
+}
+
+// ConsecutiveHealthyNotIn applies the NotIn predicate on the "consecutive_healthy" field.
+func ConsecutiveHealthyNotIn(vs ...int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldNotIn(FieldConsecutiveHealthy, vs...))
+}
+
+// ConsecutiveHealthyGT applies the GT predicate on the "consecutive_healthy" field.
+func ConsecutiveHealthyGT(v int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldGT(FieldConsecutiveHealthy, v))
+}
+
+// ConsecutiveHealthyGTE applies the GTE predicate on the "consecutive_healthy" field.
+func ConsecutiveHealthyGTE(v int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldGTE(FieldConsecutiveHealthy, v))
+}
+
+// ConsecutiveHealthyLT applies the LT predicate on the "consecutive_healthy" field.
+func ConsecutiveHealthyLT(v int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldLT(FieldConsecutiveHealthy, v))
+}
+
+// ConsecutiveHealthyLTE applies the LTE predicate on the "consecutive_healthy" field.
+func ConsecutiveHealthyLTE(v int) predicate.RegionState {
+	return predicate.RegionState(sql.FieldLTE(FieldConsecutiveHealthy, v))
+}
+
 // LastCheckedAtEQ applies the EQ predicate on the "last_checked_at" field.
 func LastCheckedAtEQ(v time.Time) predicate.RegionState {
 	return predicate.RegionState(sql.FieldEQ(FieldLastCheckedAt, v))
@@ -425,14 +515,14 @@ func LastErrorContainsFold(v string) predicate.RegionState {
 	return predicate.RegionState(sql.FieldContainsFold(FieldLastError, v))
 }
 
-// FailingAlertsIsNil applies the IsNil predicate on the "failing_alerts" field.
-func FailingAlertsIsNil() predicate.RegionState {
-	return predicate.RegionState(sql.FieldIsNull(FieldFailingAlerts))
+// AlertStatusesIsNil applies the IsNil predicate on the "alert_statuses" field.
+func AlertStatusesIsNil() predicate.RegionState {
+	return predicate.RegionState(sql.FieldIsNull(FieldAlertStatuses))
 }
 
-// FailingAlertsNotNil applies the NotNil predicate on the "failing_alerts" field.
-func FailingAlertsNotNil() predicate.RegionState {
-	return predicate.RegionState(sql.FieldNotNull(FieldFailingAlerts))
+// AlertStatusesNotNil applies the NotNil predicate on the "alert_statuses" field.
+func AlertStatusesNotNil() predicate.RegionState {
+	return predicate.RegionState(sql.FieldNotNull(FieldAlertStatuses))
 }
 
 // MaintenanceEQ applies the EQ predicate on the "maintenance" field.

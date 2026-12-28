@@ -18,14 +18,19 @@ func (RegionState) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int("endpoint_id"),
 		field.String("region").NotEmpty(),
-		field.Enum("status").Values("unknown", "up", "down").Default("unknown"),
+		field.Enum("status").Values("unknown", "up", "degraded", "down").Default("unknown"),
 		field.Int("consecutive_failures").Default(0),
-		field.Int("consecutive_successes").Default(0),
+		field.Int("consecutive_successes").Default(0).
+			Comment("Includes degraded checks."),
+		field.Int("consecutive_unhealthy").Default(0).
+			Comment("Failed or degraded checks in a row."),
+		field.Int("consecutive_healthy").Default(0).
+			Comment("Checks in a row that were neither failed nor degraded."),
 		field.Time("last_checked_at"),
 		field.Int64("last_response_time_ms").Default(0),
 		field.String("last_error").Default(""),
-		field.JSON("failing_alerts", []bool{}).Optional().
-			Comment("Per alert index: whether this region is past the alert's failure threshold"),
+		field.JSON("alert_statuses", []string{}).Optional().
+			Comment("Per alert index: this region's status by the alert's thresholds instead of the endpoint's"),
 		field.Bool("maintenance").Default(false).
 			Comment("The last result was during maintenance, so the next one outside it restarts the counts."),
 	}

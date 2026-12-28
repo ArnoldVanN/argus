@@ -272,7 +272,7 @@ export function EndpointForm({
                 name="failureThreshold"
                 label="Failure threshold"
                 inputMode="numeric"
-                hint="Failed checks in a row before it's down."
+                hint="Failed checks in a row before it's down, or degraded ones before it's degraded."
               />
               <TextField
                 name="successThreshold"
@@ -397,12 +397,15 @@ function Alerts({ targets }: { targets: TargetOption[] }) {
   const { control } = useFormContext<EndpointFields>()
   const { fields, append, remove } = useFieldArray({ control, name: "alerts" })
   const site = useWatch({ control, name: "site" })
+  const type = useWatch({ control, name: "type" })
   const readOnly = useContext(ReadOnly)
   const options = alertOptions(targets, site)
   const newAlert: AlertFields = {
     target: options[0]?.value ?? "",
     ...ALERT_DEFAULTS,
     sendOnResolved: true,
+    sendOnDegraded: true,
+    sendOnDisrupted: false,
     description: "",
   }
   return (
@@ -420,7 +423,7 @@ function Alerts({ targets }: { targets: TargetOption[] }) {
             name={`alerts.${i}.failureThreshold`}
             label="Failure threshold"
             inputMode="numeric"
-            hint="Failed checks in a row before it alerts."
+            hint="Failed or degraded checks in a row before it alerts."
           />
           <TextField
             name={`alerts.${i}.successThreshold`}
@@ -429,7 +432,14 @@ function Alerts({ targets }: { targets: TargetOption[] }) {
             hint="Passing checks in a row before it resolves."
           />
           <CheckField name={`alerts.${i}.sendOnResolved`} label="Send on resolve" />
-          <div className="flex items-end justify-end">
+          {type !== "push" && (
+            <CheckField
+              name={`alerts.${i}.sendOnDegraded`}
+              label="Send when degraded"
+              hint="When only response time or certificate expiration conditions fail."
+            />
+          )}
+          <div className="flex items-end justify-end sm:col-start-2">
             <Button type="button" variant="outline" size="sm" disabled={readOnly} onClick={() => remove(i)}>
               Remove alert
             </Button>

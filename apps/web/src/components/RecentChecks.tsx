@@ -9,6 +9,8 @@ import type { ResultView } from "@/lib/types"
 
 const PAGE = 10
 
+const reason = (r: ResultView) => r.error || r.failedConditions.join(", ")
+
 export function RecentChecks({ results }: { results: ResultView[] }) {
   const [filter, setFilter] = useState<"all" | "failed">("all")
   const [shown, setShown] = useState(PAGE)
@@ -42,15 +44,27 @@ export function RecentChecks({ results }: { results: ResultView[] }) {
               <TableHead>Time (UTC)</TableHead>
               <TableHead>Result</TableHead>
               <TableHead className="text-right">Response</TableHead>
-              <TableHead className="w-1/2">Error</TableHead>
+              <TableHead className="w-1/2">Reason</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.slice(0, shown).map((r, i) => (
-              <TableRow key={i} data-success={r.success} data-maintenance={r.maintenance}>
+              <TableRow key={i} data-success={r.success} data-degraded={r.degraded} data-maintenance={r.maintenance}>
                 <TableCell className="tabular-nums">{r.checkedAt.replace("T", " ").slice(0, 19)}</TableCell>
                 <TableCell className="space-x-1">
-                  {r.success ? <Badge variant="secondary">OK</Badge> : <Badge variant="destructive">Failed</Badge>}
+                  {!r.success ? (
+                    <Badge variant="destructive">Failed</Badge>
+                  ) : r.degraded ? (
+                    <Badge
+                      variant="outline"
+                      className="border-partial text-partial"
+                      title="Slow or with a certificate that expires soon. Counts as up in the uptime."
+                    >
+                      Degraded
+                    </Badge>
+                  ) : (
+                    <Badge variant="secondary">OK</Badge>
+                  )}
                   {r.maintenance && (
                     <Badge variant="outline" title="During maintenance: not counted toward uptime">
                       Maintenance
@@ -60,9 +74,9 @@ export function RecentChecks({ results }: { results: ResultView[] }) {
                 <TableCell className="text-right tabular-nums">{r.responseTimeMs} ms</TableCell>
                 <TableCell
                   className="argus-error max-w-0 truncate font-mono text-xs text-muted-foreground"
-                  title={r.error}
+                  title={reason(r)}
                 >
-                  {r.error}
+                  {reason(r)}
                 </TableCell>
               </TableRow>
             ))}

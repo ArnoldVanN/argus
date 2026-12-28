@@ -12,9 +12,11 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -343,20 +345,24 @@ func keep(s string) string { return s }
 const minRedact = 6
 
 // ResolveEndpoint resolves the references in e's URL, body, token and
-// header values.
-func (s *Store) ResolveEndpoint(ctx context.Context, site string, e *config.Endpoint) (Redact, error) {
+// header values. Its conditions keep theirs, which fill resolves.
+func (s *Store) ResolveEndpoint(ctx context.Context, site string, e *config.Endpoint) (fill func(string) string, redact Redact, err error) {
 	e.Headers = maps.Clone(e.Headers)
-	return s.resolve(ctx, site, e.Headers, &e.URL, &e.Body, &e.Token)
+	return s.resolve(ctx, site, e.Conditions, e.Headers, &e.URL, &e.Body, &e.Token)
 }
 
 // ResolveTarget resolves the references in t's URL and header values.
 func (s *Store) ResolveTarget(ctx context.Context, site string, t *config.AlertTarget) (Redact, error) {
 	t.Headers = maps.Clone(t.Headers)
-	return s.resolve(ctx, site, t.Headers, &t.URL)
+	_, redact, err := s.resolve(ctx, site, nil, t.Headers, &t.URL)
+	return redact, err
 }
 
-func (s *Store) resolve(ctx context.Context, site string, headers map[string]string, fields ...*string) (Redact, error) {
-	texts := make([]string, 0, len(fields)+len(headers))
+// resolve replaces the references in headers and fields. fill does the same
+// for a text with references that are in one of those or in texts, but trims
+// the values, since a pasted secret can end in a line break.
+func (s *Store) resolve(ctx context.Context, site string, texts []string, headers map[string]string, fields ...*string) (fill func(string) string, redact Redact, err error) {
+	texts = slices.Clone(texts)
 	for _, f := range fields {
 		texts = append(texts, *f)
 	}
@@ -365,24 +371,55 @@ func (s *Store) resolve(ctx context.Context, site string, headers map[string]str
 	}
 	v, err := s.values(ctx, site, texts...)
 	if err != nil || v == nil {
-		return keep, err
+		return keep, keep, err
 	}
-	sub := func(t string) string { return config.ReplaceSecretRefs(t, func(n string) string { return v[n] }) }
 	for _, f := range fields {
-		*f = sub(*f)
+		*f = config.ReplaceSecretRefs(*f, func(n string) string { return v[n] })
 	}
 	for k, h := range headers {
-		headers[k] = sub(h)
+		headers[k] = config.ReplaceSecretRefs(h, func(n string) string { return v[n] })
+	}
+	trimmed := make(map[string]string, len(v))
+	for n, value := range v {
+		trimmed[n] = strings.TrimSpace(value)
+	}
+	fill = func(t string) string {
+		return config.ReplaceSecretRefs(t, func(n string) string { return trimmed[n] })
 	}
 	// Longest first, so a value that contains another is masked whole.
-	names := slices.SortedFunc(maps.Keys(v), func(a, b string) int { return len(v[b]) - len(v[a]) })
+	names := slices.SortedFunc(maps.Keys(trimmed), func(a, b string) int { return len(trimmed[b]) - len(trimmed[a]) })
 	var pairs []string
 	for _, n := range names {
-		if len(v[n]) >= minRedact {
-			pairs = append(pairs, v[n], config.SecretRef(n))
+		// Unescaping a text also changes a value in it that has a backslash.
+		for _, value := range []string{trimmed[n], unescapeJSON(trimmed[n])} {
+			if len(value) >= minRedact {
+				pairs = append(pairs, value, config.SecretRef(n))
+			}
 		}
 	}
-	return strings.NewReplacer(pairs...).Replace, nil
+	mask := strings.NewReplacer(pairs...).Replace
+	redact = func(t string) string {
+		// JSON can escape a character in several ways, so the values are
+		// searched for in the unescaped text.
+		unescaped := unescapeJSON(t)
+		if masked := mask(unescaped); masked != unescaped {
+			return masked
+		}
+		return mask(t)
+	}
+	return fill, redact, nil
+}
+
+var jsonEscapes = regexp.MustCompile(`(\\u[0-9a-fA-F]{4})+|\\["\\/bfnrt]`)
+
+func unescapeJSON(s string) string {
+	return jsonEscapes.ReplaceAllStringFunc(s, func(escaped string) string {
+		var text string
+		if err := json.Unmarshal([]byte(`"`+escaped+`"`), &text); err != nil {
+			return escaped
+		}
+		return text
+	})
 }
 
 // refs returns the names texts reference, sorted, without repeats.

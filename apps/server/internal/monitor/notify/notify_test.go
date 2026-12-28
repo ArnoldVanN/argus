@@ -20,7 +20,7 @@ import (
 )
 
 var ev = Event{
-	Kind: Triggered, Target: "x", EndpointKey: "api", EndpointName: "API", Site: "acme",
+	Kind: Triggered, Status: "down", Target: "x", EndpointKey: "api", EndpointName: "API", Site: "acme",
 	Description: "Paging the API team", Error: "status 500", At: time.Date(2026, 10, 29, 8, 0, 0, 0, time.UTC),
 	URL: "https://api.acme.test/health", FailedConditions: []string{"[STATUS] (500) == 200"}, Failures: 3,
 }
@@ -58,7 +58,7 @@ func TestWebhook(t *testing.T) {
 	if h.Get("X-Method") != "PUT" || h.Get("Authorization") != "Bearer s3cret" || h.Get("Content-Type") != "application/json" {
 		t.Errorf("headers = %v", h)
 	}
-	if body["kind"] != "triggered" || body["endpointKey"] != "api" || body["error"] != "status 500" || body["at"] != "2026-10-29T08:00:00Z" {
+	if body["kind"] != "triggered" || body["status"] != "down" || body["endpointKey"] != "api" || body["error"] != "status 500" || body["at"] != "2026-10-29T08:00:00Z" {
 		t.Errorf("body = %v", body)
 	}
 }
@@ -80,8 +80,8 @@ func TestSlackAndDiscord(t *testing.T) {
 
 	url, got = capture(t, http.StatusNoContent)
 	resolved := ev
-	down := ev.At.Add(-65 * time.Minute)
-	resolved.Kind, resolved.Error, resolved.FailedConditions, resolved.Failures, resolved.DownSince = Resolved, "", nil, 0, &down
+	resolved.Status, resolved.PreviousStatus = "up", "down"
+	resolved.Kind, resolved.Error, resolved.FailedConditions, resolved.Failures, resolved.DowntimeMs = Resolved, "", nil, 0, (65 * time.Minute).Milliseconds()
 	if err := (&discord{url: url, client: http.DefaultClient}).Notify(context.Background(), resolved); err != nil {
 		t.Fatal(err)
 	}
@@ -94,10 +94,33 @@ func TestSlackAndDiscord(t *testing.T) {
 	if f := emb["fields"].([]any); len(f) != 1 || f[0].(map[string]any)["name"] != "Downtime" || f[0].(map[string]any)["value"] != "1h5m" {
 		t.Errorf("discord fields = %v", f)
 	}
+}
 
-	resolved.Disrupted = true
-	if got := resolved.Title(); got != "acme / API is no longer down, but still disrupted" || color(resolved) != colorDisrupted {
-		t.Errorf("resolved while disrupted: title %q, color %x", got, color(resolved))
+func TestTitleAndColor(t *testing.T) {
+	for _, tc := range []struct {
+		ev    Event
+		title string
+		color int
+	}{
+		{Event{Kind: Triggered, Status: "down"}, "API is down", colorDown},
+		{Event{Kind: Triggered, Status: "down", PreviousStatus: "degraded"}, "API is down", colorDown},
+		{Event{Kind: Triggered, Status: "degraded"}, "API is degraded", colorPartial},
+		{Event{Kind: Triggered, Status: "disrupted"}, "API is disrupted", colorPartial},
+		{Event{Kind: Resolved, Status: "up", PreviousStatus: "down"}, "API is back up", colorUp},
+		{Event{Kind: Resolved, Status: "up", PreviousStatus: "degraded"}, "API is no longer degraded", colorUp},
+		{Event{Kind: Resolved, Status: "disrupted", PreviousStatus: "down"}, "API is no longer down, but still disrupted", colorPartial},
+		// Resolved before the endpoint's own success threshold.
+		{Event{Kind: Resolved, Status: "down", PreviousStatus: "down"}, "API is passing checks again", colorUp},
+		{Event{Kind: Resolved, Status: "degraded", PreviousStatus: "degraded"}, "API is passing checks again", colorPartial},
+		// Queued by a version that didn't store a status.
+		{Event{Kind: Triggered}, "API is down", colorDown},
+		{Event{Kind: Resolved}, "API is back up", colorUp},
+	} {
+		tc.ev.EndpointName = "API"
+		if got := tc.ev.Title(); got != tc.title || color(tc.ev) != tc.color {
+			t.Errorf("%s with status %q after %q: title %q and color %x, want %q and %x",
+				tc.ev.Kind, tc.ev.Status, tc.ev.PreviousStatus, got, color(tc.ev), tc.title, tc.color)
+		}
 	}
 }
 

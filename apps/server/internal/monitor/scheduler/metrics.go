@@ -9,6 +9,10 @@ var (
 		Name: "argus_endpoint_up",
 		Help: "1 if the endpoint's last check succeeded, 0 otherwise.",
 	}, []string{"key", "site"})
+	endpointDegraded = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "argus_endpoint_degraded",
+		Help: "1 if the endpoint's last check succeeded but a response time or certificate expiration condition failed, 0 otherwise.",
+	}, []string{"key", "site"})
 	endpointResponse = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "argus_endpoint_response_seconds",
 		Help: "Response time of the endpoint's last check.",
@@ -28,11 +32,12 @@ var (
 )
 
 func init() {
-	prometheus.MustRegister(endpointUp, endpointResponse, checksTotal, ownedEndpoints, liveWorkers)
+	prometheus.MustRegister(endpointUp, endpointDegraded, endpointResponse, checksTotal, ownedEndpoints, liveWorkers)
 }
 
 func forgetMetrics(key, site string) {
 	endpointUp.DeleteLabelValues(key, site)
+	endpointDegraded.DeleteLabelValues(key, site)
 	endpointResponse.DeleteLabelValues(key, site)
 	checksTotal.DeletePartialMatch(prometheus.Labels{"key": key, "site": site})
 }

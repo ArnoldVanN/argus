@@ -85,22 +85,14 @@ func (_c *EndpointStateCreate) SetNillableLastError(v *string) *EndpointStateCre
 	return _c
 }
 
-// SetChangedAt sets the "changed_at" field.
-func (_c *EndpointStateCreate) SetChangedAt(v time.Time) *EndpointStateCreate {
-	_c.mutation.SetChangedAt(v)
-	return _c
-}
-
-// SetNillableChangedAt sets the "changed_at" field if the given value is not nil.
-func (_c *EndpointStateCreate) SetNillableChangedAt(v *time.Time) *EndpointStateCreate {
-	if v != nil {
-		_c.SetChangedAt(*v)
-	}
+// SetDowntimes sets the "downtimes" field.
+func (_c *EndpointStateCreate) SetDowntimes(v []time.Duration) *EndpointStateCreate {
+	_c.mutation.SetDowntimes(v)
 	return _c
 }
 
 // SetTriggeredAlerts sets the "triggered_alerts" field.
-func (_c *EndpointStateCreate) SetTriggeredAlerts(v []bool) *EndpointStateCreate {
+func (_c *EndpointStateCreate) SetTriggeredAlerts(v []string) *EndpointStateCreate {
 	_c.mutation.SetTriggeredAlerts(v)
 	return _c
 }
@@ -163,10 +155,6 @@ func (_c *EndpointStateCreate) defaults() {
 		v := endpointstate.DefaultLastError
 		_c.mutation.SetLastError(v)
 	}
-	if _, ok := _c.mutation.ChangedAt(); !ok {
-		v := endpointstate.DefaultChangedAt()
-		_c.mutation.SetChangedAt(v)
-	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -187,9 +175,6 @@ func (_c *EndpointStateCreate) check() error {
 	}
 	if _, ok := _c.mutation.LastError(); !ok {
 		return &ValidationError{Name: "last_error", err: errors.New(`ent: missing required field "EndpointState.last_error"`)}
-	}
-	if _, ok := _c.mutation.ChangedAt(); !ok {
-		return &ValidationError{Name: "changed_at", err: errors.New(`ent: missing required field "EndpointState.changed_at"`)}
 	}
 	if len(_c.mutation.EndpointIDs()) == 0 {
 		return &ValidationError{Name: "endpoint", err: errors.New(`ent: missing required edge "EndpointState.endpoint"`)}
@@ -237,9 +222,9 @@ func (_c *EndpointStateCreate) createSpec() (*EndpointState, *sqlgraph.CreateSpe
 		_spec.SetField(endpointstate.FieldLastError, field.TypeString, value)
 		_node.LastError = value
 	}
-	if value, ok := _c.mutation.ChangedAt(); ok {
-		_spec.SetField(endpointstate.FieldChangedAt, field.TypeTime, value)
-		_node.ChangedAt = value
+	if value, ok := _c.mutation.Downtimes(); ok {
+		_spec.SetField(endpointstate.FieldDowntimes, field.TypeJSON, value)
+		_node.Downtimes = value
 	}
 	if value, ok := _c.mutation.TriggeredAlerts(); ok {
 		_spec.SetField(endpointstate.FieldTriggeredAlerts, field.TypeJSON, value)
@@ -390,20 +375,26 @@ func (u *EndpointStateUpsert) UpdateLastError() *EndpointStateUpsert {
 	return u
 }
 
-// SetChangedAt sets the "changed_at" field.
-func (u *EndpointStateUpsert) SetChangedAt(v time.Time) *EndpointStateUpsert {
-	u.Set(endpointstate.FieldChangedAt, v)
+// SetDowntimes sets the "downtimes" field.
+func (u *EndpointStateUpsert) SetDowntimes(v []time.Duration) *EndpointStateUpsert {
+	u.Set(endpointstate.FieldDowntimes, v)
 	return u
 }
 
-// UpdateChangedAt sets the "changed_at" field to the value that was provided on create.
-func (u *EndpointStateUpsert) UpdateChangedAt() *EndpointStateUpsert {
-	u.SetExcluded(endpointstate.FieldChangedAt)
+// UpdateDowntimes sets the "downtimes" field to the value that was provided on create.
+func (u *EndpointStateUpsert) UpdateDowntimes() *EndpointStateUpsert {
+	u.SetExcluded(endpointstate.FieldDowntimes)
+	return u
+}
+
+// ClearDowntimes clears the value of the "downtimes" field.
+func (u *EndpointStateUpsert) ClearDowntimes() *EndpointStateUpsert {
+	u.SetNull(endpointstate.FieldDowntimes)
 	return u
 }
 
 // SetTriggeredAlerts sets the "triggered_alerts" field.
-func (u *EndpointStateUpsert) SetTriggeredAlerts(v []bool) *EndpointStateUpsert {
+func (u *EndpointStateUpsert) SetTriggeredAlerts(v []string) *EndpointStateUpsert {
 	u.Set(endpointstate.FieldTriggeredAlerts, v)
 	return u
 }
@@ -562,22 +553,29 @@ func (u *EndpointStateUpsertOne) UpdateLastError() *EndpointStateUpsertOne {
 	})
 }
 
-// SetChangedAt sets the "changed_at" field.
-func (u *EndpointStateUpsertOne) SetChangedAt(v time.Time) *EndpointStateUpsertOne {
+// SetDowntimes sets the "downtimes" field.
+func (u *EndpointStateUpsertOne) SetDowntimes(v []time.Duration) *EndpointStateUpsertOne {
 	return u.Update(func(s *EndpointStateUpsert) {
-		s.SetChangedAt(v)
+		s.SetDowntimes(v)
 	})
 }
 
-// UpdateChangedAt sets the "changed_at" field to the value that was provided on create.
-func (u *EndpointStateUpsertOne) UpdateChangedAt() *EndpointStateUpsertOne {
+// UpdateDowntimes sets the "downtimes" field to the value that was provided on create.
+func (u *EndpointStateUpsertOne) UpdateDowntimes() *EndpointStateUpsertOne {
 	return u.Update(func(s *EndpointStateUpsert) {
-		s.UpdateChangedAt()
+		s.UpdateDowntimes()
+	})
+}
+
+// ClearDowntimes clears the value of the "downtimes" field.
+func (u *EndpointStateUpsertOne) ClearDowntimes() *EndpointStateUpsertOne {
+	return u.Update(func(s *EndpointStateUpsert) {
+		s.ClearDowntimes()
 	})
 }
 
 // SetTriggeredAlerts sets the "triggered_alerts" field.
-func (u *EndpointStateUpsertOne) SetTriggeredAlerts(v []bool) *EndpointStateUpsertOne {
+func (u *EndpointStateUpsertOne) SetTriggeredAlerts(v []string) *EndpointStateUpsertOne {
 	return u.Update(func(s *EndpointStateUpsert) {
 		s.SetTriggeredAlerts(v)
 	})
@@ -906,22 +904,29 @@ func (u *EndpointStateUpsertBulk) UpdateLastError() *EndpointStateUpsertBulk {
 	})
 }
 
-// SetChangedAt sets the "changed_at" field.
-func (u *EndpointStateUpsertBulk) SetChangedAt(v time.Time) *EndpointStateUpsertBulk {
+// SetDowntimes sets the "downtimes" field.
+func (u *EndpointStateUpsertBulk) SetDowntimes(v []time.Duration) *EndpointStateUpsertBulk {
 	return u.Update(func(s *EndpointStateUpsert) {
-		s.SetChangedAt(v)
+		s.SetDowntimes(v)
 	})
 }
 
-// UpdateChangedAt sets the "changed_at" field to the value that was provided on create.
-func (u *EndpointStateUpsertBulk) UpdateChangedAt() *EndpointStateUpsertBulk {
+// UpdateDowntimes sets the "downtimes" field to the value that was provided on create.
+func (u *EndpointStateUpsertBulk) UpdateDowntimes() *EndpointStateUpsertBulk {
 	return u.Update(func(s *EndpointStateUpsert) {
-		s.UpdateChangedAt()
+		s.UpdateDowntimes()
+	})
+}
+
+// ClearDowntimes clears the value of the "downtimes" field.
+func (u *EndpointStateUpsertBulk) ClearDowntimes() *EndpointStateUpsertBulk {
+	return u.Update(func(s *EndpointStateUpsert) {
+		s.ClearDowntimes()
 	})
 }
 
 // SetTriggeredAlerts sets the "triggered_alerts" field.
-func (u *EndpointStateUpsertBulk) SetTriggeredAlerts(v []bool) *EndpointStateUpsertBulk {
+func (u *EndpointStateUpsertBulk) SetTriggeredAlerts(v []string) *EndpointStateUpsertBulk {
 	return u.Update(func(s *EndpointStateUpsert) {
 		s.SetTriggeredAlerts(v)
 	})

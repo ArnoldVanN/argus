@@ -4,7 +4,6 @@ package endpointstate
 
 import (
 	"fmt"
-	"time"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
@@ -25,8 +24,8 @@ const (
 	FieldLastResponseTimeMs = "last_response_time_ms"
 	// FieldLastError holds the string denoting the last_error field in the database.
 	FieldLastError = "last_error"
-	// FieldChangedAt holds the string denoting the changed_at field in the database.
-	FieldChangedAt = "changed_at"
+	// FieldDowntimes holds the string denoting the downtimes field in the database.
+	FieldDowntimes = "downtimes"
 	// FieldTriggeredAlerts holds the string denoting the triggered_alerts field in the database.
 	FieldTriggeredAlerts = "triggered_alerts"
 	// FieldAwaitedRegions holds the string denoting the awaited_regions field in the database.
@@ -52,7 +51,7 @@ var Columns = []string{
 	FieldLastCheckedAt,
 	FieldLastResponseTimeMs,
 	FieldLastError,
-	FieldChangedAt,
+	FieldDowntimes,
 	FieldTriggeredAlerts,
 	FieldAwaitedRegions,
 }
@@ -72,8 +71,6 @@ var (
 	DefaultLastResponseTimeMs int64
 	// DefaultLastError holds the default value on creation for the "last_error" field.
 	DefaultLastError string
-	// DefaultChangedAt holds the default value on creation for the "changed_at" field.
-	DefaultChangedAt func() time.Time
 )
 
 // Status defines the type for the "status" enum field.
@@ -86,6 +83,7 @@ const DefaultStatus = StatusUnknown
 const (
 	StatusUnknown   Status = "unknown"
 	StatusUp        Status = "up"
+	StatusDegraded  Status = "degraded"
 	StatusDisrupted Status = "disrupted"
 	StatusDown      Status = "down"
 )
@@ -97,7 +95,7 @@ func (s Status) String() string {
 // StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
 func StatusValidator(s Status) error {
 	switch s {
-	case StatusUnknown, StatusUp, StatusDisrupted, StatusDown:
+	case StatusUnknown, StatusUp, StatusDegraded, StatusDisrupted, StatusDown:
 		return nil
 	default:
 		return fmt.Errorf("endpointstate: invalid enum value for status field: %q", s)
@@ -135,11 +133,6 @@ func ByLastResponseTimeMs(opts ...sql.OrderTermOption) OrderOption {
 // ByLastError orders the results by the last_error field.
 func ByLastError(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLastError, opts...).ToFunc()
-}
-
-// ByChangedAt orders the results by the changed_at field.
-func ByChangedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldChangedAt, opts...).ToFunc()
 }
 
 // ByEndpointField orders the results by endpoint field.

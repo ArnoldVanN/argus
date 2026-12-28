@@ -48,9 +48,10 @@ database access.
    time. Notifications are queued in the same transaction, so each alert is
    queued once.
 5. An endpoint is down when enough of its regions are, 2 by default, and
-   disrupted when fewer are. Uptime follows the same quorum: the results of a
-   slot count as one check, which fails when enough regions failed. Each
-   region's own counts are kept too.
+   disrupted when fewer are. It's degraded when enough regions are down or
+   degraded, so one slow region doesn't change the status. Uptime follows the
+   same quorum: the results of a slot count as one check, which fails when
+   enough regions failed. Each region's own counts are kept too.
 6. Every worker sends from that queue, locking an event while it sends it. If
    the worker dies mid-send, the lock goes with its connection and another
    worker sends the event instead.
@@ -90,7 +91,8 @@ For more, there are two routes (the first is planned, the second works today):
 - **TimescaleDB:** same Postgres DSN, with the results table as a hypertable
   and compression for long raw retention.
 - **Prometheus / VictoriaMetrics / Mimir:** each worker exports
-  `argus_endpoint_up`, `argus_endpoint_response_seconds` and `argus_checks_total`
+  `argus_endpoint_up`, `argus_endpoint_degraded`,
+  `argus_endpoint_response_seconds` and `argus_checks_total`
   for the endpoints it owns, labeled with the endpoint's `key` and `site`
   (empty at the top level). Scrape every worker pod (the chart's
   ServiceMonitor does) and build Grafana dashboards on your own TSDB.

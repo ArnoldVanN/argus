@@ -110,6 +110,7 @@ endpoints:
     #   - target: ops-slack
     #     failureThreshold: 3
     #     successThreshold: 2
+    #     sendOnDegraded: false
 
   - key: cloudflare-dns
     name: Cloudflare DNS

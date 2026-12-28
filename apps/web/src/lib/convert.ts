@@ -48,6 +48,7 @@ export const toLinks = (ls: Link[]): LinkView[] => ls.map((l) => ({ name: l.name
 
 export function toStatus(s: Status): StatusView {
   if (s === Status.UP) return "up"
+  if (s === Status.DEGRADED) return "degraded"
   if (s === Status.DISRUPTED) return "disrupted"
   if (s === Status.DOWN) return "down"
   if (s === Status.PAUSED) return "paused"
@@ -156,8 +157,10 @@ export function toResult(r: Result): ResultView {
   return {
     checkedAt: iso(r.checkedAt) ?? "",
     success: r.success,
+    degraded: r.degraded,
     responseTimeMs: Number(r.responseTimeMs),
     error: r.error,
+    failedConditions: r.failedConditions,
     maintenance: r.maintenance,
   }
 }

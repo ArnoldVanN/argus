@@ -18,13 +18,14 @@ type EndpointState struct {
 func (EndpointState) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int("endpoint_id").Unique(),
-		field.Enum("status").Values("unknown", "up", "disrupted", "down").Default("unknown"),
+		field.Enum("status").Values("unknown", "up", "degraded", "disrupted", "down").Default("unknown"),
 		field.Time("last_checked_at").Optional().Nillable(),
 		field.Int64("last_response_time_ms").Default(0),
 		field.String("last_error").Default(""),
-		field.Time("changed_at").Default(time.Now),
-		field.JSON("triggered_alerts", []bool{}).Optional().
-			Comment("Per alert index: whether it is currently triggered"),
+		field.JSON("downtimes", []time.Duration{}).Optional().
+			Comment("Per alert index: how long the endpoint has been down in nanoseconds, without maintenance, since the alert last resolved"),
+		field.JSON("triggered_alerts", []string{}).Optional().
+			Comment("Per alert index: the worst status it was sent for since it triggered, empty while it isn't triggered"),
 		field.JSON("awaited_regions", map[string]time.Time{}).Optional().
 			Comment("Since when each region without a recent result has been expected to report"),
 	}

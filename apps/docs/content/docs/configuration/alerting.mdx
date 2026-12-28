@@ -102,6 +102,7 @@ The body is the event as JSON:
 ```json
 {
   "kind": "triggered",
+  "status": "down",
   "target": "ops-hook",
   "endpointKey": "api",
   "endpointName": "API",
@@ -119,9 +120,19 @@ defined in, and is omitted at the top level. `kind` is `triggered` or
 `resolved`. A triggered event lists the conditions that failed, with the
 value each one saw, how many checks in a row failed, and `error` if the check
 couldn't reach the endpoint at all. A resolved event has none of those, but
-has `downSince` when Argus knows when the endpoint went down, and `disrupted`
-set to `true` when some regions are still down, but too few for the endpoint to
-count as down. Any non-2xx response counts as a failure.
+has `downtimeMs` when the endpoint was down: the total time it was down before
+the alert resolved. Maintenance and the time it was only degraded or disrupted
+don't count. Any non-2xx response counts as a failure.
+
+`status` is what a triggered event is sent for: `down`, `degraded` or
+`disrupted`. If the endpoint gets worse, a second triggered event follows, with
+the earlier status in `previousStatus`. On a resolved event, `previousStatus` is
+the status that ended, and `status` is the endpoint's current status. That's
+usually `up`. It's something else when the endpoint only got better, such as from
+`down` to `degraded`, when the alert isn't sent for the current status, or when
+the endpoint's `successThreshold` is higher than the alert's. After going from
+`down` to `degraded`, a second resolved event follows once the endpoint is no
+longer degraded.
 
 Slack, Discord and email show the same details as fields. Their titles start
 with the site when there is one, as in `acme / API is down`, so endpoints

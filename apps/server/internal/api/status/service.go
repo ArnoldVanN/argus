@@ -24,6 +24,7 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/ent/schema"
 	"github.com/ArnoldVanN/argus/apps/server/internal/api/auth"
 	"github.com/ArnoldVanN/argus/apps/server/internal/config"
+	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/condition"
 	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/maintenance"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/db"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/events"
@@ -401,15 +402,31 @@ func (s *Service) GetEndpointHistory(ctx context.Context, req *connect.Request[c
 		return nil, err
 	}
 	for _, r := range recent {
+		failed := failedConditions(r.Conditions)
 		resp.RecentResults = append(resp.RecentResults, &commonv1.Result{
-			CheckedAt:      timestamppb.New(r.CheckedAt),
-			Success:        r.Success,
-			ResponseTimeMs: r.ResponseTimeMs,
-			Error:          s.resultError(r.Error),
-			Maintenance:    r.Maintenance,
+			CheckedAt:        timestamppb.New(r.CheckedAt),
+			Success:          r.Success,
+			Degraded:         r.Success && len(failed) > 0,
+			ResponseTimeMs:   r.ResponseTimeMs,
+			Error:            s.resultError(r.Error),
+			Maintenance:      r.Maintenance,
+			FailedConditions: failed,
 		})
 	}
 	return connect.NewResponse(resp), nil
+}
+
+// failedConditions returns the placeholders of the conditions that failed,
+// without repeats. The rest of a condition can hold sensitive values, such as
+// an environment variable from the config file.
+func failedConditions(conditions []schema.ConditionResult) []string {
+	var failed []string
+	for _, c := range conditions {
+		if p := condition.Placeholder(c.Condition); !c.Success && !slices.Contains(failed, p) {
+			failed = append(failed, p)
+		}
+	}
+	return failed
 }
 
 // resultError shows the public port only a category. Raw errors can carry
@@ -728,6 +745,8 @@ func status(s string) commonv1.Status {
 	switch s {
 	case string(endpointstate.StatusUp):
 		return commonv1.Status_STATUS_UP
+	case string(endpointstate.StatusDegraded):
+		return commonv1.Status_STATUS_DEGRADED
 	case string(endpointstate.StatusDisrupted):
 		return commonv1.Status_STATUS_DISRUPTED
 	case string(endpointstate.StatusDown):

@@ -63,6 +63,46 @@ func (s *Set) Active(ref string, at time.Time) bool {
 	return false
 }
 
+// Overlap returns how much of the time between from and to is in a window
+// covering the endpoint with the canonical ref.
+func (s *Set) Overlap(ref string, from, to time.Time) time.Duration {
+	var total time.Duration
+	for from.Before(to) {
+		start, end := s.next(ref, from, to)
+		total += end.Sub(start)
+		from = end
+	}
+	return total
+}
+
+// next returns the first part of the time between from and to that a window
+// covering ref is in progress. It's empty and at to when there's none.
+func (s *Set) next(ref string, from, to time.Time) (start, end time.Time) {
+	start, end = to, to
+	if s == nil {
+		return start, end
+	}
+	for _, w := range s.windows {
+		if !w.def.Covers(ref) {
+			continue
+		}
+		st, en, ok := w.sched.Occurrence(from)
+		if !ok || !st.Before(to) {
+			continue
+		}
+		if st.Before(from) {
+			st = from
+		}
+		if en.IsZero() || en.After(to) {
+			en = to
+		}
+		if st.Before(start) {
+			start, end = st, en
+		}
+	}
+	return start, end
+}
+
 // Occurrence is one window's current or next occurrence.
 type Occurrence struct {
 	// The window's site, "" at the top level.
