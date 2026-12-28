@@ -22,6 +22,7 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/notify"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/db"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/events"
+	"github.com/ArnoldVanN/argus/apps/server/internal/store/rounds"
 )
 
 // Recorder stores results and applies state transitions.
@@ -41,6 +42,18 @@ func (r *Recorder) windows(ctx context.Context) *maintenance.Set {
 		}
 	})
 	return r.Maintenance.Get(ctx)
+}
+
+// regionResult is the outcome of one region's check in a slot, and what the
+// recorder needs to apply it.
+type regionResult struct {
+	EndpointID    int
+	Spec          *config.Endpoint
+	Region        string
+	Slot          int64
+	Outcome       checker.Outcome
+	ResumedAt     *time.Time
+	InMaintenance bool
 }
 
 // Record stores out, checked from region, for slot and updates the
@@ -67,49 +80,23 @@ func (r *Recorder) Record(ctx context.Context, endpointID int, spec *config.Endp
 		return false, nil
 	}
 
-	inMaintenance := r.windows(ctx).Active(config.Ref(spec.Site, spec.Key), out.CheckedAt)
-
-	_, err = r.DB.Ent.Result.Create().
-		SetEndpointID(endpointID).
-		SetSlot(slot).
-		SetRegion(region).
-		SetCheckedAt(out.CheckedAt).
-		SetSuccess(out.Success).
-		SetResponseTimeMs(out.ResponseTime.Milliseconds()).
-		SetError(truncate(out.Error, 1000)).
-		SetConditions(out.Conditions).
-		SetMaintenance(inMaintenance).
-		OnConflict(entsql.ConflictColumns(result.FieldEndpointID, result.FieldSlot, result.FieldRegion)).
-		DoNothing().
-		ID(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("insert result: %w", err)
-	}
-
-	status, err := r.updateState(ctx, endpointID, spec, region, out, ep.ResumedAt, inMaintenance)
-	if err != nil {
-		return true, err
-	}
-	if err := events.Publish(ctx, r.DB.SQL, events.Update{
-		Key:            config.Ref(spec.Site, spec.Key),
-		Status:         status,
-		Success:        out.Success,
-		CheckedAt:      out.CheckedAt,
-		ResponseTimeMs: out.ResponseTime.Milliseconds(),
-	}); err != nil {
-		log.Warn().Err(err).Str("endpoint", spec.Key).Msg("publish event")
-	}
-	return true, nil
+	update, err := r.apply(ctx, regionResult{
+		EndpointID:    endpointID,
+		Spec:          spec,
+		Region:        region,
+		Slot:          slot,
+		Outcome:       out,
+		ResumedAt:     ep.ResumedAt,
+		InMaintenance: r.windows(ctx).Active(config.Ref(spec.Site, spec.Key), out.CheckedAt),
+	})
+	return update != nil, err
 }
 
-// updateState applies out to the endpoint's state and queues the alerts it
-// triggers or resolves, in one transaction. It locks the state row, which also
-// covers the endpoint's region states, so concurrent results are applied one
-// after the other. It returns the endpoint's new status, or statusMaintenance
-// during maintenance.
+// apply stores res, applies it to the endpoint's state, queues the alerts it
+// triggers or resolves and publishes the update, in one transaction. It locks the state row, which
+// also covers the endpoint's region states, so concurrent results are applied
+// one after the other. It returns nil if the region already has a result for
+// the slot, or if the endpoint no longer exists.
 //
 // The first result after a resume starts from a fresh state. Counters and
 // alerts from before the pause would otherwise fire on one failure, or send
@@ -120,76 +107,143 @@ func (r *Recorder) Record(ctx context.Context, endpointID int, spec *config.Endp
 // but keeps the status and triggered alerts. An alert that fired before the
 // window still resolves after it, with its down-since, and one that's still
 // failing doesn't fire again.
-func (r *Recorder) updateState(ctx context.Context, endpointID int, spec *config.Endpoint, region string, out checker.Outcome, resumedAt *time.Time, inMaintenance bool) (string, error) {
+func (r *Recorder) apply(ctx context.Context, res regionResult) (*events.Update, error) {
 	tx, err := r.DB.Ent.Tx(ctx)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer tx.Rollback()
-	st, err := lockState(ctx, tx, endpointID)
-	if err != nil {
-		return "", err
+	exists, err := lockEndpoint(ctx, tx, res.EndpointID)
+	if err != nil || !exists {
+		return nil, err
 	}
-	regions, err := loadRegions(ctx, tx, endpointID, spec)
+	st, err := lockState(ctx, tx, res.EndpointID)
 	if err != nil {
-		return "", err
+		return nil, err
+	}
+	regions, err := loadRegions(ctx, tx, res.EndpointID, res.Spec)
+	if err != nil {
+		return nil, err
 	}
 
 	prev := state{Status: string(st.Status), Triggered: st.TriggeredAlerts, ChangedAt: st.ChangedAt}
-	if resumed(st.LastCheckedAt, resumedAt) {
-		prev = state{Status: string(endpointstate.StatusUnknown), ChangedAt: *resumedAt}
+	if resumed(st.LastCheckedAt, res.ResumedAt) {
+		prev = state{Status: string(endpointstate.StatusUnknown), ChangedAt: *res.ResumedAt}
 	}
-	stored := regions[region]
+	prevRegion := regions[res.Region]
 	cur := regionState{Status: string(regionstate.StatusUnknown)}
-	if stored != nil && !resumed(&stored.LastCheckedAt, resumedAt) {
-		cur = toRegionState(stored)
+	if prevRegion != nil && !resumed(&prevRegion.LastCheckedAt, res.ResumedAt) {
+		cur = toRegionState(prevRegion)
 	}
-	others, awaited := otherRegions(spec, region, regions, st, out.CheckedAt, resumedAt)
+	others, awaited := otherRegions(res.Spec, res.Region, regions, st, res.Outcome.CheckedAt, res.ResumedAt)
+
+	quorum := roundQuorum(res.Spec, others, prev.Status == string(endpointstate.StatusDown))
+	round, err := storeResult(ctx, tx, res, quorum)
+	if err != nil || round == nil {
+		return nil, err
+	}
 
 	updated, evs := prev, []notify.Event(nil)
-	if !inMaintenance {
-		if stored != nil && stored.Maintenance {
+	if !res.InMaintenance {
+		if prevRegion != nil && prevRegion.Maintenance {
 			cur.Failures, cur.Successes = 0, 0
 		}
-		cur = nextRegion(cur, prev.Triggered, out, spec)
-		updated, evs = next(prev, cur, others, out, spec)
+		cur = nextRegion(cur, prev.Triggered, res.Outcome, res.Spec)
+		updated, evs = next(prev, cur, others, res.Outcome, res.Spec)
 	}
 
-	upd := tx.EndpointState.UpdateOne(st).
+	if err := saveState(ctx, tx, res, st, updated, awaited); err != nil {
+		return nil, err
+	}
+	if err := saveRegion(ctx, tx, res, prevRegion, cur); err != nil {
+		return nil, err
+	}
+	if err := notify.Enqueue(ctx, tx, res.EndpointID, evs); err != nil {
+		return nil, err
+	}
+	update := liveUpdate(res, updated.Status, *round)
+	if err := events.Publish(ctx, tx, *update); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("update state: %w", err)
+	}
+
+	if updated.Status != prev.Status {
+		log.Info().Str("endpoint", res.Spec.Key).Str("from", prev.Status).Str("to", updated.Status).Msg("status changed")
+	}
+	if len(evs) > 0 {
+		r.Notify.Wake()
+	}
+	return update, nil
+}
+
+func liveUpdate(res regionResult, status string, round rounds.Counts) *events.Update {
+	if res.InMaintenance {
+		status = statusMaintenance
+	}
+	return &events.Update{
+		Key:            config.Ref(res.Spec.Site, res.Spec.Key),
+		Status:         status,
+		Slot:           res.Slot,
+		Checks:         round.Checks,
+		Successes:      round.Successes,
+		Maintenance:    round.Maintenance,
+		CheckedAt:      res.Outcome.CheckedAt,
+		ResponseTimeMs: res.Outcome.ResponseTime.Milliseconds(),
+	}
+}
+
+// storeResult stores res and returns what the results of its slot now count as,
+// or nil if the region already has a result for the slot.
+func storeResult(ctx context.Context, tx *ent.Tx, res regionResult, quorum int) (*rounds.Counts, error) {
+	err := tx.Result.Create().
+		SetEndpointID(res.EndpointID).
+		SetSlot(res.Slot).
+		SetRegion(res.Region).
+		SetQuorum(quorum).
+		SetCheckedAt(res.Outcome.CheckedAt).
+		SetSuccess(res.Outcome.Success).
+		SetResponseTimeMs(res.Outcome.ResponseTime.Milliseconds()).
+		SetError(truncate(res.Outcome.Error, 1000)).
+		SetConditions(res.Outcome.Conditions).
+		SetMaintenance(res.InMaintenance).
+		OnConflict(entsql.ConflictColumns(result.FieldEndpointID, result.FieldSlot, result.FieldRegion)).
+		DoNothing().
+		Exec(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("insert result: %w", err)
+	}
+	round, err := rounds.Count(ctx, tx, res.EndpointID, res.Slot)
+	if err != nil {
+		return nil, err
+	}
+	return &round, nil
+}
+
+// saveState replaces stored with updated. The last check is kept if it's newer
+// than res.
+func saveState(ctx context.Context, tx *ent.Tx, res regionResult, stored *ent.EndpointState, updated state, awaited map[string]time.Time) error {
+	out := res.Outcome
+	upd := tx.EndpointState.UpdateOne(stored).
 		SetStatus(endpointstate.Status(updated.Status)).
 		SetTriggeredAlerts(orEmpty(updated.Triggered)).
 		SetAwaitedRegions(awaited)
-	if updated.Status != string(st.Status) {
+	if updated.Status != string(stored.Status) {
 		upd.SetChangedAt(out.CheckedAt)
 	}
-	if st.LastCheckedAt == nil || !out.CheckedAt.Before(*st.LastCheckedAt) {
+	if stored.LastCheckedAt == nil || !out.CheckedAt.Before(*stored.LastCheckedAt) {
 		upd.SetLastCheckedAt(out.CheckedAt).
 			SetLastResponseTimeMs(out.ResponseTime.Milliseconds()).
 			SetLastError(truncate(out.Error, 1000))
 	}
 	if err := upd.Exec(ctx); err != nil {
-		return "", fmt.Errorf("update state: %w", err)
+		return fmt.Errorf("update state: %w", err)
 	}
-	if err := saveRegion(ctx, tx, endpointID, region, stored, cur, out, inMaintenance); err != nil {
-		return "", err
-	}
-	if err := notify.Enqueue(ctx, tx, endpointID, evs); err != nil {
-		return "", err
-	}
-	if err := tx.Commit(); err != nil {
-		return "", fmt.Errorf("update state: %w", err)
-	}
-
-	if inMaintenance {
-		return statusMaintenance, nil
-	}
-	if updated.Status != prev.Status {
-		log.Info().Str("endpoint", spec.Key).Str("from", prev.Status).Str("to", updated.Status).Msg("status changed")
-	}
-	if len(evs) > 0 {
-		r.Notify.Wake()
-	}
-	return updated.Status, nil
+	return nil
 }
 
 // silentAfter is how long after its last result a region stops counting
@@ -261,24 +315,25 @@ func orEmpty(flags []bool) []bool {
 	return flags
 }
 
-// saveRegion stores rs and out as region's state. stored is the row it
-// replaces, whose last check is kept if it's newer than out.
-func saveRegion(ctx context.Context, tx *ent.Tx, endpointID int, region string, stored *ent.RegionState, rs regionState, out checker.Outcome, inMaintenance bool) error {
+// saveRegion replaces stored, which is nil for a new region, with updated. The
+// last check is kept if it's newer than res.
+func saveRegion(ctx context.Context, tx *ent.Tx, res regionResult, stored *ent.RegionState, updated regionState) error {
+	out := res.Outcome
 	at, rt, msg := out.CheckedAt, out.ResponseTime.Milliseconds(), truncate(out.Error, 1000)
 	if stored != nil && stored.LastCheckedAt.After(at) {
 		at, rt, msg = stored.LastCheckedAt, stored.LastResponseTimeMs, stored.LastError
 	}
 	err := tx.RegionState.Create().
-		SetEndpointID(endpointID).
-		SetRegion(region).
-		SetStatus(regionstate.Status(rs.Status)).
-		SetConsecutiveFailures(rs.Failures).
-		SetConsecutiveSuccesses(rs.Successes).
-		SetFailingAlerts(orEmpty(rs.Failing)).
+		SetEndpointID(res.EndpointID).
+		SetRegion(res.Region).
+		SetStatus(regionstate.Status(updated.Status)).
+		SetConsecutiveFailures(updated.Failures).
+		SetConsecutiveSuccesses(updated.Successes).
+		SetFailingAlerts(orEmpty(updated.Failing)).
 		SetLastCheckedAt(at).
 		SetLastResponseTimeMs(rt).
 		SetLastError(msg).
-		SetMaintenance(inMaintenance).
+		SetMaintenance(res.InMaintenance).
 		OnConflictColumns(regionstate.FieldEndpointID, regionstate.FieldRegion).
 		UpdateNewValues().
 		Exec(ctx)
@@ -296,6 +351,19 @@ const statusMaintenance = "maintenance"
 // lastChecked counts as before any resume.
 func resumed(lastChecked, resumedAt *time.Time) bool {
 	return resumedAt != nil && (lastChecked == nil || lastChecked.Before(*resumedAt))
+}
+
+// lockEndpoint keeps the endpoint from being deleted until tx ends, and reports
+// whether it exists. Lock it before its state: a delete locks the two in that
+// order, so the other way around they can deadlock.
+func lockEndpoint(ctx context.Context, tx *ent.Tx, endpointID int) (bool, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT 1 FROM endpoints WHERE id = $1 FOR KEY SHARE`, endpointID)
+	if err != nil {
+		return false, fmt.Errorf("lock endpoint: %w", err)
+	}
+	defer rows.Close()
+	exists := rows.Next()
+	return exists, rows.Err()
 }
 
 // lockState locks and returns the endpoint's state, created if missing.

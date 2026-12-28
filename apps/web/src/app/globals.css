@@ -146,6 +146,9 @@
   .argus-status-dot[data-status="up"] {
     @apply bg-up;
   }
+  .argus-status-dot[data-status="disrupted"] {
+    @apply bg-partial;
+  }
   .argus-status-dot[data-status="down"] {
     @apply bg-down ring-4 ring-down/25;
   }

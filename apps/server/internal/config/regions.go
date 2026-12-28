@@ -9,6 +9,9 @@ import (
 // HomeRegion is where the argus workers run, next to the database.
 const HomeRegion = "home"
 
+// AllRegions is the region of rollups that cover the endpoint as a whole.
+const AllRegions = ""
+
 // regions are those with a checker. An endpoint in any other region would
 // silently never be checked.
 var regions = []string{HomeRegion}

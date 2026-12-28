@@ -10624,6 +10624,8 @@ type ResultMutation struct {
 	slot                *int64
 	addslot             *int64
 	region              *string
+	quorum              *int
+	addquorum           *int
 	checked_at          *time.Time
 	success             *bool
 	response_time_ms    *int64
@@ -10870,6 +10872,62 @@ func (m *ResultMutation) OldRegion(ctx context.Context) (v string, err error) {
 // ResetRegion resets all changes to the "region" field.
 func (m *ResultMutation) ResetRegion() {
 	m.region = nil
+}
+
+// SetQuorum sets the "quorum" field.
+func (m *ResultMutation) SetQuorum(i int) {
+	m.quorum = &i
+	m.addquorum = nil
+}
+
+// Quorum returns the value of the "quorum" field in the mutation.
+func (m *ResultMutation) Quorum() (r int, exists bool) {
+	v := m.quorum
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuorum returns the old "quorum" field's value of the Result entity.
+// If the Result object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ResultMutation) OldQuorum(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuorum is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuorum requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuorum: %w", err)
+	}
+	return oldValue.Quorum, nil
+}
+
+// AddQuorum adds i to the "quorum" field.
+func (m *ResultMutation) AddQuorum(i int) {
+	if m.addquorum != nil {
+		*m.addquorum += i
+	} else {
+		m.addquorum = &i
+	}
+}
+
+// AddedQuorum returns the value that was added to the "quorum" field in this mutation.
+func (m *ResultMutation) AddedQuorum() (r int, exists bool) {
+	v := m.addquorum
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetQuorum resets all changes to the "quorum" field.
+func (m *ResultMutation) ResetQuorum() {
+	m.quorum = nil
+	m.addquorum = nil
 }
 
 // SetCheckedAt sets the "checked_at" field.
@@ -11198,7 +11256,7 @@ func (m *ResultMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ResultMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 10)
 	if m.endpoint != nil {
 		fields = append(fields, result.FieldEndpointID)
 	}
@@ -11207,6 +11265,9 @@ func (m *ResultMutation) Fields() []string {
 	}
 	if m.region != nil {
 		fields = append(fields, result.FieldRegion)
+	}
+	if m.quorum != nil {
+		fields = append(fields, result.FieldQuorum)
 	}
 	if m.checked_at != nil {
 		fields = append(fields, result.FieldCheckedAt)
@@ -11240,6 +11301,8 @@ func (m *ResultMutation) Field(name string) (ent.Value, bool) {
 		return m.Slot()
 	case result.FieldRegion:
 		return m.Region()
+	case result.FieldQuorum:
+		return m.Quorum()
 	case result.FieldCheckedAt:
 		return m.CheckedAt()
 	case result.FieldSuccess:
@@ -11267,6 +11330,8 @@ func (m *ResultMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldSlot(ctx)
 	case result.FieldRegion:
 		return m.OldRegion(ctx)
+	case result.FieldQuorum:
+		return m.OldQuorum(ctx)
 	case result.FieldCheckedAt:
 		return m.OldCheckedAt(ctx)
 	case result.FieldSuccess:
@@ -11308,6 +11373,13 @@ func (m *ResultMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRegion(v)
+		return nil
+	case result.FieldQuorum:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuorum(v)
 		return nil
 	case result.FieldCheckedAt:
 		v, ok := value.(time.Time)
@@ -11362,6 +11434,9 @@ func (m *ResultMutation) AddedFields() []string {
 	if m.addslot != nil {
 		fields = append(fields, result.FieldSlot)
 	}
+	if m.addquorum != nil {
+		fields = append(fields, result.FieldQuorum)
+	}
 	if m.addresponse_time_ms != nil {
 		fields = append(fields, result.FieldResponseTimeMs)
 	}
@@ -11375,6 +11450,8 @@ func (m *ResultMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case result.FieldSlot:
 		return m.AddedSlot()
+	case result.FieldQuorum:
+		return m.AddedQuorum()
 	case result.FieldResponseTimeMs:
 		return m.AddedResponseTimeMs()
 	}
@@ -11392,6 +11469,13 @@ func (m *ResultMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddSlot(v)
+		return nil
+	case result.FieldQuorum:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddQuorum(v)
 		return nil
 	case result.FieldResponseTimeMs:
 		v, ok := value.(int64)
@@ -11444,6 +11528,9 @@ func (m *ResultMutation) ResetField(name string) error {
 		return nil
 	case result.FieldRegion:
 		m.ResetRegion()
+		return nil
+	case result.FieldQuorum:
+		m.ResetQuorum()
 		return nil
 	case result.FieldCheckedAt:
 		m.ResetCheckedAt()

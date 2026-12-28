@@ -275,18 +275,18 @@ func TestRecordRegions(t *testing.T) {
 	round(true, true, true)
 	round(true, true, false)
 	round(true, true, false)
-	expect("one region down", endpointstate.StatusUp, 0)
+	expect("one region down", endpointstate.StatusDisrupted, 0)
 	round(true, false, false)
 	round(true, false, false)
 	expect("two regions down", endpointstate.StatusDown, 1)
 	round(true, true, false)
-	expect("back to one region down", endpointstate.StatusUp, 2)
+	expect("back to one region down", endpointstate.StatusDisrupted, 2)
 
 	if err := jobs.Rollup(ctx, d); err != nil {
 		t.Fatal(err)
 	}
 	var checks, regions int
-	if err := d.SQL.QueryRowContext(ctx, `SELECT sum(checks), count(DISTINCT region) FROM rollups WHERE resolution = '1d'`).Scan(&checks, &regions); err != nil {
+	if err := d.SQL.QueryRowContext(ctx, `SELECT sum(checks), count(DISTINCT region) FROM rollups WHERE resolution = '1d' AND region <> ''`).Scan(&checks, &regions); err != nil {
 		t.Fatal(err)
 	}
 	if checks != 18 || regions != 3 {

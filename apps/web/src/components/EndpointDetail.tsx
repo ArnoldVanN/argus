@@ -85,7 +85,7 @@ export function EndpointDetail({
             <dt className="text-xs text-muted-foreground">{s.label}</dt>
             <dd
               data-status={s.status}
-              className="text-xl font-semibold tabular-nums data-[status]:capitalize data-[status=down]:text-down data-[status=maintenance]:text-maintenance data-[status=up]:text-up"
+              className="text-xl font-semibold tabular-nums data-[status]:capitalize data-[status=disrupted]:text-partial data-[status=down]:text-down data-[status=maintenance]:text-maintenance data-[status=up]:text-up"
             >
               {s.value}
             </dd>

@@ -548,7 +548,10 @@ func (s *Service) WatchStatus(ctx context.Context, req *connect.Request[commonv1
 					Status:         status(u.Status),
 					CheckedAt:      timestamppb.New(u.CheckedAt),
 					ResponseTimeMs: u.ResponseTimeMs,
-					Success:        u.Success,
+					Slot:           u.Slot,
+					Checks:         u.Checks,
+					Successes:      u.Successes,
+					Maintenance:    u.Maintenance,
 				},
 			}}); err != nil {
 				return err
@@ -625,7 +628,7 @@ SELECT endpoint_id, floor(extract(epoch FROM bucket - $1) / $2)::int AS i,
        sum(checks), sum(successes), sum(maintenance), sum(rt_sum_ms),
        coalesce(min(rt_min_ms) FILTER (WHERE successes > 0), 0), max(rt_max_ms)
 FROM rollups
-WHERE endpoint_id = ANY($3) AND resolution = $4 AND bucket >= $1 AND (checks > 0 OR maintenance > 0)
+WHERE endpoint_id = ANY($3) AND region = $5 AND resolution = $4 AND bucket >= $1 AND (checks > 0 OR maintenance > 0)
 GROUP BY endpoint_id, i`
 
 // history returns a fixed-length bucket series per endpoint ID, oldest first,
@@ -647,7 +650,7 @@ func (s *Service) history(ctx context.Context, eps []*ent.Endpoint, r commonv1.H
 		out[e.ID] = series
 	}
 
-	rows, err := s.DB.SQL.QueryContext(ctx, historyQuery, first, w.stride.Seconds(), ids, string(w.resolution))
+	rows, err := s.DB.SQL.QueryContext(ctx, historyQuery, first, w.stride.Seconds(), ids, string(w.resolution), config.AllRegions)
 	if err != nil {
 		return nil, err
 	}
@@ -725,6 +728,8 @@ func status(s string) commonv1.Status {
 	switch s {
 	case string(endpointstate.StatusUp):
 		return commonv1.Status_STATUS_UP
+	case string(endpointstate.StatusDisrupted):
+		return commonv1.Status_STATUS_DISRUPTED
 	case string(endpointstate.StatusDown):
 		return commonv1.Status_STATUS_DOWN
 	case "maintenance":

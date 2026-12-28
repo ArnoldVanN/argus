@@ -46,8 +46,8 @@ export function RecentChecks({ results }: { results: ResultView[] }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.slice(0, shown).map((r) => (
-              <TableRow key={r.checkedAt} data-success={r.success} data-maintenance={r.maintenance}>
+            {rows.slice(0, shown).map((r, i) => (
+              <TableRow key={i} data-success={r.success} data-maintenance={r.maintenance}>
                 <TableCell className="tabular-nums">{r.checkedAt.replace("T", " ").slice(0, 19)}</TableCell>
                 <TableCell className="space-x-1">
                   {r.success ? <Badge variant="secondary">OK</Badge> : <Badge variant="destructive">Failed</Badge>}

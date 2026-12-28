@@ -43,11 +43,11 @@ endpoints:
 	}
 
 	for _, res := range []rollup.Resolution{rollup.Resolution5m, rollup.Resolution1h, rollup.Resolution1d} {
-		a := d.Ent.Rollup.Query().Where(rollup.EndpointID(ids[0]), rollup.ResolutionEQ(res)).OnlyX(ctx)
+		a := d.Ent.Rollup.Query().Where(rollup.EndpointID(ids[0]), rollup.Region(config.AllRegions), rollup.ResolutionEQ(res)).OnlyX(ctx)
 		if a.Checks != 3 || a.Successes != 2 || a.RtSumMs != 400 || a.RtMinMs != 100 || a.RtMaxMs != 300 {
 			t.Errorf("%s rollup of a = %+v, want 3 checks and times of the 2 successes", res, a)
 		}
-		b := d.Ent.Rollup.Query().Where(rollup.EndpointID(ids[1]), rollup.ResolutionEQ(res)).OnlyX(ctx)
+		b := d.Ent.Rollup.Query().Where(rollup.EndpointID(ids[1]), rollup.Region(config.AllRegions), rollup.ResolutionEQ(res)).OnlyX(ctx)
 		if b.Checks != 1 || b.RtSumMs != 0 || b.RtMinMs != 0 || b.RtMaxMs != 0 {
 			t.Errorf("%s rollup of b = %+v, want no response times", res, b)
 		}
@@ -82,7 +82,7 @@ endpoints:
 		t.Fatal(err)
 	}
 	for _, res := range []rollup.Resolution{rollup.Resolution5m, rollup.Resolution1h, rollup.Resolution1d} {
-		r := d.Ent.Rollup.Query().Where(rollup.EndpointID(id), rollup.ResolutionEQ(res)).OnlyX(ctx)
+		r := d.Ent.Rollup.Query().Where(rollup.EndpointID(id), rollup.Region(config.AllRegions), rollup.ResolutionEQ(res)).OnlyX(ctx)
 		if r.Checks != 1 || r.Successes != 1 || r.Maintenance != 2 || r.RtSumMs != 100 || r.RtMaxMs != 100 {
 			t.Errorf("%s rollup = %+v, want 1 check, 1 success, 2 maintenance and only the first's time", res, r)
 		}

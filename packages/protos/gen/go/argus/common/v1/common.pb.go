@@ -35,6 +35,8 @@ const (
 	// In a maintenance window: checks run but don't count toward uptime or
 	// alert.
 	Status_STATUS_MAINTENANCE Status = 5
+	// Down in at least one region, but in too few to count as down.
+	Status_STATUS_DISRUPTED Status = 6
 )
 
 // Enum value maps for Status.
@@ -46,6 +48,7 @@ var (
 		3: "STATUS_UNKNOWN",
 		4: "STATUS_PAUSED",
 		5: "STATUS_MAINTENANCE",
+		6: "STATUS_DISRUPTED",
 	}
 	Status_value = map[string]int32{
 		"STATUS_UNSPECIFIED": 0,
@@ -54,6 +57,7 @@ var (
 		"STATUS_UNKNOWN":     3,
 		"STATUS_PAUSED":      4,
 		"STATUS_MAINTENANCE": 5,
+		"STATUS_DISRUPTED":   6,
 	}
 )
 
@@ -363,10 +367,12 @@ func (IncidentStatus) EnumDescriptor() ([]byte, []int) {
 }
 
 type HistoryBucket struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	Start     *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=start,proto3" json:"start,omitempty"`
-	Checks    int64                  `protobuf:"varint,2,opt,name=checks,proto3" json:"checks,omitempty"`
-	Successes int64                  `protobuf:"varint,3,opt,name=successes,proto3" json:"successes,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Start *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=start,proto3" json:"start,omitempty"`
+	// A check from several regions counts once, and fails when enough of them
+	// fail for the endpoint to be down.
+	Checks    int64 `protobuf:"varint,2,opt,name=checks,proto3" json:"checks,omitempty"`
+	Successes int64 `protobuf:"varint,3,opt,name=successes,proto3" json:"successes,omitempty"`
 	// Response times of the bucket's successful checks, in milliseconds, or 0
 	// when there are none. A failure's time is only how long it took to fail.
 	AvgResponseTimeMs float64 `protobuf:"fixed64,4,opt,name=avg_response_time_ms,json=avgResponseTimeMs,proto3" json:"avg_response_time_ms,omitempty"`
@@ -1812,9 +1818,15 @@ type EndpointUpdate struct {
 	Status         Status                 `protobuf:"varint,2,opt,name=status,proto3,enum=argus.common.v1.Status" json:"status,omitempty"`
 	CheckedAt      *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
 	ResponseTimeMs int64                  `protobuf:"varint,4,opt,name=response_time_ms,json=responseTimeMs,proto3" json:"response_time_ms,omitempty"`
-	Success        bool                   `protobuf:"varint,5,opt,name=success,proto3" json:"success,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// What the slot's results count as so far, from every region. Replaces the
+	// counts of an earlier update with the same slot.
+	Checks      int32 `protobuf:"varint,5,opt,name=checks,proto3" json:"checks,omitempty"`
+	Successes   int32 `protobuf:"varint,6,opt,name=successes,proto3" json:"successes,omitempty"`
+	Maintenance int32 `protobuf:"varint,7,opt,name=maintenance,proto3" json:"maintenance,omitempty"`
+	// Identifies the round of checks this one belongs to.
+	Slot          int64 `protobuf:"varint,8,opt,name=slot,proto3" json:"slot,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EndpointUpdate) Reset() {
@@ -1875,11 +1887,32 @@ func (x *EndpointUpdate) GetResponseTimeMs() int64 {
 	return 0
 }
 
-func (x *EndpointUpdate) GetSuccess() bool {
+func (x *EndpointUpdate) GetChecks() int32 {
 	if x != nil {
-		return x.Success
+		return x.Checks
 	}
-	return false
+	return 0
+}
+
+func (x *EndpointUpdate) GetSuccesses() int32 {
+	if x != nil {
+		return x.Successes
+	}
+	return 0
+}
+
+func (x *EndpointUpdate) GetMaintenance() int32 {
+	if x != nil {
+		return x.Maintenance
+	}
+	return 0
+}
+
+func (x *EndpointUpdate) GetSlot() int64 {
+	if x != nil {
+		return x.Slot
+	}
+	return 0
 }
 
 type Heartbeat struct {
@@ -2370,14 +2403,17 @@ const file_argus_common_v1_common_proto_rawDesc = "" +
 	"\x13GetIncidentResponse\x125\n" +
 	"\bincident\x18\x01 \x01(\v2\x19.argus.common.v1.IncidentR\bincident\"9\n" +
 	"\x12WatchStatusRequest\x12#\n" +
-	"\rdashboard_key\x18\x01 \x01(\tR\fdashboardKey\"\xd2\x01\n" +
+	"\rdashboard_key\x18\x01 \x01(\tR\fdashboardKey\"\xa4\x02\n" +
 	"\x0eEndpointUpdate\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12/\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x17.argus.common.v1.StatusR\x06status\x129\n" +
 	"\n" +
 	"checked_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\x12(\n" +
-	"\x10response_time_ms\x18\x04 \x01(\x03R\x0eresponseTimeMs\x12\x18\n" +
-	"\asuccess\x18\x05 \x01(\bR\asuccess\"7\n" +
+	"\x10response_time_ms\x18\x04 \x01(\x03R\x0eresponseTimeMs\x12\x16\n" +
+	"\x06checks\x18\x05 \x01(\x05R\x06checks\x12\x1c\n" +
+	"\tsuccesses\x18\x06 \x01(\x05R\tsuccesses\x12 \n" +
+	"\vmaintenance\x18\a \x01(\x05R\vmaintenance\x12\x12\n" +
+	"\x04slot\x18\b \x01(\x03R\x04slot\"7\n" +
 	"\tHeartbeat\x12*\n" +
 	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\x9e\x01\n" +
 	"\vStatusEvent\x12J\n" +
@@ -2408,14 +2444,15 @@ const file_argus_common_v1_common_proto_rawDesc = "" +
 	"publicOnly\"\x16\n" +
 	"\x14GetSiteConfigRequest\"H\n" +
 	"\x15GetSiteConfigResponse\x12/\n" +
-	"\x04site\x18\x01 \x01(\v2\x1b.argus.common.v1.SiteConfigR\x04site*\x7f\n" +
+	"\x04site\x18\x01 \x01(\v2\x1b.argus.common.v1.SiteConfigR\x04site*\x95\x01\n" +
 	"\x06Status\x12\x16\n" +
 	"\x12STATUS_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tSTATUS_UP\x10\x01\x12\x0f\n" +
 	"\vSTATUS_DOWN\x10\x02\x12\x12\n" +
 	"\x0eSTATUS_UNKNOWN\x10\x03\x12\x11\n" +
 	"\rSTATUS_PAUSED\x10\x04\x12\x16\n" +
-	"\x12STATUS_MAINTENANCE\x10\x05*L\n" +
+	"\x12STATUS_MAINTENANCE\x10\x05\x12\x14\n" +
+	"\x10STATUS_DISRUPTED\x10\x06*L\n" +
 	"\x04Role\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tROLE_NONE\x10\x01\x12\x0f\n" +

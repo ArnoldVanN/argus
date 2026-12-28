@@ -18,12 +18,16 @@ import (
 )
 
 const (
-	colorDown = 0xe5484d
-	colorUp   = 0x30a46c
+	colorDown      = 0xe5484d
+	colorDisrupted = 0xf59e0b
+	colorUp        = 0x30a46c
 )
 
 func color(ev Event) int {
 	if ev.Kind == Resolved {
+		if ev.Disrupted {
+			return colorDisrupted
+		}
 		return colorUp
 	}
 	return colorDown

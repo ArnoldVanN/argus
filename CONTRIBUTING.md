@@ -37,6 +37,7 @@ Run what CI runs before opening a PR:
 | ---------------------------- | ---------------------------------------------- |
 | Go lint and unit tests       | `cd apps/server && pnpm lint && go test ./...` |
 | Integration tests (Postgres) | `scripts/test-integration.sh`                  |
+| Web unit tests               | `cd apps/web && pnpm test`                     |
 | Lint web and docs            | `pnpm lint`                                    |
 | Build everything             | `pnpm build`                                   |
 | Protobuf lint                | `cd packages/protos && buf lint`               |

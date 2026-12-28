@@ -5,35 +5,44 @@ package events
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
+	"fmt"
 	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/rs/zerolog/log"
+
+	"github.com/ArnoldVanN/argus/apps/server/ent"
 )
 
 const channel = "argus_results"
 
 type Update struct {
 	// The endpoint's canonical ref.
-	Key            string    `json:"k"`
-	Status         string    `json:"s"`
-	Success        bool      `json:"ok"`
+	Key    string `json:"k"`
+	Status string `json:"s"`
+	Slot   int64  `json:"n"`
+	// What the slot's results count as so far, from every region.
+	Checks         int32     `json:"c"`
+	Successes      int32     `json:"ok"`
+	Maintenance    int32     `json:"m"`
 	CheckedAt      time.Time `json:"t"`
 	ResponseTimeMs int64     `json:"rt"`
 }
 
-// Publish notifies all listeners. Delivery is best effort: a dropped update is
-// corrected by the next one or by the client's snapshot refresh.
-func Publish(ctx context.Context, db *sql.DB, u Update) error {
+// Publish notifies all listeners once tx commits, in the order transactions
+// commit. Delivery is best effort: a dropped update is corrected by the next
+// one or by the client's snapshot refresh.
+func Publish(ctx context.Context, tx *ent.Tx, u Update) error {
 	b, err := json.Marshal(u)
 	if err != nil {
 		return err
 	}
-	_, err = db.ExecContext(ctx, "SELECT pg_notify($1, $2)", channel, string(b))
-	return err
+	if _, err := tx.ExecContext(ctx, "SELECT pg_notify($1, $2)", channel, string(b)); err != nil {
+		return fmt.Errorf("publish update: %w", err)
+	}
+	return nil
 }
 
 // Bus holds one LISTEN connection per replica and broadcasts to subscribers.

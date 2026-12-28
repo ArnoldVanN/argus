@@ -70,6 +70,11 @@ func Region(v string) predicate.Result {
 	return predicate.Result(sql.FieldEQ(FieldRegion, v))
 }
 
+// Quorum applies equality check predicate on the "quorum" field. It's identical to QuorumEQ.
+func Quorum(v int) predicate.Result {
+	return predicate.Result(sql.FieldEQ(FieldQuorum, v))
+}
+
 // CheckedAt applies equality check predicate on the "checked_at" field. It's identical to CheckedAtEQ.
 func CheckedAt(v time.Time) predicate.Result {
 	return predicate.Result(sql.FieldEQ(FieldCheckedAt, v))
@@ -218,6 +223,46 @@ func RegionEqualFold(v string) predicate.Result {
 // RegionContainsFold applies the ContainsFold predicate on the "region" field.
 func RegionContainsFold(v string) predicate.Result {
 	return predicate.Result(sql.FieldContainsFold(FieldRegion, v))
+}
+
+// QuorumEQ applies the EQ predicate on the "quorum" field.
+func QuorumEQ(v int) predicate.Result {
+	return predicate.Result(sql.FieldEQ(FieldQuorum, v))
+}
+
+// QuorumNEQ applies the NEQ predicate on the "quorum" field.
+func QuorumNEQ(v int) predicate.Result {
+	return predicate.Result(sql.FieldNEQ(FieldQuorum, v))
+}
+
+// QuorumIn applies the In predicate on the "quorum" field.
+func QuorumIn(vs ...int) predicate.Result {
+	return predicate.Result(sql.FieldIn(FieldQuorum, vs...))
+}
+
+// QuorumNotIn applies the NotIn predicate on the "quorum" field.
+func QuorumNotIn(vs ...int) predicate.Result {
+	return predicate.Result(sql.FieldNotIn(FieldQuorum, vs...))
+}
+
+// QuorumGT applies the GT predicate on the "quorum" field.
+func QuorumGT(v int) predicate.Result {
+	return predicate.Result(sql.FieldGT(FieldQuorum, v))
+}
+
+// QuorumGTE applies the GTE predicate on the "quorum" field.
+func QuorumGTE(v int) predicate.Result {
+	return predicate.Result(sql.FieldGTE(FieldQuorum, v))
+}
+
+// QuorumLT applies the LT predicate on the "quorum" field.
+func QuorumLT(v int) predicate.Result {
+	return predicate.Result(sql.FieldLT(FieldQuorum, v))
+}
+
+// QuorumLTE applies the LTE predicate on the "quorum" field.
+func QuorumLTE(v int) predicate.Result {
+	return predicate.Result(sql.FieldLTE(FieldQuorum, v))
 }
 
 // CheckedAtEQ applies the EQ predicate on the "checked_at" field.

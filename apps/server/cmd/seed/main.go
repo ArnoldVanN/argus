@@ -174,10 +174,12 @@ func main() {
 		if successes == 0 {
 			lo = 0
 		}
-		hours = append(hours, d.Ent.Rollup.Create().
-			SetEndpointID(ep.ID).SetResolution(rollup.Resolution1h).SetBucket(h).
-			SetChecks(checks).SetSuccesses(successes).SetMaintenance(maintenance).
-			SetRtSumMs(sum).SetRtMinMs(lo).SetRtMaxMs(hi))
+		for _, region := range []string{config.AllRegions, config.HomeRegion} {
+			hours = append(hours, d.Ent.Rollup.Create().
+				SetEndpointID(ep.ID).SetRegion(region).SetResolution(rollup.Resolution1h).SetBucket(h).
+				SetChecks(checks).SetSuccesses(successes).SetMaintenance(maintenance).
+				SetRtSumMs(sum).SetRtMinMs(lo).SetRtMaxMs(hi))
+		}
 		if len(hours) == 1000 {
 			if err := d.Ent.Rollup.CreateBulk(hours...).Exec(ctx); err != nil {
 				log.Fatal(err)

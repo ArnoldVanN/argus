@@ -18,7 +18,8 @@ func (Rollup) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int64("id"),
 		field.Int("endpoint_id"),
-		field.String("region").Default("home"),
+		field.String("region").Default("home").
+			Comment("Empty for the endpoint as a whole, which counts each slot once instead of once per region."),
 		field.Enum("resolution").Values("5m", "1h", "1d"),
 		field.Time("bucket"),
 		field.Int64("checks"),

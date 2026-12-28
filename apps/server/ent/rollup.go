@@ -20,7 +20,7 @@ type Rollup struct {
 	ID int64 `json:"id,omitempty"`
 	// EndpointID holds the value of the "endpoint_id" field.
 	EndpointID int `json:"endpoint_id,omitempty"`
-	// Region holds the value of the "region" field.
+	// Empty for the endpoint as a whole, which counts each slot once instead of once per region.
 	Region string `json:"region,omitempty"`
 	// Resolution holds the value of the "resolution" field.
 	Resolution rollup.Resolution `json:"resolution,omitempty"`

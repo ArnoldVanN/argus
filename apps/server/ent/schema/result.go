@@ -21,6 +21,8 @@ func (Result) Fields() []ent.Field {
 		field.Int64("slot"),
 		field.String("region").Default("home").
 			Comment("Where the check ran."),
+		field.Int("quorum").Default(1).
+			Comment("How many regions had to fail in this slot for the endpoint to count as failed."),
 		field.Time("checked_at"),
 		field.Bool("success"),
 		field.Int64("response_time_ms"),

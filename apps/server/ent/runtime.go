@@ -306,12 +306,16 @@ func init() {
 	resultDescRegion := resultFields[3].Descriptor()
 	// result.DefaultRegion holds the default value on creation for the region field.
 	result.DefaultRegion = resultDescRegion.Default.(string)
+	// resultDescQuorum is the schema descriptor for quorum field.
+	resultDescQuorum := resultFields[4].Descriptor()
+	// result.DefaultQuorum holds the default value on creation for the quorum field.
+	result.DefaultQuorum = resultDescQuorum.Default.(int)
 	// resultDescError is the schema descriptor for error field.
-	resultDescError := resultFields[7].Descriptor()
+	resultDescError := resultFields[8].Descriptor()
 	// result.DefaultError holds the default value on creation for the error field.
 	result.DefaultError = resultDescError.Default.(string)
 	// resultDescMaintenance is the schema descriptor for maintenance field.
-	resultDescMaintenance := resultFields[8].Descriptor()
+	resultDescMaintenance := resultFields[9].Descriptor()
 	// result.DefaultMaintenance holds the default value on creation for the maintenance field.
 	result.DefaultMaintenance = resultDescMaintenance.Default.(bool)
 	rollupFields := schema.Rollup{}.Fields()

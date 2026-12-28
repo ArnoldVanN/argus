@@ -50,6 +50,20 @@ func (_c *ResultCreate) SetNillableRegion(v *string) *ResultCreate {
 	return _c
 }
 
+// SetQuorum sets the "quorum" field.
+func (_c *ResultCreate) SetQuorum(v int) *ResultCreate {
+	_c.mutation.SetQuorum(v)
+	return _c
+}
+
+// SetNillableQuorum sets the "quorum" field if the given value is not nil.
+func (_c *ResultCreate) SetNillableQuorum(v *int) *ResultCreate {
+	if v != nil {
+		_c.SetQuorum(*v)
+	}
+	return _c
+}
+
 // SetCheckedAt sets the "checked_at" field.
 func (_c *ResultCreate) SetCheckedAt(v time.Time) *ResultCreate {
 	_c.mutation.SetCheckedAt(v)
@@ -152,6 +166,10 @@ func (_c *ResultCreate) defaults() {
 		v := result.DefaultRegion
 		_c.mutation.SetRegion(v)
 	}
+	if _, ok := _c.mutation.Quorum(); !ok {
+		v := result.DefaultQuorum
+		_c.mutation.SetQuorum(v)
+	}
 	if _, ok := _c.mutation.Error(); !ok {
 		v := result.DefaultError
 		_c.mutation.SetError(v)
@@ -172,6 +190,9 @@ func (_c *ResultCreate) check() error {
 	}
 	if _, ok := _c.mutation.Region(); !ok {
 		return &ValidationError{Name: "region", err: errors.New(`ent: missing required field "Result.region"`)}
+	}
+	if _, ok := _c.mutation.Quorum(); !ok {
+		return &ValidationError{Name: "quorum", err: errors.New(`ent: missing required field "Result.quorum"`)}
 	}
 	if _, ok := _c.mutation.CheckedAt(); !ok {
 		return &ValidationError{Name: "checked_at", err: errors.New(`ent: missing required field "Result.checked_at"`)}
@@ -231,6 +252,10 @@ func (_c *ResultCreate) createSpec() (*Result, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Region(); ok {
 		_spec.SetField(result.FieldRegion, field.TypeString, value)
 		_node.Region = value
+	}
+	if value, ok := _c.mutation.Quorum(); ok {
+		_spec.SetField(result.FieldQuorum, field.TypeInt, value)
+		_node.Quorum = value
 	}
 	if value, ok := _c.mutation.CheckedAt(); ok {
 		_spec.SetField(result.FieldCheckedAt, field.TypeTime, value)
@@ -364,6 +389,24 @@ func (u *ResultUpsert) SetRegion(v string) *ResultUpsert {
 // UpdateRegion sets the "region" field to the value that was provided on create.
 func (u *ResultUpsert) UpdateRegion() *ResultUpsert {
 	u.SetExcluded(result.FieldRegion)
+	return u
+}
+
+// SetQuorum sets the "quorum" field.
+func (u *ResultUpsert) SetQuorum(v int) *ResultUpsert {
+	u.Set(result.FieldQuorum, v)
+	return u
+}
+
+// UpdateQuorum sets the "quorum" field to the value that was provided on create.
+func (u *ResultUpsert) UpdateQuorum() *ResultUpsert {
+	u.SetExcluded(result.FieldQuorum)
+	return u
+}
+
+// AddQuorum adds v to the "quorum" field.
+func (u *ResultUpsert) AddQuorum(v int) *ResultUpsert {
+	u.Add(result.FieldQuorum, v)
 	return u
 }
 
@@ -545,6 +588,27 @@ func (u *ResultUpsertOne) SetRegion(v string) *ResultUpsertOne {
 func (u *ResultUpsertOne) UpdateRegion() *ResultUpsertOne {
 	return u.Update(func(s *ResultUpsert) {
 		s.UpdateRegion()
+	})
+}
+
+// SetQuorum sets the "quorum" field.
+func (u *ResultUpsertOne) SetQuorum(v int) *ResultUpsertOne {
+	return u.Update(func(s *ResultUpsert) {
+		s.SetQuorum(v)
+	})
+}
+
+// AddQuorum adds v to the "quorum" field.
+func (u *ResultUpsertOne) AddQuorum(v int) *ResultUpsertOne {
+	return u.Update(func(s *ResultUpsert) {
+		s.AddQuorum(v)
+	})
+}
+
+// UpdateQuorum sets the "quorum" field to the value that was provided on create.
+func (u *ResultUpsertOne) UpdateQuorum() *ResultUpsertOne {
+	return u.Update(func(s *ResultUpsert) {
+		s.UpdateQuorum()
 	})
 }
 
@@ -906,6 +970,27 @@ func (u *ResultUpsertBulk) SetRegion(v string) *ResultUpsertBulk {
 func (u *ResultUpsertBulk) UpdateRegion() *ResultUpsertBulk {
 	return u.Update(func(s *ResultUpsert) {
 		s.UpdateRegion()
+	})
+}
+
+// SetQuorum sets the "quorum" field.
+func (u *ResultUpsertBulk) SetQuorum(v int) *ResultUpsertBulk {
+	return u.Update(func(s *ResultUpsert) {
+		s.SetQuorum(v)
+	})
+}
+
+// AddQuorum adds v to the "quorum" field.
+func (u *ResultUpsertBulk) AddQuorum(v int) *ResultUpsertBulk {
+	return u.Update(func(s *ResultUpsert) {
+		s.AddQuorum(v)
+	})
+}
+
+// UpdateQuorum sets the "quorum" field to the value that was provided on create.
+func (u *ResultUpsertBulk) UpdateQuorum() *ResultUpsertBulk {
+	return u.Update(func(s *ResultUpsert) {
+		s.UpdateQuorum()
 	})
 }
 

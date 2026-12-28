@@ -18,7 +18,7 @@ type EndpointState struct {
 func (EndpointState) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int("endpoint_id").Unique(),
-		field.Enum("status").Values("unknown", "up", "down").Default("unknown"),
+		field.Enum("status").Values("unknown", "up", "disrupted", "down").Default("unknown"),
 		field.Time("last_checked_at").Optional().Nillable(),
 		field.Int64("last_response_time_ms").Default(0),
 		field.String("last_error").Default(""),

@@ -1,4 +1,4 @@
-h1:GOISr1SavRq5jGo/LdqvCz2MOJ/DawafD08gWKscRKE=
+h1:gg1Xrgj4JyoL9iyE6Zm3XDJX5/H8aZPE8eTEK6QaUm4=
 20261028202337_baseline.sql h1:ybtZJTRy/qlR4GUet/ge3lxXwRrVa2oG5uatdc70nh8=
 20261029163053_add_notifications.sql h1:RoIVvmol2iWFh5i/IgXecpG2FJJf2AimtWzRpYOXS/s=
 20261103200239_add_sessions.sql h1:EUS2bDWkNhn2dSP7Ip09EtwkWoiJolEBi5w/QQ6zEbA=
@@ -25,3 +25,4 @@ h1:GOISr1SavRq5jGo/LdqvCz2MOJ/DawafD08gWKscRKE=
 20261226120000_rename_to_argus.sql h1:NOhtjI+07Tw/ZRNQDBDJCzyemZRrkYm3jIYIEhhjlow=
 20261227201726_add_regions.sql h1:uurlsSvkJmd8h9ppeiz447QGPvUMn5fG0AOk9/xb094=
 20261227212645_region_quorum_grace.sql h1:gZsABeoJ8p+oVqV5+2Oz/2lxq6xyRhVe280omVfVsf0=
+20261228191602_add_disrupted_status.sql h1:3L/QbK1OIWpdZSf5z4unLrIr8fUKWIjrMAN9LHhsMxg=

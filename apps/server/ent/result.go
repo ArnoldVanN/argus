@@ -26,6 +26,8 @@ type Result struct {
 	Slot int64 `json:"slot,omitempty"`
 	// Where the check ran.
 	Region string `json:"region,omitempty"`
+	// How many regions had to fail in this slot for the endpoint to count as failed.
+	Quorum int `json:"quorum,omitempty"`
 	// CheckedAt holds the value of the "checked_at" field.
 	CheckedAt time.Time `json:"checked_at,omitempty"`
 	// Success holds the value of the "success" field.
@@ -73,7 +75,7 @@ func (*Result) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case result.FieldSuccess, result.FieldMaintenance:
 			values[i] = new(sql.NullBool)
-		case result.FieldID, result.FieldEndpointID, result.FieldSlot, result.FieldResponseTimeMs:
+		case result.FieldID, result.FieldEndpointID, result.FieldSlot, result.FieldQuorum, result.FieldResponseTimeMs:
 			values[i] = new(sql.NullInt64)
 		case result.FieldRegion, result.FieldError:
 			values[i] = new(sql.NullString)
@@ -117,6 +119,12 @@ func (_m *Result) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field region", values[i])
 			} else if value.Valid {
 				_m.Region = value.String
+			}
+		case result.FieldQuorum:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field quorum", values[i])
+			} else if value.Valid {
+				_m.Quorum = int(value.Int64)
 			}
 		case result.FieldCheckedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -205,6 +213,9 @@ func (_m *Result) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("region=")
 	builder.WriteString(_m.Region)
+	builder.WriteString(", ")
+	builder.WriteString("quorum=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Quorum))
 	builder.WriteString(", ")
 	builder.WriteString("checked_at=")
 	builder.WriteString(_m.CheckedAt.Format(time.ANSIC))

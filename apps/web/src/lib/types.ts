@@ -1,11 +1,11 @@
 // Plain view models handed to client components. Protobuf messages carry
 // bigints and class-like metadata, so pages convert them first.
 
-export type Status = "up" | "down" | "unknown" | "paused" | "maintenance"
+export type Status = "up" | "disrupted" | "down" | "unknown" | "paused" | "maintenance"
 
 // Response times (avgMs, minMs, maxMs) cover successful checks only, and are
 // 0 when there were none. Checks during maintenance are counted apart and
-// left out of checks and successes.
+// left out of checks and successes. A check from several regions counts once.
 export type Bucket = {
   start: string
   checks: number
@@ -28,7 +28,12 @@ export type EndpointView = {
   lastResponseTimeMs: number
   uptime: number
   history: Bucket[]
+  // The last rounds of checks counted into history by live updates, newest
+  // first.
+  liveRounds?: Round[]
 }
+
+export type Round = { slot: string; checks: number; successes: number; maintenance: number }
 
 export type DashboardView = {
   key: string

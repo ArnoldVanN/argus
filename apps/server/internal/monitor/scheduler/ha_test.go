@@ -213,7 +213,7 @@ func TestHA(t *testing.T) {
 	if err := d.SQL.QueryRowContext(ctx, `SELECT count(*) FROM results`).Scan(&raw); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.SQL.QueryRowContext(ctx, `SELECT coalesce(sum(checks), 0) FROM rollups WHERE resolution = '1d'`).Scan(&rolled); err != nil {
+	if err := d.SQL.QueryRowContext(ctx, `SELECT coalesce(sum(checks), 0) FROM rollups WHERE resolution = '1d' AND region = ''`).Scan(&rolled); err != nil {
 		t.Fatal(err)
 	}
 	if raw == 0 || raw != rolled {

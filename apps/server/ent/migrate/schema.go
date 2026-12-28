@@ -161,7 +161,7 @@ var (
 	// EndpointStatesColumns holds the columns for the "endpoint_states" table.
 	EndpointStatesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"unknown", "up", "down"}, Default: "unknown"},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"unknown", "up", "disrupted", "down"}, Default: "unknown"},
 		{Name: "last_checked_at", Type: field.TypeTime, Nullable: true},
 		{Name: "last_response_time_ms", Type: field.TypeInt64, Default: 0},
 		{Name: "last_error", Type: field.TypeString, Default: ""},
@@ -345,6 +345,7 @@ var (
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "slot", Type: field.TypeInt64},
 		{Name: "region", Type: field.TypeString, Default: "home"},
+		{Name: "quorum", Type: field.TypeInt, Default: 1},
 		{Name: "checked_at", Type: field.TypeTime},
 		{Name: "success", Type: field.TypeBool},
 		{Name: "response_time_ms", Type: field.TypeInt64},
@@ -361,7 +362,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "results_endpoints_results",
-				Columns:    []*schema.Column{ResultsColumns[9]},
+				Columns:    []*schema.Column{ResultsColumns[10]},
 				RefColumns: []*schema.Column{EndpointsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -370,17 +371,17 @@ var (
 			{
 				Name:    "result_endpoint_id_slot_region",
 				Unique:  true,
-				Columns: []*schema.Column{ResultsColumns[9], ResultsColumns[1], ResultsColumns[2]},
+				Columns: []*schema.Column{ResultsColumns[10], ResultsColumns[1], ResultsColumns[2]},
 			},
 			{
 				Name:    "result_endpoint_id_checked_at",
 				Unique:  false,
-				Columns: []*schema.Column{ResultsColumns[9], ResultsColumns[3]},
+				Columns: []*schema.Column{ResultsColumns[10], ResultsColumns[4]},
 			},
 			{
 				Name:    "result_checked_at",
 				Unique:  false,
-				Columns: []*schema.Column{ResultsColumns[3]},
+				Columns: []*schema.Column{ResultsColumns[4]},
 			},
 		},
 	}

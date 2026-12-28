@@ -90,14 +90,17 @@ func TestNextQuorum(t *testing.T) {
 		want   string
 		alerts int
 	}{
-		{"one of three", "up", 0, down, on(reporting, up, up), "up", 0},
+		{"one of three", "up", 0, down, on(reporting, up, up), "disrupted", 0},
 		{"two of three", "up", 0, down, on(reporting, down, up), "down", 1},
-		{"two of three with quorum 3", "up", 3, down, on(reporting, down, up), "up", 0},
+		{"two of three with quorum 3", "up", 3, down, on(reporting, down, up), "disrupted", 0},
 		{"quorum 1", "up", 1, down, on(reporting, up, up), "down", 1},
 		{"others silent", "up", 0, down, on(silent, up, up), "down", 1},
-		{"others not reported yet", "unknown", 0, down, on(pending, none, none), "unknown", 0},
+		{"others not reported yet", "unknown", 0, down, on(pending, none, none), "disrupted", 0},
 		{"up before the others report", "unknown", 0, up, on(pending, none, none), "up", 0},
-		{"pending region was failing", "up", 0, down, on(pending, down, up), "up", 0},
+		{"pending region was failing", "up", 0, down, on(pending, down, up), "disrupted", 0},
+		{"disrupted, failing region pending", "disrupted", 0, up, on(pending, down, up), "disrupted", 0},
+		{"disrupted, failing region silent", "disrupted", 0, up, on(silent, down, up), "up", 0},
+		{"disrupted, recovered", "disrupted", 0, up, on(reporting, up, up), "up", 0},
 		{"outage, failing regions pending", "down", 0, up, on(pending, down, down), "down", 0},
 		{"outage, failing regions silent", "down", 0, up, on(silent, down, down), "up", 1},
 		{"outage, one failing and one silent", "down", 0, up, append(on(reporting, down), on(silent, down)...), "down", 0},

@@ -90,9 +90,9 @@ dashboards:
 	// Two hourly rollups inside the newest 4h bar of the 30d range.
 	webID := d.Ent.Endpoint.Query().Where(endpoint.Key("web")).OnlyIDX(ctx)
 	bar := time.Now().UTC().Truncate(4 * time.Hour)
-	d.Ent.Rollup.Create().SetEndpointID(webID).SetResolution(rollup.Resolution1h).SetBucket(bar).
+	d.Ent.Rollup.Create().SetEndpointID(webID).SetRegion(config.AllRegions).SetResolution(rollup.Resolution1h).SetBucket(bar).
 		SetChecks(4).SetSuccesses(4).SetRtSumMs(400).SetRtMinMs(50).SetRtMaxMs(200).ExecX(ctx)
-	d.Ent.Rollup.Create().SetEndpointID(webID).SetResolution(rollup.Resolution1h).SetBucket(bar.Add(time.Hour)).
+	d.Ent.Rollup.Create().SetEndpointID(webID).SetRegion(config.AllRegions).SetResolution(rollup.Resolution1h).SetBucket(bar.Add(time.Hour)).
 		SetChecks(6).SetSuccesses(5).SetRtSumMs(1400).SetRtMinMs(20).SetRtMaxMs(500).ExecX(ctx)
 	dash, err = pc.GetDashboard(ctx, connect.NewRequest(&commonv1.GetDashboardRequest{Key: "status", HistoryRange: commonv1.HistoryRange_HISTORY_RANGE_30D}))
 	if err != nil {

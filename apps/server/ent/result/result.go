@@ -18,6 +18,8 @@ const (
 	FieldSlot = "slot"
 	// FieldRegion holds the string denoting the region field in the database.
 	FieldRegion = "region"
+	// FieldQuorum holds the string denoting the quorum field in the database.
+	FieldQuorum = "quorum"
 	// FieldCheckedAt holds the string denoting the checked_at field in the database.
 	FieldCheckedAt = "checked_at"
 	// FieldSuccess holds the string denoting the success field in the database.
@@ -49,6 +51,7 @@ var Columns = []string{
 	FieldEndpointID,
 	FieldSlot,
 	FieldRegion,
+	FieldQuorum,
 	FieldCheckedAt,
 	FieldSuccess,
 	FieldResponseTimeMs,
@@ -70,6 +73,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultRegion holds the default value on creation for the "region" field.
 	DefaultRegion string
+	// DefaultQuorum holds the default value on creation for the "quorum" field.
+	DefaultQuorum int
 	// DefaultError holds the default value on creation for the "error" field.
 	DefaultError string
 	// DefaultMaintenance holds the default value on creation for the "maintenance" field.
@@ -97,6 +102,11 @@ func BySlot(opts ...sql.OrderTermOption) OrderOption {
 // ByRegion orders the results by the region field.
 func ByRegion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRegion, opts...).ToFunc()
+}
+
+// ByQuorum orders the results by the quorum field.
+func ByQuorum(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldQuorum, opts...).ToFunc()
 }
 
 // ByCheckedAt orders the results by the checked_at field.

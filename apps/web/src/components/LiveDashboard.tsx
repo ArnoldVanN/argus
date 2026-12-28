@@ -18,6 +18,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { toStatus } from "@/lib/convert"
 import { incidentHref, isOpen } from "@/lib/incidents"
 import { cn } from "@/lib/utils"
+import { applyUpdate } from "@/lib/live-update"
 import type { DashboardView, EndpointView, IncidentView, Status } from "@/lib/types"
 import { formatAgo, formatUptime } from "./format"
 import { HistoryBars } from "./HistoryBars"
@@ -69,15 +70,17 @@ function setUrlParam(name: string, value: string) {
   window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname)
 }
 
-// "unstable": currently up, but with failed checks in the shown range.
+// "unstable": disrupted, or currently up but with failed checks in the shown
+// range.
 function matchesFilter(e: EndpointView, f: Filter): boolean {
   if (f === "down") return e.status === "down"
   if (f === "unstable")
     return (
-      e.status !== "down" &&
-      e.status !== "paused" &&
-      e.status !== "maintenance" &&
-      e.history.some((b) => b.successes < b.checks)
+      e.status === "disrupted" ||
+      (e.status !== "down" &&
+        e.status !== "paused" &&
+        e.status !== "maintenance" &&
+        e.history.some((b) => b.successes < b.checks))
     )
   return true
 }
@@ -192,7 +195,12 @@ export function LiveDashboard({ initial, scope, linkBase, range, tabs, heading, 
             setDash((d) =>
               applyUpdate(d, u.key, {
                 status: toStatus(u.status),
-                success: u.success,
+                round: {
+                  slot: String(u.slot),
+                  checks: u.checks,
+                  successes: u.successes,
+                  maintenance: u.maintenance,
+                },
                 checkedAt: u.checkedAt ? timestampDate(u.checkedAt).toISOString() : null,
                 responseTimeMs: Number(u.responseTimeMs),
               }),
@@ -314,7 +322,7 @@ export function LiveDashboard({ initial, scope, linkBase, range, tabs, heading, 
           >
             <ToggleGroupItem value="all">All</ToggleGroupItem>
             <ToggleGroupItem value="down">Down{counts.down > 0 && ` (${counts.down})`}</ToggleGroupItem>
-            <ToggleGroupItem value="unstable" title="Up now, but with failed checks in this range">
+            <ToggleGroupItem value="unstable" title="Disrupted now, or up with failed checks in this range">
               Unstable{counts.unstable > 0 && ` (${counts.unstable})`}
             </ToggleGroupItem>
           </ToggleGroup>
@@ -377,6 +385,7 @@ export function LiveDashboard({ initial, scope, linkBase, range, tabs, heading, 
 // how many endpoints are up, so a hidden outage isn't missed.
 function SectionHeader({ title, endpoints, open }: { title: string; endpoints: EndpointView[]; open: boolean }) {
   const down = endpoints.filter((e) => e.status === "down").length
+  const disrupted = endpoints.filter((e) => e.status === "disrupted").length
   const up = endpoints.filter((e) => e.status === "up").length
   const paused = endpoints.filter((e) => e.status === "paused").length
   const maintenance = endpoints.filter((e) => e.status === "maintenance").length
@@ -384,13 +393,15 @@ function SectionHeader({ title, endpoints, open }: { title: string; endpoints: E
   const status: Status =
     down > 0
       ? "down"
-      : paused === endpoints.length
-        ? "paused"
-        : maintenance > 0
-          ? "maintenance"
-          : up === counted
-            ? "up"
-            : "unknown"
+      : disrupted > 0
+        ? "disrupted"
+        : paused === endpoints.length
+          ? "paused"
+          : maintenance > 0
+            ? "maintenance"
+            : up === counted
+              ? "up"
+              : "unknown"
   return (
     <CollapsibleTrigger className="argus-section-title mb-2 flex w-full items-center gap-1.5 text-left text-xs font-medium tracking-wider text-muted-foreground uppercase hover:text-foreground disabled:hover:text-muted-foreground">
       <ChevronRight className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")} />
@@ -400,46 +411,11 @@ function SectionHeader({ title, endpoints, open }: { title: string; endpoints: E
           <span className="argus-status-dot" data-status={status} />
           {status === "paused"
             ? "paused"
-            : `${up}/${counted} up${maintenance > 0 ? ` · ${maintenance} in maintenance` : ""}`}
+            : `${up}/${counted} up${disrupted > 0 ? ` · ${disrupted} disrupted` : ""}${maintenance > 0 ? ` · ${maintenance} in maintenance` : ""}`}
         </span>
       )}
     </CollapsibleTrigger>
   )
-}
-
-function applyUpdate(
-  d: DashboardView,
-  key: string,
-  u: { status: Status; success: boolean; checkedAt: string | null; responseTimeMs: number },
-): DashboardView {
-  return {
-    ...d,
-    sections: d.sections.map((s) => ({
-      ...s,
-      endpoints: s.endpoints.map((e) => {
-        if (e.key !== key) return e
-        // Count the check into the newest bar so it moves without a reload.
-        const history = e.history.slice()
-        const last = history[history.length - 1]
-        if (last && u.status === "maintenance") {
-          // Maintenance checks are counted apart, like the rollups.
-          history[history.length - 1] = { ...last, maintenance: last.maintenance + 1 }
-        } else if (last) {
-          const rt = u.success
-            ? {
-                successes: last.successes + 1,
-                avgMs: (last.avgMs * last.successes + u.responseTimeMs) / (last.successes + 1),
-                minMs: last.successes ? Math.min(last.minMs, u.responseTimeMs) : u.responseTimeMs,
-                maxMs: Math.max(last.maxMs, u.responseTimeMs),
-              }
-            : {}
-          // Response times only count successful checks, like the rollups.
-          history[history.length - 1] = { ...last, checks: last.checks + 1, ...rt }
-        }
-        return { ...e, status: u.status, lastCheckedAt: u.checkedAt, lastResponseTimeMs: u.responseTimeMs, history }
-      }),
-    })),
-  }
 }
 
 // Up to this many affected endpoints are named in the overall banner, each
@@ -459,6 +435,7 @@ function OverallStatus({
   onShowDown?: () => void
 }) {
   const down = endpoints.filter((e) => e.status === "down")
+  const disrupted = endpoints.filter((e) => e.status === "disrupted")
   const maintenance = endpoints.filter((e) => e.status === "maintenance")
   let state: "operational" | "degraded" | "outage" | "paused" | "maintenance" = "operational"
   let text: React.ReactNode = "All systems operational"
@@ -478,6 +455,14 @@ function OverallStatus({
         <OverallButton onClick={onShowDown}>{count}</OverallButton>
       ) : (
         count
+      )
+  } else if (disrupted.length > 0) {
+    state = "degraded"
+    text =
+      disrupted.length <= NAMED_MAX ? (
+        <Named endpoints={disrupted} verb="disrupted" onReveal={onReveal} />
+      ) : (
+        `${disrupted.length} services disrupted`
       )
   } else if (maintenance.length > 0) {
     state = "maintenance"
@@ -581,7 +566,9 @@ function EndpointRow({
           </Badge>
         )}
         <span className="argus-endpoint-meta ml-auto hidden shrink-0 text-xs whitespace-nowrap text-muted-foreground sm:inline">
-          {(e.status === "up" || e.status === "down") && <span>{e.lastResponseTimeMs} ms · </span>}
+          {(e.status === "up" || e.status === "disrupted" || e.status === "down") && (
+            <span>{e.lastResponseTimeMs} ms · </span>
+          )}
           {now !== null && <span>{formatAgo(e.lastCheckedAt, now)}</span>}
         </span>
         <span className="argus-uptime min-w-16 text-right text-sm tabular-nums max-sm:ml-auto">

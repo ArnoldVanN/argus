@@ -111,6 +111,29 @@ func quorumFailing(spec *config.Endpoint, cur regionState, others []otherRegion,
 	return failing >= spec.RegionQuorum(total)
 }
 
+// roundQuorum returns how many regions have to fail in a slot for the endpoint
+// to count as failed in it. others are the regions besides the one that just
+// reported. During an outage, a failing region without a recent result already
+// counts as failed, as in quorumFailing. It returns 0 when pending regions
+// keep the endpoint down whatever the others report.
+func roundQuorum(spec *config.Endpoint, others []otherRegion, outage bool) int {
+	total, alreadyFailing, required := 1, 0, 1
+	for _, r := range others {
+		failing := outage && r.Presence != reporting && r.Status == "down"
+		if r.Presence == silent && !failing {
+			continue
+		}
+		total++
+		if failing {
+			alreadyFailing++
+			if r.Presence == pending {
+				required = 0
+			}
+		}
+	}
+	return max(required, spec.RegionQuorum(total)-alreadyFailing)
+}
+
 // next returns the endpoint's state after the result out, and the alerts that
 // triggers or resolves. cur is the state of the region out came from, with out
 // already applied. It's pure so the threshold logic can be tested without a
@@ -124,9 +147,15 @@ func next(prev state, cur regionState, others []otherRegion, out checker.Outcome
 	anyUp := cur.Status == "up" || slices.ContainsFunc(others, func(r otherRegion) bool {
 		return r.Presence == reporting && r.Status == "up"
 	})
+	wasFailing := prev.Status == "down" || prev.Status == "disrupted"
+	anyDown := cur.Status == "down" || slices.ContainsFunc(others, func(r otherRegion) bool {
+		return r.Status == "down" && (r.Presence == reporting || r.Presence == pending && wasFailing)
+	})
 	switch {
 	case quorumFailing(spec, cur, others, prev.Status == "down", func(r regionState) bool { return r.Status == "down" }):
 		updated.Status = "down"
+	case anyDown:
+		updated.Status = "disrupted"
 	case anyUp:
 		updated.Status = "up"
 	}
@@ -160,7 +189,8 @@ func next(prev state, cur regionState, others []otherRegion, out checker.Outcome
 			updated.Triggered[i] = false
 			if a.ResolvedEnabled() {
 				ev.Kind = notify.Resolved
-				// Unknown if the endpoint came back up before this alert
+				ev.Disrupted = updated.Status == "disrupted"
+				// Unknown if the endpoint stopped being down before this alert
 				// resolved, as ChangedAt has moved on.
 				if prev.Status == "down" && !prev.ChangedAt.IsZero() {
 					ev.DownSince = &prev.ChangedAt

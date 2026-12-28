@@ -84,9 +84,10 @@ const DefaultStatus = StatusUnknown
 
 // Status values.
 const (
-	StatusUnknown Status = "unknown"
-	StatusUp      Status = "up"
-	StatusDown    Status = "down"
+	StatusUnknown   Status = "unknown"
+	StatusUp        Status = "up"
+	StatusDisrupted Status = "disrupted"
+	StatusDown      Status = "down"
 )
 
 func (s Status) String() string {
@@ -96,7 +97,7 @@ func (s Status) String() string {
 // StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
 func StatusValidator(s Status) error {
 	switch s {
-	case StatusUnknown, StatusUp, StatusDown:
+	case StatusUnknown, StatusUp, StatusDisrupted, StatusDown:
 		return nil
 	default:
 		return fmt.Errorf("endpointstate: invalid enum value for status field: %q", s)

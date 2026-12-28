@@ -9,6 +9,7 @@ import (
 
 	"github.com/ArnoldVanN/argus/apps/server/internal/config"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/db"
+	"github.com/ArnoldVanN/argus/apps/server/internal/store/rounds"
 )
 
 // Buckets are aligned to this origin, so days are UTC days.
@@ -43,6 +44,25 @@ SELECT endpoint_id, region, '5m', date_bin('5 minutes', checked_at, ` + origin +
 FROM results
 WHERE checked_at >= date_bin('5 minutes', now() - $1::interval, ` + origin + `)
 GROUP BY endpoint_id, region, b
+ON CONFLICT (endpoint_id, resolution, bucket, region) DO UPDATE SET
+  checks = EXCLUDED.checks, successes = EXCLUDED.successes, maintenance = EXCLUDED.maintenance,
+  rt_sum_ms = EXCLUDED.rt_sum_ms, rt_min_ms = EXCLUDED.rt_min_ms, rt_max_ms = EXCLUDED.rt_max_ms`,
+	},
+	// The endpoint as a whole. A round is in the bucket of the result stored
+	// first, which can be before the window.
+	{
+		name:     "5m",
+		lookback: "2 hours",
+		query: `
+INSERT INTO rollups (endpoint_id, region, resolution, bucket, checks, successes, maintenance, rt_sum_ms, rt_min_ms, rt_max_ms)
+SELECT endpoint_id, '` + config.AllRegions + `', '5m', date_bin('5 minutes', checked_at, ` + origin + `) AS b,
+       sum(checks), sum(successes), sum(maintenance),
+       coalesce(sum(rt_avg_ms) FILTER (WHERE successes > 0), 0),
+       coalesce(min(rt_min_ms) FILTER (WHERE successes > 0), 0),
+       coalesce(max(rt_max_ms) FILTER (WHERE successes > 0), 0)
+FROM (` + rounds.Query(`checked_at >= date_bin('5 minutes', now() - $1::interval, `+origin+`)`) + `) rounds
+WHERE checked_at >= date_bin('5 minutes', now() - $1::interval, ` + origin + `)
+GROUP BY endpoint_id, b
 ON CONFLICT (endpoint_id, resolution, bucket, region) DO UPDATE SET
   checks = EXCLUDED.checks, successes = EXCLUDED.successes, maintenance = EXCLUDED.maintenance,
   rt_sum_ms = EXCLUDED.rt_sum_ms, rt_min_ms = EXCLUDED.rt_min_ms, rt_max_ms = EXCLUDED.rt_max_ms`,

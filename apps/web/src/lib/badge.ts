@@ -5,6 +5,7 @@
 export const BADGE_COLORS = {
   up: "#16a34a",
   partial: "#f59e0b",
+  disrupted: "#f59e0b",
   down: "#dc2626",
   unknown: "#a1a1a1",
   paused: "#a1a1a1",

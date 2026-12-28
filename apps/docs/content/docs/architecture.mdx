@@ -47,10 +47,14 @@ database access.
 4. The status and alert state is updated under a row lock, one result at a
    time. Notifications are queued in the same transaction, so each alert is
    queued once.
-5. Every worker sends from that queue, locking an event while it sends it. If
+5. An endpoint is down when enough of its regions are, 2 by default, and
+   disrupted when fewer are. Uptime follows the same quorum: the results of a
+   slot count as one check, which fails when enough regions failed. Each
+   region's own counts are kept too.
+6. Every worker sends from that queue, locking an event while it sends it. If
    the worker dies mid-send, the lock goes with its connection and another
    worker sends the event instead.
-6. A worker that shuts down cleanly deregisters, so the others take over at
+7. A worker that shuts down cleanly deregisters, so the others take over at
    their next tick. One that crashes is replaced within ~15–20s.
 
 Rollups, retention, and config sync run under Postgres advisory locks: any
@@ -73,9 +77,9 @@ the stream opens and every 30s after, and ends the stream once it's revoked.
 | Table        | Granularity | Default retention | Used for                     |
 | ------------ | ----------- | ----------------- | ---------------------------- |
 | `results`    | each check  | 14 days           | latest status, recent checks |
-| `rollups` 5m | 5 minutes   | 90 days           | (source for hourly)          |
-| `rollups` 1h | 1 hour      | 2 years           | 24h and 7d views             |
-| `rollups` 1d | 1 day       | forever           | 30d, 90d and 1y views        |
+| `rollups` 5m | 5 minutes   | 90 days           | 24h view                     |
+| `rollups` 1h | 1 hour      | 2 years           | 7d, 30d and 90d views        |
+| `rollups` 1d | 1 day       | forever           | 1y view                      |
 
 Dashboards only read rollups. 500 endpoints checked every 30 seconds produce
 ~1.4M raw rows a day, but only ~9M hourly rows over two years, which Postgres

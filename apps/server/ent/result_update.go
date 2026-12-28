@@ -81,6 +81,27 @@ func (_u *ResultUpdate) SetNillableRegion(v *string) *ResultUpdate {
 	return _u
 }
 
+// SetQuorum sets the "quorum" field.
+func (_u *ResultUpdate) SetQuorum(v int) *ResultUpdate {
+	_u.mutation.ResetQuorum()
+	_u.mutation.SetQuorum(v)
+	return _u
+}
+
+// SetNillableQuorum sets the "quorum" field if the given value is not nil.
+func (_u *ResultUpdate) SetNillableQuorum(v *int) *ResultUpdate {
+	if v != nil {
+		_u.SetQuorum(*v)
+	}
+	return _u
+}
+
+// AddQuorum adds value to the "quorum" field.
+func (_u *ResultUpdate) AddQuorum(v int) *ResultUpdate {
+	_u.mutation.AddQuorum(v)
+	return _u
+}
+
 // SetCheckedAt sets the "checked_at" field.
 func (_u *ResultUpdate) SetCheckedAt(v time.Time) *ResultUpdate {
 	_u.mutation.SetCheckedAt(v)
@@ -254,6 +275,12 @@ func (_u *ResultUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Region(); ok {
 		_spec.SetField(result.FieldRegion, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.Quorum(); ok {
+		_spec.SetField(result.FieldQuorum, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedQuorum(); ok {
+		_spec.AddField(result.FieldQuorum, field.TypeInt, value)
+	}
 	if value, ok := _u.mutation.CheckedAt(); ok {
 		_spec.SetField(result.FieldCheckedAt, field.TypeTime, value)
 	}
@@ -380,6 +407,27 @@ func (_u *ResultUpdateOne) SetNillableRegion(v *string) *ResultUpdateOne {
 	if v != nil {
 		_u.SetRegion(*v)
 	}
+	return _u
+}
+
+// SetQuorum sets the "quorum" field.
+func (_u *ResultUpdateOne) SetQuorum(v int) *ResultUpdateOne {
+	_u.mutation.ResetQuorum()
+	_u.mutation.SetQuorum(v)
+	return _u
+}
+
+// SetNillableQuorum sets the "quorum" field if the given value is not nil.
+func (_u *ResultUpdateOne) SetNillableQuorum(v *int) *ResultUpdateOne {
+	if v != nil {
+		_u.SetQuorum(*v)
+	}
+	return _u
+}
+
+// AddQuorum adds value to the "quorum" field.
+func (_u *ResultUpdateOne) AddQuorum(v int) *ResultUpdateOne {
+	_u.mutation.AddQuorum(v)
 	return _u
 }
 
@@ -585,6 +633,12 @@ func (_u *ResultUpdateOne) sqlSave(ctx context.Context) (_node *Result, err erro
 	}
 	if value, ok := _u.mutation.Region(); ok {
 		_spec.SetField(result.FieldRegion, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Quorum(); ok {
+		_spec.SetField(result.FieldQuorum, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedQuorum(); ok {
+		_spec.AddField(result.FieldQuorum, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.CheckedAt(); ok {
 		_spec.SetField(result.FieldCheckedAt, field.TypeTime, value)

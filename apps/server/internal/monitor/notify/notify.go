@@ -49,6 +49,9 @@ type Event struct {
 	Failures         int      `json:"failures,omitempty"`
 	// Resolved only: when the endpoint went down, if known.
 	DownSince *time.Time `json:"downSince,omitempty"`
+	// Resolved only: the endpoint is still down in some regions, but in too few
+	// to count as down.
+	Disrupted bool `json:"disrupted,omitempty"`
 }
 
 // Title is the one-line summary notifications lead with. The site tells apart
@@ -59,6 +62,9 @@ func (ev Event) Title() string {
 		name = ev.Site + " / " + name
 	}
 	if ev.Kind == Resolved {
+		if ev.Disrupted {
+			return name + " is no longer down, but still disrupted"
+		}
 		return name + " is back up"
 	}
 	return name + " is down"

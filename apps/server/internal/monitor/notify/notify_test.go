@@ -94,6 +94,11 @@ func TestSlackAndDiscord(t *testing.T) {
 	if f := emb["fields"].([]any); len(f) != 1 || f[0].(map[string]any)["name"] != "Downtime" || f[0].(map[string]any)["value"] != "1h5m" {
 		t.Errorf("discord fields = %v", f)
 	}
+
+	resolved.Disrupted = true
+	if got := resolved.Title(); got != "acme / API is no longer down, but still disrupted" || color(resolved) != colorDisrupted {
+		t.Errorf("resolved while disrupted: title %q, color %x", got, color(resolved))
+	}
 }
 
 func TestHTTPError(t *testing.T) {
