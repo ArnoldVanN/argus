@@ -22,6 +22,8 @@ func (EndpointState) Fields() []ent.Field {
 		field.Time("last_checked_at").Optional().Nillable(),
 		field.Int64("last_response_time_ms").Default(0),
 		field.String("last_error").Default(""),
+		field.JSON("alert_targets", []string{}).Optional().
+			Comment("Per alert index: its target when this state was saved, to match the state to the alerts after they change"),
 		field.JSON("downtimes", []time.Duration{}).Optional().
 			Comment("Per alert index: how long the endpoint has been down in nanoseconds, without maintenance, since the alert last resolved"),
 		field.JSON("triggered_alerts", []string{}).Optional().

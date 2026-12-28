@@ -29,6 +29,8 @@ func (RegionState) Fields() []ent.Field {
 		field.Time("last_checked_at"),
 		field.Int64("last_response_time_ms").Default(0),
 		field.String("last_error").Default(""),
+		field.JSON("alert_targets", []string{}).Optional().
+			Comment("Per alert index: its target when this state was saved, to match the state to the alerts after they change"),
 		field.JSON("alert_statuses", []string{}).Optional().
 			Comment("Per alert index: this region's status by the alert's thresholds instead of the endpoint's"),
 		field.Bool("maintenance").Default(false).

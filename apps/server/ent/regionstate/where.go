@@ -515,6 +515,16 @@ func LastErrorContainsFold(v string) predicate.RegionState {
 	return predicate.RegionState(sql.FieldContainsFold(FieldLastError, v))
 }
 
+// AlertTargetsIsNil applies the IsNil predicate on the "alert_targets" field.
+func AlertTargetsIsNil() predicate.RegionState {
+	return predicate.RegionState(sql.FieldIsNull(FieldAlertTargets))
+}
+
+// AlertTargetsNotNil applies the NotNil predicate on the "alert_targets" field.
+func AlertTargetsNotNil() predicate.RegionState {
+	return predicate.RegionState(sql.FieldNotNull(FieldAlertTargets))
+}
+
 // AlertStatusesIsNil applies the IsNil predicate on the "alert_statuses" field.
 func AlertStatusesIsNil() predicate.RegionState {
 	return predicate.RegionState(sql.FieldIsNull(FieldAlertStatuses))

@@ -206,6 +206,24 @@ func (_u *RegionStateUpdate) SetNillableLastError(v *string) *RegionStateUpdate 
 	return _u
 }
 
+// SetAlertTargets sets the "alert_targets" field.
+func (_u *RegionStateUpdate) SetAlertTargets(v []string) *RegionStateUpdate {
+	_u.mutation.SetAlertTargets(v)
+	return _u
+}
+
+// AppendAlertTargets appends value to the "alert_targets" field.
+func (_u *RegionStateUpdate) AppendAlertTargets(v []string) *RegionStateUpdate {
+	_u.mutation.AppendAlertTargets(v)
+	return _u
+}
+
+// ClearAlertTargets clears the value of the "alert_targets" field.
+func (_u *RegionStateUpdate) ClearAlertTargets() *RegionStateUpdate {
+	_u.mutation.ClearAlertTargets()
+	return _u
+}
+
 // SetAlertStatuses sets the "alert_statuses" field.
 func (_u *RegionStateUpdate) SetAlertStatuses(v []string) *RegionStateUpdate {
 	_u.mutation.SetAlertStatuses(v)
@@ -358,6 +376,17 @@ func (_u *RegionStateUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if value, ok := _u.mutation.LastError(); ok {
 		_spec.SetField(regionstate.FieldLastError, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.AlertTargets(); ok {
+		_spec.SetField(regionstate.FieldAlertTargets, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedAlertTargets(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, regionstate.FieldAlertTargets, value)
+		})
+	}
+	if _u.mutation.AlertTargetsCleared() {
+		_spec.ClearField(regionstate.FieldAlertTargets, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.AlertStatuses(); ok {
 		_spec.SetField(regionstate.FieldAlertStatuses, field.TypeJSON, value)
@@ -599,6 +628,24 @@ func (_u *RegionStateUpdateOne) SetNillableLastError(v *string) *RegionStateUpda
 	return _u
 }
 
+// SetAlertTargets sets the "alert_targets" field.
+func (_u *RegionStateUpdateOne) SetAlertTargets(v []string) *RegionStateUpdateOne {
+	_u.mutation.SetAlertTargets(v)
+	return _u
+}
+
+// AppendAlertTargets appends value to the "alert_targets" field.
+func (_u *RegionStateUpdateOne) AppendAlertTargets(v []string) *RegionStateUpdateOne {
+	_u.mutation.AppendAlertTargets(v)
+	return _u
+}
+
+// ClearAlertTargets clears the value of the "alert_targets" field.
+func (_u *RegionStateUpdateOne) ClearAlertTargets() *RegionStateUpdateOne {
+	_u.mutation.ClearAlertTargets()
+	return _u
+}
+
 // SetAlertStatuses sets the "alert_statuses" field.
 func (_u *RegionStateUpdateOne) SetAlertStatuses(v []string) *RegionStateUpdateOne {
 	_u.mutation.SetAlertStatuses(v)
@@ -781,6 +828,17 @@ func (_u *RegionStateUpdateOne) sqlSave(ctx context.Context) (_node *RegionState
 	}
 	if value, ok := _u.mutation.LastError(); ok {
 		_spec.SetField(regionstate.FieldLastError, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.AlertTargets(); ok {
+		_spec.SetField(regionstate.FieldAlertTargets, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedAlertTargets(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, regionstate.FieldAlertTargets, value)
+		})
+	}
+	if _u.mutation.AlertTargetsCleared() {
+		_spec.ClearField(regionstate.FieldAlertTargets, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.AlertStatuses(); ok {
 		_spec.SetField(regionstate.FieldAlertStatuses, field.TypeJSON, value)

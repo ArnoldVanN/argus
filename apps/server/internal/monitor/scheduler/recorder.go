@@ -131,8 +131,8 @@ func (r *Recorder) apply(ctx context.Context, res regionResult) (*events.Update,
 
 	prev := state{
 		Status:    string(st.Status),
-		Triggered: st.TriggeredAlerts,
-		Downtimes: st.Downtimes,
+		Triggered: matchAlerts(st.TriggeredAlerts, st.AlertTargets, res.Spec.Alerts),
+		Downtimes: matchAlerts(st.Downtimes, st.AlertTargets, res.Spec.Alerts),
 	}
 	if resumed(st.LastCheckedAt, res.ResumedAt) {
 		prev = state{Status: string(endpointstate.StatusUnknown)}
@@ -140,7 +140,7 @@ func (r *Recorder) apply(ctx context.Context, res regionResult) (*events.Update,
 	prevRegion := regions[res.Region]
 	cur := regionState{Status: string(regionstate.StatusUnknown)}
 	if prevRegion != nil && !resumed(&prevRegion.LastCheckedAt, res.ResumedAt) {
-		cur = toRegionState(prevRegion)
+		cur = toRegionState(prevRegion, res.Spec.Alerts)
 	}
 	others, awaited := otherRegions(res.Spec, res.Region, regions, st, res.Outcome.CheckedAt, res.ResumedAt)
 
@@ -153,12 +153,9 @@ func (r *Recorder) apply(ctx context.Context, res regionResult) (*events.Update,
 	if isDown(prev.Status) {
 		from, to := *st.LastCheckedAt, res.Outcome.CheckedAt
 		down := max(0, to.Sub(from)-res.Windows.Overlap(config.Ref(res.Spec.Site, res.Spec.Key), from, to))
-		downtimes := make([]time.Duration, len(res.Spec.Alerts))
-		copy(downtimes, prev.Downtimes)
-		for i := range downtimes {
-			downtimes[i] += down
+		for i := range prev.Downtimes {
+			prev.Downtimes[i] += down
 		}
-		prev.Downtimes = downtimes
 	}
 
 	updated, evs := prev, []notify.Event(nil)
@@ -248,6 +245,7 @@ func saveState(ctx context.Context, tx *ent.Tx, res regionResult, stored *ent.En
 	out := res.Outcome
 	upd := tx.EndpointState.UpdateOne(stored).
 		SetStatus(endpointstate.Status(updated.Status)).
+		SetAlertTargets(alertTargets(res.Spec.Alerts)).
 		SetTriggeredAlerts(orEmpty(updated.Triggered)).
 		SetDowntimes(orEmpty(updated.Downtimes)).
 		SetAwaitedRegions(awaited)
@@ -293,7 +291,7 @@ func otherRegions(spec *config.Endpoint, region string, regions map[string]*ent.
 		rs := regions[name]
 		known := rs != nil && !resumed(&rs.LastCheckedAt, resumedAt)
 		if known {
-			o.regionState = toRegionState(rs)
+			o.regionState = toRegionState(rs, spec.Alerts)
 		}
 		if known && now.Sub(rs.LastCheckedAt) < silent {
 			o.Presence = reporting
@@ -314,15 +312,40 @@ func otherRegions(spec *config.Endpoint, region string, regions map[string]*ent.
 	return others, awaited
 }
 
-func toRegionState(rs *ent.RegionState) regionState {
+func toRegionState(rs *ent.RegionState, alerts []config.Alert) regionState {
 	return regionState{
 		Status:        string(rs.Status),
 		Failures:      rs.ConsecutiveFailures,
 		Successes:     rs.ConsecutiveSuccesses,
 		Unhealthy:     rs.ConsecutiveUnhealthy,
 		Healthy:       rs.ConsecutiveHealthy,
-		AlertStatuses: rs.AlertStatuses,
+		AlertStatuses: matchAlerts(rs.AlertStatuses, rs.AlertTargets, alerts),
 	}
+}
+
+func alertTargets(alerts []config.Alert) []string {
+	targets := make([]string, len(alerts))
+	for i, a := range alerts {
+		targets[i] = a.Target
+	}
+	return targets
+}
+
+// matchAlerts reorders stored, whose values belong to the alerts that had
+// targets, to match alerts. A new alert gets the zero value. Alerts with the
+// same target are matched in order, as nothing else identifies them.
+func matchAlerts[T any](stored []T, targets []string, alerts []config.Alert) []T {
+	byTarget := map[string][]T{}
+	for i := range min(len(stored), len(targets)) {
+		byTarget[targets[i]] = append(byTarget[targets[i]], stored[i])
+	}
+	matched := make([]T, len(alerts))
+	for i, a := range alerts {
+		if values := byTarget[a.Target]; len(values) > 0 {
+			matched[i], byTarget[a.Target] = values[0], values[1:]
+		}
+	}
+	return matched
 }
 
 // orEmpty keeps an upsert or a JSON column from treating nil values as unset.
@@ -349,6 +372,7 @@ func saveRegion(ctx context.Context, tx *ent.Tx, res regionResult, stored *ent.R
 		SetConsecutiveSuccesses(updated.Successes).
 		SetConsecutiveUnhealthy(updated.Unhealthy).
 		SetConsecutiveHealthy(updated.Healthy).
+		SetAlertTargets(alertTargets(res.Spec.Alerts)).
 		SetAlertStatuses(orEmpty(updated.AlertStatuses)).
 		SetLastCheckedAt(at).
 		SetLastResponseTimeMs(rt).

@@ -46,5 +46,7 @@ done
 echo "Generating migration '${NAME}'…"
 ( cd "$SERVER_DIR" && ATLAS_DEV_URL="$DEV_URL" go run ./cmd/migrate-diff "$NAME" )
 
-echo "Done. Review the new file in apps/server/migrations/postgres/, then:"
+echo "Done. Review the new file in apps/server/migrations/postgres/. If you edit it, run:"
+echo "  cd apps/server && go run ./cmd/migrate-hash"
+echo "Then apply it to the local dev DB:"
 echo "  scripts/dev-db-up.sh"

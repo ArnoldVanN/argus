@@ -28,6 +28,10 @@ func (d *DB) Migrate(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	return d.migrate(ctx, files)
+}
+
+func (d *DB) migrate(ctx context.Context, files []migrationFile) error {
 	return d.WithLock(ctx, LockMigrate, func(ctx context.Context) error {
 		// Databases created before the rename from Seer keep their applied
 		// versions under the old table name.

@@ -283,6 +283,82 @@ func TestNewRegionSuccessThreshold(t *testing.T) {
 	r.expect("two successes from the new region", endpointstate.StatusDisrupted, 2)
 }
 
+// TestAlertsChangeDuringOutage edits the alerts after slack was sent one, but
+// before email's failure threshold. Only slack is sent the recovery, once
+// neither region is down.
+func TestAlertsChangeDuringOutage(t *testing.T) {
+	slack := config.Alert{Target: "slack", FailureThreshold: 1, SuccessThreshold: 1}
+	slackLater := config.Alert{Target: "slack", FailureThreshold: 5, SuccessThreshold: 1}
+	email := config.Alert{Target: "email", FailureThreshold: 5, SuccessThreshold: 1}
+	pager := config.Alert{Target: "pager", FailureThreshold: 5, SuccessThreshold: 1}
+	for _, tc := range []struct {
+		name          string
+		before, after []config.Alert
+		wantResolved  bool
+	}{
+		{"swapped", []config.Alert{slack, email}, []config.Alert{email, slack}, true},
+		{"earlier alert removed", []config.Alert{email, slack}, []config.Alert{slack}, true},
+		{"alert added before it", []config.Alert{slack}, []config.Alert{pager, slack}, true},
+		{"alert added before two to the same target", []config.Alert{slack, slackLater}, []config.Alert{email, slack, slackLater}, true},
+		{"triggered alert removed", []config.Alert{slack, email}, []config.Alert{email}, false},
+		{"target replaced", []config.Alert{slack}, []config.Alert{email}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRegionRig(t, "home", "eu")
+			r.spec.Quorum, r.spec.Alerts = 1, tc.before
+			r.record(0, "home", false)
+			r.record(0, "eu", false)
+			r.expect("down", endpointstate.StatusDown, 1)
+
+			r.spec.Alerts = tc.after
+			r.record(1, "home", true)
+			r.expect("eu still down", endpointstate.StatusDown, 1)
+			r.record(2, "eu", true)
+
+			rows := r.d.Ent.Notification.Query().Order(ent.Asc(notification.FieldID)).AllX(context.Background())
+			if gotResolved := len(rows) == 2; gotResolved != tc.wantResolved || len(rows) > 2 {
+				t.Fatalf("%d notifications, want a recovery: %v", len(rows), tc.wantResolved)
+			}
+			if !tc.wantResolved {
+				return
+			}
+			var ev notify.Event
+			if err := json.Unmarshal(rows[1].Event, &ev); err != nil {
+				t.Fatal(err)
+			}
+			if ev.Kind != notify.Resolved || ev.Target != "slack" || ev.DowntimeMs != (2*time.Minute).Milliseconds() {
+				t.Errorf("%s event to %s after %d ms, want resolved to slack after 2 minutes", ev.Kind, ev.Target, ev.DowntimeMs)
+			}
+		})
+	}
+}
+
+// TestTargetReplacedDuringOutage replaces the target of a triggered alert after
+// two minutes of downtime. The endpoint is down for two more.
+func TestTargetReplacedDuringOutage(t *testing.T) {
+	r := newRegionRig(t, "home")
+	r.spec.Alerts = []config.Alert{{Target: "slack", FailureThreshold: 3, SuccessThreshold: 1}}
+	for minute := range 3 {
+		r.record(float64(minute), "home", false)
+	}
+	r.spec.Alerts = []config.Alert{{Target: "email", FailureThreshold: 3, SuccessThreshold: 1}}
+	r.record(3, "home", false)
+	r.record(4, "home", true)
+
+	var got []string
+	for _, row := range r.d.Ent.Notification.Query().Order(ent.Asc(notification.FieldID)).AllX(context.Background()) {
+		var ev notify.Event
+		if err := json.Unmarshal(row.Event, &ev); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, fmt.Sprintf("%s %s after %v", ev.Target, ev.Kind, time.Duration(ev.DowntimeMs)*time.Millisecond))
+	}
+	want := []string{"slack triggered after 0s", "email triggered after 0s", "email resolved after 2m0s"}
+	if !slices.Equal(got, want) {
+		t.Errorf("sent %q, want %q", got, want)
+	}
+}
+
 func TestLateResult(t *testing.T) {
 	r := newRegionRig(t, "home", "eu")
 	r.spec.Quorum = 1

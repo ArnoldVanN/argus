@@ -114,6 +114,24 @@ func (_u *EndpointStateUpdate) SetNillableLastError(v *string) *EndpointStateUpd
 	return _u
 }
 
+// SetAlertTargets sets the "alert_targets" field.
+func (_u *EndpointStateUpdate) SetAlertTargets(v []string) *EndpointStateUpdate {
+	_u.mutation.SetAlertTargets(v)
+	return _u
+}
+
+// AppendAlertTargets appends value to the "alert_targets" field.
+func (_u *EndpointStateUpdate) AppendAlertTargets(v []string) *EndpointStateUpdate {
+	_u.mutation.AppendAlertTargets(v)
+	return _u
+}
+
+// ClearAlertTargets clears the value of the "alert_targets" field.
+func (_u *EndpointStateUpdate) ClearAlertTargets() *EndpointStateUpdate {
+	_u.mutation.ClearAlertTargets()
+	return _u
+}
+
 // SetDowntimes sets the "downtimes" field.
 func (_u *EndpointStateUpdate) SetDowntimes(v []time.Duration) *EndpointStateUpdate {
 	_u.mutation.SetDowntimes(v)
@@ -253,6 +271,17 @@ func (_u *EndpointStateUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	}
 	if value, ok := _u.mutation.LastError(); ok {
 		_spec.SetField(endpointstate.FieldLastError, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.AlertTargets(); ok {
+		_spec.SetField(endpointstate.FieldAlertTargets, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedAlertTargets(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, endpointstate.FieldAlertTargets, value)
+		})
+	}
+	if _u.mutation.AlertTargetsCleared() {
+		_spec.ClearField(endpointstate.FieldAlertTargets, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.Downtimes(); ok {
 		_spec.SetField(endpointstate.FieldDowntimes, field.TypeJSON, value)
@@ -413,6 +442,24 @@ func (_u *EndpointStateUpdateOne) SetNillableLastError(v *string) *EndpointState
 	if v != nil {
 		_u.SetLastError(*v)
 	}
+	return _u
+}
+
+// SetAlertTargets sets the "alert_targets" field.
+func (_u *EndpointStateUpdateOne) SetAlertTargets(v []string) *EndpointStateUpdateOne {
+	_u.mutation.SetAlertTargets(v)
+	return _u
+}
+
+// AppendAlertTargets appends value to the "alert_targets" field.
+func (_u *EndpointStateUpdateOne) AppendAlertTargets(v []string) *EndpointStateUpdateOne {
+	_u.mutation.AppendAlertTargets(v)
+	return _u
+}
+
+// ClearAlertTargets clears the value of the "alert_targets" field.
+func (_u *EndpointStateUpdateOne) ClearAlertTargets() *EndpointStateUpdateOne {
+	_u.mutation.ClearAlertTargets()
 	return _u
 }
 
@@ -585,6 +632,17 @@ func (_u *EndpointStateUpdateOne) sqlSave(ctx context.Context) (_node *EndpointS
 	}
 	if value, ok := _u.mutation.LastError(); ok {
 		_spec.SetField(endpointstate.FieldLastError, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.AlertTargets(); ok {
+		_spec.SetField(endpointstate.FieldAlertTargets, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedAlertTargets(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, endpointstate.FieldAlertTargets, value)
+		})
+	}
+	if _u.mutation.AlertTargetsCleared() {
+		_spec.ClearField(endpointstate.FieldAlertTargets, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.Downtimes(); ok {
 		_spec.SetField(endpointstate.FieldDowntimes, field.TypeJSON, value)

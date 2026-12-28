@@ -25,7 +25,8 @@ pnpm dev
 - **Protobuf or ent schema changes:** run `pnpm gen` and commit the generated
   code. CI fails if generated code is out of date.
 - **Database schema changes:** after `pnpm gen`, add a migration with
-  `scripts/migrate-diff.sh <name>` and commit it.
+  `scripts/migrate-diff.sh <name>` and commit it. If you edit the generated
+  file, run `cd apps/server && go run ./cmd/migrate-hash` to update `atlas.sum`.
 - **Config or behaviour changes:** update the docs in `apps/docs`, and
   `argus.example.yaml` and the Helm chart if they're affected.
 

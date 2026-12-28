@@ -295,7 +295,7 @@ func init() {
 	// regionstate.DefaultLastError holds the default value on creation for the last_error field.
 	regionstate.DefaultLastError = regionstateDescLastError.Default.(string)
 	// regionstateDescMaintenance is the schema descriptor for maintenance field.
-	regionstateDescMaintenance := regionstateFields[11].Descriptor()
+	regionstateDescMaintenance := regionstateFields[12].Descriptor()
 	// regionstate.DefaultMaintenance holds the default value on creation for the maintenance field.
 	regionstate.DefaultMaintenance = regionstateDescMaintenance.Default.(bool)
 	replicaFields := schema.Replica{}.Fields()

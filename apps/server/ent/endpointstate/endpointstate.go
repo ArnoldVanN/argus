@@ -24,6 +24,8 @@ const (
 	FieldLastResponseTimeMs = "last_response_time_ms"
 	// FieldLastError holds the string denoting the last_error field in the database.
 	FieldLastError = "last_error"
+	// FieldAlertTargets holds the string denoting the alert_targets field in the database.
+	FieldAlertTargets = "alert_targets"
 	// FieldDowntimes holds the string denoting the downtimes field in the database.
 	FieldDowntimes = "downtimes"
 	// FieldTriggeredAlerts holds the string denoting the triggered_alerts field in the database.
@@ -51,6 +53,7 @@ var Columns = []string{
 	FieldLastCheckedAt,
 	FieldLastResponseTimeMs,
 	FieldLastError,
+	FieldAlertTargets,
 	FieldDowntimes,
 	FieldTriggeredAlerts,
 	FieldAwaitedRegions,

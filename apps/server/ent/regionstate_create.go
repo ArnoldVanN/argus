@@ -139,6 +139,12 @@ func (_c *RegionStateCreate) SetNillableLastError(v *string) *RegionStateCreate 
 	return _c
 }
 
+// SetAlertTargets sets the "alert_targets" field.
+func (_c *RegionStateCreate) SetAlertTargets(v []string) *RegionStateCreate {
+	_c.mutation.SetAlertTargets(v)
+	return _c
+}
+
 // SetAlertStatuses sets the "alert_statuses" field.
 func (_c *RegionStateCreate) SetAlertStatuses(v []string) *RegionStateCreate {
 	_c.mutation.SetAlertStatuses(v)
@@ -343,6 +349,10 @@ func (_c *RegionStateCreate) createSpec() (*RegionState, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.LastError(); ok {
 		_spec.SetField(regionstate.FieldLastError, field.TypeString, value)
 		_node.LastError = value
+	}
+	if value, ok := _c.mutation.AlertTargets(); ok {
+		_spec.SetField(regionstate.FieldAlertTargets, field.TypeJSON, value)
+		_node.AlertTargets = value
 	}
 	if value, ok := _c.mutation.AlertStatuses(); ok {
 		_spec.SetField(regionstate.FieldAlertStatuses, field.TypeJSON, value)
@@ -568,6 +578,24 @@ func (u *RegionStateUpsert) SetLastError(v string) *RegionStateUpsert {
 // UpdateLastError sets the "last_error" field to the value that was provided on create.
 func (u *RegionStateUpsert) UpdateLastError() *RegionStateUpsert {
 	u.SetExcluded(regionstate.FieldLastError)
+	return u
+}
+
+// SetAlertTargets sets the "alert_targets" field.
+func (u *RegionStateUpsert) SetAlertTargets(v []string) *RegionStateUpsert {
+	u.Set(regionstate.FieldAlertTargets, v)
+	return u
+}
+
+// UpdateAlertTargets sets the "alert_targets" field to the value that was provided on create.
+func (u *RegionStateUpsert) UpdateAlertTargets() *RegionStateUpsert {
+	u.SetExcluded(regionstate.FieldAlertTargets)
+	return u
+}
+
+// ClearAlertTargets clears the value of the "alert_targets" field.
+func (u *RegionStateUpsert) ClearAlertTargets() *RegionStateUpsert {
+	u.SetNull(regionstate.FieldAlertTargets)
 	return u
 }
 
@@ -813,6 +841,27 @@ func (u *RegionStateUpsertOne) SetLastError(v string) *RegionStateUpsertOne {
 func (u *RegionStateUpsertOne) UpdateLastError() *RegionStateUpsertOne {
 	return u.Update(func(s *RegionStateUpsert) {
 		s.UpdateLastError()
+	})
+}
+
+// SetAlertTargets sets the "alert_targets" field.
+func (u *RegionStateUpsertOne) SetAlertTargets(v []string) *RegionStateUpsertOne {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.SetAlertTargets(v)
+	})
+}
+
+// UpdateAlertTargets sets the "alert_targets" field to the value that was provided on create.
+func (u *RegionStateUpsertOne) UpdateAlertTargets() *RegionStateUpsertOne {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.UpdateAlertTargets()
+	})
+}
+
+// ClearAlertTargets clears the value of the "alert_targets" field.
+func (u *RegionStateUpsertOne) ClearAlertTargets() *RegionStateUpsertOne {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.ClearAlertTargets()
 	})
 }
 
@@ -1227,6 +1276,27 @@ func (u *RegionStateUpsertBulk) SetLastError(v string) *RegionStateUpsertBulk {
 func (u *RegionStateUpsertBulk) UpdateLastError() *RegionStateUpsertBulk {
 	return u.Update(func(s *RegionStateUpsert) {
 		s.UpdateLastError()
+	})
+}
+
+// SetAlertTargets sets the "alert_targets" field.
+func (u *RegionStateUpsertBulk) SetAlertTargets(v []string) *RegionStateUpsertBulk {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.SetAlertTargets(v)
+	})
+}
+
+// UpdateAlertTargets sets the "alert_targets" field to the value that was provided on create.
+func (u *RegionStateUpsertBulk) UpdateAlertTargets() *RegionStateUpsertBulk {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.UpdateAlertTargets()
+	})
+}
+
+// ClearAlertTargets clears the value of the "alert_targets" field.
+func (u *RegionStateUpsertBulk) ClearAlertTargets() *RegionStateUpsertBulk {
+	return u.Update(func(s *RegionStateUpsert) {
+		s.ClearAlertTargets()
 	})
 }
 

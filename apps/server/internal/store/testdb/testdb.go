@@ -1,4 +1,4 @@
-// Package testdb gives integration tests a fresh, migrated database. Tests
+// Package testdb gives integration tests a fresh database. Tests
 // using it skip unless ARGUS_TEST_DSN points at a Postgres they may create
 // databases on (scripts/test-integration.sh starts one).
 package testdb
@@ -17,7 +17,18 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/db"
 )
 
+// New returns a database with every migration applied.
 func New(t *testing.T) *db.DB {
+	t.Helper()
+	d := NewEmpty(t)
+	if err := d.Migrate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+// NewEmpty returns a database without any migrations applied.
+func NewEmpty(t *testing.T) *db.DB {
 	t.Helper()
 	admin := os.Getenv("ARGUS_TEST_DSN")
 	if admin == "" {
@@ -52,8 +63,5 @@ func New(t *testing.T) *db.DB {
 			c.Close()
 		}
 	})
-	if err := d.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	return d
 }

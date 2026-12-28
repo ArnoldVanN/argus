@@ -73,6 +73,11 @@ backoff (10s, doubling up to 10m) for about 40 minutes. Alerts are sent to
 the target as it is when they go out, so a changed URL applies to alerts
 already queued, and alerts for a deleted target are dropped.
 
+If you remove an alert or change its target during an outage, the old target
+isn't sent the recovery. The new target is sent its own alert if the endpoint
+is still failing, with the downtime counted from the last check before the
+change.
+
 Delivery is at least once: if a worker dies after the receiver accepted an
 alert but before it marked it sent, another worker sends it again.
 

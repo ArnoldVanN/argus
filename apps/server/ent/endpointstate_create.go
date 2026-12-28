@@ -85,6 +85,12 @@ func (_c *EndpointStateCreate) SetNillableLastError(v *string) *EndpointStateCre
 	return _c
 }
 
+// SetAlertTargets sets the "alert_targets" field.
+func (_c *EndpointStateCreate) SetAlertTargets(v []string) *EndpointStateCreate {
+	_c.mutation.SetAlertTargets(v)
+	return _c
+}
+
 // SetDowntimes sets the "downtimes" field.
 func (_c *EndpointStateCreate) SetDowntimes(v []time.Duration) *EndpointStateCreate {
 	_c.mutation.SetDowntimes(v)
@@ -221,6 +227,10 @@ func (_c *EndpointStateCreate) createSpec() (*EndpointState, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.LastError(); ok {
 		_spec.SetField(endpointstate.FieldLastError, field.TypeString, value)
 		_node.LastError = value
+	}
+	if value, ok := _c.mutation.AlertTargets(); ok {
+		_spec.SetField(endpointstate.FieldAlertTargets, field.TypeJSON, value)
+		_node.AlertTargets = value
 	}
 	if value, ok := _c.mutation.Downtimes(); ok {
 		_spec.SetField(endpointstate.FieldDowntimes, field.TypeJSON, value)
@@ -372,6 +382,24 @@ func (u *EndpointStateUpsert) SetLastError(v string) *EndpointStateUpsert {
 // UpdateLastError sets the "last_error" field to the value that was provided on create.
 func (u *EndpointStateUpsert) UpdateLastError() *EndpointStateUpsert {
 	u.SetExcluded(endpointstate.FieldLastError)
+	return u
+}
+
+// SetAlertTargets sets the "alert_targets" field.
+func (u *EndpointStateUpsert) SetAlertTargets(v []string) *EndpointStateUpsert {
+	u.Set(endpointstate.FieldAlertTargets, v)
+	return u
+}
+
+// UpdateAlertTargets sets the "alert_targets" field to the value that was provided on create.
+func (u *EndpointStateUpsert) UpdateAlertTargets() *EndpointStateUpsert {
+	u.SetExcluded(endpointstate.FieldAlertTargets)
+	return u
+}
+
+// ClearAlertTargets clears the value of the "alert_targets" field.
+func (u *EndpointStateUpsert) ClearAlertTargets() *EndpointStateUpsert {
+	u.SetNull(endpointstate.FieldAlertTargets)
 	return u
 }
 
@@ -550,6 +578,27 @@ func (u *EndpointStateUpsertOne) SetLastError(v string) *EndpointStateUpsertOne 
 func (u *EndpointStateUpsertOne) UpdateLastError() *EndpointStateUpsertOne {
 	return u.Update(func(s *EndpointStateUpsert) {
 		s.UpdateLastError()
+	})
+}
+
+// SetAlertTargets sets the "alert_targets" field.
+func (u *EndpointStateUpsertOne) SetAlertTargets(v []string) *EndpointStateUpsertOne {
+	return u.Update(func(s *EndpointStateUpsert) {
+		s.SetAlertTargets(v)
+	})
+}
+
+// UpdateAlertTargets sets the "alert_targets" field to the value that was provided on create.
+func (u *EndpointStateUpsertOne) UpdateAlertTargets() *EndpointStateUpsertOne {
+	return u.Update(func(s *EndpointStateUpsert) {
+		s.UpdateAlertTargets()
+	})
+}
+
+// ClearAlertTargets clears the value of the "alert_targets" field.
+func (u *EndpointStateUpsertOne) ClearAlertTargets() *EndpointStateUpsertOne {
+	return u.Update(func(s *EndpointStateUpsert) {
+		s.ClearAlertTargets()
 	})
 }
 
@@ -901,6 +950,27 @@ func (u *EndpointStateUpsertBulk) SetLastError(v string) *EndpointStateUpsertBul
 func (u *EndpointStateUpsertBulk) UpdateLastError() *EndpointStateUpsertBulk {
 	return u.Update(func(s *EndpointStateUpsert) {
 		s.UpdateLastError()
+	})
+}
+
+// SetAlertTargets sets the "alert_targets" field.
+func (u *EndpointStateUpsertBulk) SetAlertTargets(v []string) *EndpointStateUpsertBulk {
+	return u.Update(func(s *EndpointStateUpsert) {
+		s.SetAlertTargets(v)
+	})
+}
+
+// UpdateAlertTargets sets the "alert_targets" field to the value that was provided on create.
+func (u *EndpointStateUpsertBulk) UpdateAlertTargets() *EndpointStateUpsertBulk {
+	return u.Update(func(s *EndpointStateUpsert) {
+		s.UpdateAlertTargets()
+	})
+}
+
+// ClearAlertTargets clears the value of the "alert_targets" field.
+func (u *EndpointStateUpsertBulk) ClearAlertTargets() *EndpointStateUpsertBulk {
+	return u.Update(func(s *EndpointStateUpsert) {
+		s.ClearAlertTargets()
 	})
 }
 

@@ -270,6 +270,16 @@ func LastErrorContainsFold(v string) predicate.EndpointState {
 	return predicate.EndpointState(sql.FieldContainsFold(FieldLastError, v))
 }
 
+// AlertTargetsIsNil applies the IsNil predicate on the "alert_targets" field.
+func AlertTargetsIsNil() predicate.EndpointState {
+	return predicate.EndpointState(sql.FieldIsNull(FieldAlertTargets))
+}
+
+// AlertTargetsNotNil applies the NotNil predicate on the "alert_targets" field.
+func AlertTargetsNotNil() predicate.EndpointState {
+	return predicate.EndpointState(sql.FieldNotNull(FieldAlertTargets))
+}
+
 // DowntimesIsNil applies the IsNil predicate on the "downtimes" field.
 func DowntimesIsNil() predicate.EndpointState {
 	return predicate.EndpointState(sql.FieldIsNull(FieldDowntimes))

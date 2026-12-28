@@ -29,6 +29,8 @@ type EndpointState struct {
 	LastResponseTimeMs int64 `json:"last_response_time_ms,omitempty"`
 	// LastError holds the value of the "last_error" field.
 	LastError string `json:"last_error,omitempty"`
+	// Per alert index: its target when this state was saved, to match the state to the alerts after they change
+	AlertTargets []string `json:"alert_targets,omitempty"`
 	// Per alert index: how long the endpoint has been down in nanoseconds, without maintenance, since the alert last resolved
 	Downtimes []time.Duration `json:"downtimes,omitempty"`
 	// Per alert index: the worst status it was sent for since it triggered, empty while it isn't triggered
@@ -66,7 +68,7 @@ func (*EndpointState) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case endpointstate.FieldDowntimes, endpointstate.FieldTriggeredAlerts, endpointstate.FieldAwaitedRegions:
+		case endpointstate.FieldAlertTargets, endpointstate.FieldDowntimes, endpointstate.FieldTriggeredAlerts, endpointstate.FieldAwaitedRegions:
 			values[i] = new([]byte)
 		case endpointstate.FieldID, endpointstate.FieldEndpointID, endpointstate.FieldLastResponseTimeMs:
 			values[i] = new(sql.NullInt64)
@@ -125,6 +127,14 @@ func (_m *EndpointState) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field last_error", values[i])
 			} else if value.Valid {
 				_m.LastError = value.String
+			}
+		case endpointstate.FieldAlertTargets:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field alert_targets", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.AlertTargets); err != nil {
+					return fmt.Errorf("unmarshal field alert_targets: %w", err)
+				}
 			}
 		case endpointstate.FieldDowntimes:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -207,6 +217,9 @@ func (_m *EndpointState) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("last_error=")
 	builder.WriteString(_m.LastError)
+	builder.WriteString(", ")
+	builder.WriteString("alert_targets=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AlertTargets))
 	builder.WriteString(", ")
 	builder.WriteString("downtimes=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Downtimes))

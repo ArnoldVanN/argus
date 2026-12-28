@@ -165,6 +165,7 @@ var (
 		{Name: "last_checked_at", Type: field.TypeTime, Nullable: true},
 		{Name: "last_response_time_ms", Type: field.TypeInt64, Default: 0},
 		{Name: "last_error", Type: field.TypeString, Default: ""},
+		{Name: "alert_targets", Type: field.TypeJSON, Nullable: true},
 		{Name: "downtimes", Type: field.TypeJSON, Nullable: true},
 		{Name: "triggered_alerts", Type: field.TypeJSON, Nullable: true},
 		{Name: "awaited_regions", Type: field.TypeJSON, Nullable: true},
@@ -178,7 +179,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "endpoint_states_endpoints_state",
-				Columns:    []*schema.Column{EndpointStatesColumns[8]},
+				Columns:    []*schema.Column{EndpointStatesColumns[9]},
 				RefColumns: []*schema.Column{EndpointsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -297,6 +298,7 @@ var (
 		{Name: "last_checked_at", Type: field.TypeTime},
 		{Name: "last_response_time_ms", Type: field.TypeInt64, Default: 0},
 		{Name: "last_error", Type: field.TypeString, Default: ""},
+		{Name: "alert_targets", Type: field.TypeJSON, Nullable: true},
 		{Name: "alert_statuses", Type: field.TypeJSON, Nullable: true},
 		{Name: "maintenance", Type: field.TypeBool, Default: false},
 		{Name: "endpoint_id", Type: field.TypeInt},
@@ -309,7 +311,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "region_states_endpoints_region_states",
-				Columns:    []*schema.Column{RegionStatesColumns[12]},
+				Columns:    []*schema.Column{RegionStatesColumns[13]},
 				RefColumns: []*schema.Column{EndpointsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -318,7 +320,7 @@ var (
 			{
 				Name:    "regionstate_endpoint_id_region",
 				Unique:  true,
-				Columns: []*schema.Column{RegionStatesColumns[12], RegionStatesColumns[1]},
+				Columns: []*schema.Column{RegionStatesColumns[13], RegionStatesColumns[1]},
 			},
 		},
 	}

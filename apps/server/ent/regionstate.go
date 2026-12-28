@@ -39,6 +39,8 @@ type RegionState struct {
 	LastResponseTimeMs int64 `json:"last_response_time_ms,omitempty"`
 	// LastError holds the value of the "last_error" field.
 	LastError string `json:"last_error,omitempty"`
+	// Per alert index: its target when this state was saved, to match the state to the alerts after they change
+	AlertTargets []string `json:"alert_targets,omitempty"`
 	// Per alert index: this region's status by the alert's thresholds instead of the endpoint's
 	AlertStatuses []string `json:"alert_statuses,omitempty"`
 	// The last result was during maintenance, so the next one outside it restarts the counts.
@@ -74,7 +76,7 @@ func (*RegionState) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case regionstate.FieldAlertStatuses:
+		case regionstate.FieldAlertTargets, regionstate.FieldAlertStatuses:
 			values[i] = new([]byte)
 		case regionstate.FieldMaintenance:
 			values[i] = new(sql.NullBool)
@@ -165,6 +167,14 @@ func (_m *RegionState) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.LastError = value.String
 			}
+		case regionstate.FieldAlertTargets:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field alert_targets", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.AlertTargets); err != nil {
+					return fmt.Errorf("unmarshal field alert_targets: %w", err)
+				}
+			}
 		case regionstate.FieldAlertStatuses:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field alert_statuses", values[i])
@@ -249,6 +259,9 @@ func (_m *RegionState) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("last_error=")
 	builder.WriteString(_m.LastError)
+	builder.WriteString(", ")
+	builder.WriteString("alert_targets=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AlertTargets))
 	builder.WriteString(", ")
 	builder.WriteString("alert_statuses=")
 	builder.WriteString(fmt.Sprintf("%v", _m.AlertStatuses))

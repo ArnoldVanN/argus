@@ -5169,6 +5169,8 @@ type EndpointStateMutation struct {
 	last_response_time_ms    *int64
 	addlast_response_time_ms *int64
 	last_error               *string
+	alert_targets            *[]string
+	appendalert_targets      []string
 	downtimes                *[]time.Duration
 	appenddowntimes          []time.Duration
 	triggered_alerts         *[]string
@@ -5493,6 +5495,71 @@ func (m *EndpointStateMutation) ResetLastError() {
 	m.last_error = nil
 }
 
+// SetAlertTargets sets the "alert_targets" field.
+func (m *EndpointStateMutation) SetAlertTargets(s []string) {
+	m.alert_targets = &s
+	m.appendalert_targets = nil
+}
+
+// AlertTargets returns the value of the "alert_targets" field in the mutation.
+func (m *EndpointStateMutation) AlertTargets() (r []string, exists bool) {
+	v := m.alert_targets
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAlertTargets returns the old "alert_targets" field's value of the EndpointState entity.
+// If the EndpointState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EndpointStateMutation) OldAlertTargets(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAlertTargets is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAlertTargets requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAlertTargets: %w", err)
+	}
+	return oldValue.AlertTargets, nil
+}
+
+// AppendAlertTargets adds s to the "alert_targets" field.
+func (m *EndpointStateMutation) AppendAlertTargets(s []string) {
+	m.appendalert_targets = append(m.appendalert_targets, s...)
+}
+
+// AppendedAlertTargets returns the list of values that were appended to the "alert_targets" field in this mutation.
+func (m *EndpointStateMutation) AppendedAlertTargets() ([]string, bool) {
+	if len(m.appendalert_targets) == 0 {
+		return nil, false
+	}
+	return m.appendalert_targets, true
+}
+
+// ClearAlertTargets clears the value of the "alert_targets" field.
+func (m *EndpointStateMutation) ClearAlertTargets() {
+	m.alert_targets = nil
+	m.appendalert_targets = nil
+	m.clearedFields[endpointstate.FieldAlertTargets] = struct{}{}
+}
+
+// AlertTargetsCleared returns if the "alert_targets" field was cleared in this mutation.
+func (m *EndpointStateMutation) AlertTargetsCleared() bool {
+	_, ok := m.clearedFields[endpointstate.FieldAlertTargets]
+	return ok
+}
+
+// ResetAlertTargets resets all changes to the "alert_targets" field.
+func (m *EndpointStateMutation) ResetAlertTargets() {
+	m.alert_targets = nil
+	m.appendalert_targets = nil
+	delete(m.clearedFields, endpointstate.FieldAlertTargets)
+}
+
 // SetDowntimes sets the "downtimes" field.
 func (m *EndpointStateMutation) SetDowntimes(t []time.Duration) {
 	m.downtimes = &t
@@ -5733,7 +5800,7 @@ func (m *EndpointStateMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *EndpointStateMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.endpoint != nil {
 		fields = append(fields, endpointstate.FieldEndpointID)
 	}
@@ -5748,6 +5815,9 @@ func (m *EndpointStateMutation) Fields() []string {
 	}
 	if m.last_error != nil {
 		fields = append(fields, endpointstate.FieldLastError)
+	}
+	if m.alert_targets != nil {
+		fields = append(fields, endpointstate.FieldAlertTargets)
 	}
 	if m.downtimes != nil {
 		fields = append(fields, endpointstate.FieldDowntimes)
@@ -5776,6 +5846,8 @@ func (m *EndpointStateMutation) Field(name string) (ent.Value, bool) {
 		return m.LastResponseTimeMs()
 	case endpointstate.FieldLastError:
 		return m.LastError()
+	case endpointstate.FieldAlertTargets:
+		return m.AlertTargets()
 	case endpointstate.FieldDowntimes:
 		return m.Downtimes()
 	case endpointstate.FieldTriggeredAlerts:
@@ -5801,6 +5873,8 @@ func (m *EndpointStateMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldLastResponseTimeMs(ctx)
 	case endpointstate.FieldLastError:
 		return m.OldLastError(ctx)
+	case endpointstate.FieldAlertTargets:
+		return m.OldAlertTargets(ctx)
 	case endpointstate.FieldDowntimes:
 		return m.OldDowntimes(ctx)
 	case endpointstate.FieldTriggeredAlerts:
@@ -5850,6 +5924,13 @@ func (m *EndpointStateMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetLastError(v)
+		return nil
+	case endpointstate.FieldAlertTargets:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAlertTargets(v)
 		return nil
 	case endpointstate.FieldDowntimes:
 		v, ok := value.([]time.Duration)
@@ -5920,6 +6001,9 @@ func (m *EndpointStateMutation) ClearedFields() []string {
 	if m.FieldCleared(endpointstate.FieldLastCheckedAt) {
 		fields = append(fields, endpointstate.FieldLastCheckedAt)
 	}
+	if m.FieldCleared(endpointstate.FieldAlertTargets) {
+		fields = append(fields, endpointstate.FieldAlertTargets)
+	}
 	if m.FieldCleared(endpointstate.FieldDowntimes) {
 		fields = append(fields, endpointstate.FieldDowntimes)
 	}
@@ -5945,6 +6029,9 @@ func (m *EndpointStateMutation) ClearField(name string) error {
 	switch name {
 	case endpointstate.FieldLastCheckedAt:
 		m.ClearLastCheckedAt()
+		return nil
+	case endpointstate.FieldAlertTargets:
+		m.ClearAlertTargets()
 		return nil
 	case endpointstate.FieldDowntimes:
 		m.ClearDowntimes()
@@ -5977,6 +6064,9 @@ func (m *EndpointStateMutation) ResetField(name string) error {
 		return nil
 	case endpointstate.FieldLastError:
 		m.ResetLastError()
+		return nil
+	case endpointstate.FieldAlertTargets:
+		m.ResetAlertTargets()
 		return nil
 	case endpointstate.FieldDowntimes:
 		m.ResetDowntimes()
@@ -9224,6 +9314,8 @@ type RegionStateMutation struct {
 	last_response_time_ms    *int64
 	addlast_response_time_ms *int64
 	last_error               *string
+	alert_targets            *[]string
+	appendalert_targets      []string
 	alert_statuses           *[]string
 	appendalert_statuses     []string
 	maintenance              *bool
@@ -9793,6 +9885,71 @@ func (m *RegionStateMutation) ResetLastError() {
 	m.last_error = nil
 }
 
+// SetAlertTargets sets the "alert_targets" field.
+func (m *RegionStateMutation) SetAlertTargets(s []string) {
+	m.alert_targets = &s
+	m.appendalert_targets = nil
+}
+
+// AlertTargets returns the value of the "alert_targets" field in the mutation.
+func (m *RegionStateMutation) AlertTargets() (r []string, exists bool) {
+	v := m.alert_targets
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAlertTargets returns the old "alert_targets" field's value of the RegionState entity.
+// If the RegionState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionStateMutation) OldAlertTargets(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAlertTargets is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAlertTargets requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAlertTargets: %w", err)
+	}
+	return oldValue.AlertTargets, nil
+}
+
+// AppendAlertTargets adds s to the "alert_targets" field.
+func (m *RegionStateMutation) AppendAlertTargets(s []string) {
+	m.appendalert_targets = append(m.appendalert_targets, s...)
+}
+
+// AppendedAlertTargets returns the list of values that were appended to the "alert_targets" field in this mutation.
+func (m *RegionStateMutation) AppendedAlertTargets() ([]string, bool) {
+	if len(m.appendalert_targets) == 0 {
+		return nil, false
+	}
+	return m.appendalert_targets, true
+}
+
+// ClearAlertTargets clears the value of the "alert_targets" field.
+func (m *RegionStateMutation) ClearAlertTargets() {
+	m.alert_targets = nil
+	m.appendalert_targets = nil
+	m.clearedFields[regionstate.FieldAlertTargets] = struct{}{}
+}
+
+// AlertTargetsCleared returns if the "alert_targets" field was cleared in this mutation.
+func (m *RegionStateMutation) AlertTargetsCleared() bool {
+	_, ok := m.clearedFields[regionstate.FieldAlertTargets]
+	return ok
+}
+
+// ResetAlertTargets resets all changes to the "alert_targets" field.
+func (m *RegionStateMutation) ResetAlertTargets() {
+	m.alert_targets = nil
+	m.appendalert_targets = nil
+	delete(m.clearedFields, regionstate.FieldAlertTargets)
+}
+
 // SetAlertStatuses sets the "alert_statuses" field.
 func (m *RegionStateMutation) SetAlertStatuses(s []string) {
 	m.alert_statuses = &s
@@ -9955,7 +10112,7 @@ func (m *RegionStateMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RegionStateMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.endpoint != nil {
 		fields = append(fields, regionstate.FieldEndpointID)
 	}
@@ -9985,6 +10142,9 @@ func (m *RegionStateMutation) Fields() []string {
 	}
 	if m.last_error != nil {
 		fields = append(fields, regionstate.FieldLastError)
+	}
+	if m.alert_targets != nil {
+		fields = append(fields, regionstate.FieldAlertTargets)
 	}
 	if m.alert_statuses != nil {
 		fields = append(fields, regionstate.FieldAlertStatuses)
@@ -10020,6 +10180,8 @@ func (m *RegionStateMutation) Field(name string) (ent.Value, bool) {
 		return m.LastResponseTimeMs()
 	case regionstate.FieldLastError:
 		return m.LastError()
+	case regionstate.FieldAlertTargets:
+		return m.AlertTargets()
 	case regionstate.FieldAlertStatuses:
 		return m.AlertStatuses()
 	case regionstate.FieldMaintenance:
@@ -10053,6 +10215,8 @@ func (m *RegionStateMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldLastResponseTimeMs(ctx)
 	case regionstate.FieldLastError:
 		return m.OldLastError(ctx)
+	case regionstate.FieldAlertTargets:
+		return m.OldAlertTargets(ctx)
 	case regionstate.FieldAlertStatuses:
 		return m.OldAlertStatuses(ctx)
 	case regionstate.FieldMaintenance:
@@ -10135,6 +10299,13 @@ func (m *RegionStateMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetLastError(v)
+		return nil
+	case regionstate.FieldAlertTargets:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAlertTargets(v)
 		return nil
 	case regionstate.FieldAlertStatuses:
 		v, ok := value.([]string)
@@ -10243,6 +10414,9 @@ func (m *RegionStateMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *RegionStateMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(regionstate.FieldAlertTargets) {
+		fields = append(fields, regionstate.FieldAlertTargets)
+	}
 	if m.FieldCleared(regionstate.FieldAlertStatuses) {
 		fields = append(fields, regionstate.FieldAlertStatuses)
 	}
@@ -10260,6 +10434,9 @@ func (m *RegionStateMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *RegionStateMutation) ClearField(name string) error {
 	switch name {
+	case regionstate.FieldAlertTargets:
+		m.ClearAlertTargets()
+		return nil
 	case regionstate.FieldAlertStatuses:
 		m.ClearAlertStatuses()
 		return nil
@@ -10300,6 +10477,9 @@ func (m *RegionStateMutation) ResetField(name string) error {
 		return nil
 	case regionstate.FieldLastError:
 		m.ResetLastError()
+		return nil
+	case regionstate.FieldAlertTargets:
+		m.ResetAlertTargets()
 		return nil
 	case regionstate.FieldAlertStatuses:
 		m.ResetAlertStatuses()
