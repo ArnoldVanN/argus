@@ -1,5 +1,5 @@
 pending:
     - project: argus
-      tag: v0.4.0
-      oldVersion: v0.3.6
-      newVersion: v0.4.0
+      tag: v0.5.0
+      oldVersion: v0.4.0
+      newVersion: v0.5.0
