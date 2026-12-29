@@ -9,10 +9,11 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { type DashboardFields, dashboardSchema, RANGE_OPTIONS, VISIBILITY_OPTIONS } from "@/lib/dashboard-form"
 import { keyFromName } from "@/lib/form-fields"
+import { useCatchLostSave } from "@/lib/lost-request"
 import type { TemplateOption } from "@/lib/template-form"
 import { NewEndpointDialog } from "../NewEndpointDialog"
 import { NewSiteDialog } from "../sites/NewSiteDialog"
-import { saveDashboard } from "./actions"
+import { saveDashboard, type SaveState } from "./actions"
 import { ProposeHint, useProposesNew } from "../git-mode"
 
 const { TextField, SelectField, CheckField, KeyListField, SiteField } = formFields<DashboardFields>()
@@ -58,6 +59,7 @@ export function DashboardForm({
   })
   const [pending, startTransition] = useTransition()
   const showFieldErrors = useFieldErrors(form, pending)
+  const catchLostSave = useCatchLostSave()
   const [error, setError] = useState<string>()
   // A new dashboard's key follows its title until the key is edited by hand.
   const [keyFollowsTitle, setKeyFollowsTitle] = useState(!existing)
@@ -68,7 +70,10 @@ export function DashboardForm({
   const submit = form.handleSubmit((fields) =>
     startTransition(async () => {
       setError(undefined)
-      const res = await saveDashboard(fields, { create: !existing, propose })
+      const res: SaveState | undefined = await catchLostSave(
+        fields,
+        saveDashboard(fields, { create: !existing, propose }),
+      )
       if (res?.error) setError(res.error)
       showFieldErrors(res?.fieldErrors)
     }),

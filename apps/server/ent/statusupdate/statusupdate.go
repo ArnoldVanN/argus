@@ -20,6 +20,8 @@ const (
 	FieldStatus = "status"
 	// FieldMessage holds the string denoting the message field in the database.
 	FieldMessage = "message"
+	// FieldRequestID holds the string denoting the request_id field in the database.
+	FieldRequestID = "request_id"
 	// FieldPostedAt holds the string denoting the posted_at field in the database.
 	FieldPostedAt = "posted_at"
 	// EdgeIncident holds the string denoting the incident edge name in mutations.
@@ -50,6 +52,7 @@ var Columns = []string{
 	FieldIncidentID,
 	FieldStatus,
 	FieldMessage,
+	FieldRequestID,
 	FieldPostedAt,
 }
 
@@ -91,6 +94,11 @@ func ByStatus(opts ...sql.OrderTermOption) OrderOption {
 // ByMessage orders the results by the message field.
 func ByMessage(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldMessage, opts...).ToFunc()
+}
+
+// ByRequestID orders the results by the request_id field.
+func ByRequestID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRequestID, opts...).ToFunc()
 }
 
 // ByPostedAt orders the results by the posted_at field.

@@ -59,7 +59,10 @@ export async function proxy(req: NextRequest) {
     return NextResponse.rewrite(new URL(NOT_FOUND, req.url))
   }
 
-  if (!req.cookies.has("argus_session")) {
+  // Actions report a missing session in the form. Redirecting their requests
+  // would discard that answer.
+  const isAction = req.headers.has("next-action")
+  if (!isAction && !req.cookies.has("argus_session")) {
     const login = new URL("/auth/login", req.url)
     login.searchParams.set("next", pathname + search)
     return NextResponse.redirect(login)

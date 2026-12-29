@@ -25,7 +25,8 @@ service UserService {
     };
   }
   // Blocking also revokes the user's sessions, and refuses their sign-ins
-  // until they're unblocked.
+  // until they're unblocked. ABORTED means the user is blocked, but revoking
+  // their sessions failed: repeat the call or use RevokeUserSessions.
   rpc SetUserBlocked(SetUserBlockedRequest) returns (SetUserBlockedResponse) {
     option (audit) = {
       kind: "user"

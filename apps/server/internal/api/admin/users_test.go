@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -145,5 +146,22 @@ func TestUsers(t *testing.T) {
 	}
 	if revoked.Msg.Revoked != 1 {
 		t.Errorf("revoked = %d, want 1", revoked.Msg.Revoked)
+	}
+}
+
+func TestBlockWithFailedSignOut(t *testing.T) {
+	d := testdb.New(t)
+	ctx := context.Background()
+	d.Ent.User.Create().SetID("oidc:bob").SetName("Bob").ExecX(ctx)
+	if _, err := d.SQL.ExecContext(ctx, "ALTER TABLE sessions RENAME TO broken"); err != nil {
+		t.Fatal(err)
+	}
+	s := &admin.UserService{Users: users.New(d), Sessions: session.New(d)}
+	_, err := s.SetUserBlocked(ctx, connect.NewRequest(&adminv1.SetUserBlockedRequest{Subject: "oidc:bob", Blocked: true}))
+	if code(err) != connect.CodeAborted || !strings.Contains(err.Error(), "the user is blocked, but") {
+		t.Errorf("block whose sign-out fails: %v, want aborted", err)
+	}
+	if !d.Ent.User.GetX(ctx, "oidc:bob").Blocked {
+		t.Error("the user isn't blocked")
 	}
 }

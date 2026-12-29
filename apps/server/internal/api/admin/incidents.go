@@ -30,8 +30,9 @@ type IncidentService struct{ *Service }
 var _ adminv1connect.IncidentServiceHandler = IncidentService{}
 
 const (
-	maxTitle   = 200
-	maxMessage = 10000
+	maxTitle     = 200
+	maxMessage   = 10000
+	maxRequestID = 100
 	// How far ahead of this replica's clock a time counts as now, for
 	// clients whose clocks run a little fast.
 	clockSkew = time.Minute
@@ -85,6 +86,11 @@ func (s IncidentService) GetIncident(ctx context.Context, req *connect.Request[a
 
 func (s IncidentService) CreateIncident(ctx context.Context, req *connect.Request[adminv1.CreateIncidentRequest]) (*connect.Response[adminv1.CreateIncidentResponse], error) {
 	m := req.Msg
+	// Looked up before the checks, because an endpoint the original request
+	// names may have been deleted since.
+	if original, err := s.withRequestID(ctx, m.Site, m.RequestId); err != nil || original != nil {
+		return original, err
+	}
 	now := time.Now()
 	var errs []error
 	var kind incident.Kind
@@ -106,6 +112,7 @@ func (s IncidentService) CreateIncident(ctx context.Context, req *connect.Reques
 	title, message := strings.TrimSpace(m.Title), strings.TrimSpace(m.Message)
 	errs = append(errs, checkTitle(title)...)
 	errs = append(errs, checkMessage(message)...)
+	errs = append(errs, checkRequestID(m.RequestId)...)
 	started := now
 	if m.StartedAt != nil {
 		started = m.StartedAt.AsTime()
@@ -138,22 +145,24 @@ func (s IncidentService) CreateIncident(ctx context.Context, req *connect.Reques
 		posted = now
 	}
 
-	var id int
+	var out *ent.Incident
 	queued := false
 	err = s.tx(ctx, func(tx *ent.Tx) error {
-		in, err := tx.Incident.Create().
+		create := tx.Incident.Create().
 			SetSite(m.Site).
 			SetKind(kind).
 			SetTitle(title).
 			SetEndpoints(refs).
 			SetStatus(status).
 			SetStartedAt(started).
-			SetNillableEndsAt(ends).
-			Save(ctx)
+			SetNillableEndsAt(ends)
+		if m.RequestId != "" {
+			create.SetRequestID(m.RequestId)
+		}
+		in, err := create.Save(ctx)
 		if err != nil {
 			return err
 		}
-		id = in.ID
 		u, err := tx.StatusUpdate.Create().SetIncidentID(in.ID).SetStatus(status).SetMessage(message).SetPostedAt(posted).Save(ctx)
 		if err != nil {
 			return err
@@ -161,23 +170,46 @@ func (s IncidentService) CreateIncident(ctx context.Context, req *connect.Reques
 		if err := incidents.Sync(ctx, tx, in.ID); err != nil {
 			return err
 		}
-		if m.Silent {
-			return nil
+		if !m.Silent {
+			// A scheduled announcement's email is sent when it starts, when
+			// its page is shown.
+			if queued, err = s.queueUpdate(ctx, tx, in.ID, u.ID, later(started, now)); err != nil {
+				return err
+			}
 		}
-		// A scheduled announcement's email is sent when it starts, when its
-		// page is shown.
-		queued, err = s.queueUpdate(ctx, tx, in.ID, u.ID, later(started, now))
+		out, err = s.load(ctx, tx.Client(), in.ID)
 		return err
 	})
+	if ent.IsConstraintError(err) {
+		// The original request was still being handled at the first lookup.
+		if original, lookupErr := s.withRequestID(ctx, m.Site, m.RequestId); lookupErr != nil || original != nil {
+			return original, lookupErr
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
 	s.wake(queued)
-	in, err := s.load(ctx, s.DB.Ent, id)
+	return connect.NewResponse(&adminv1.CreateIncidentResponse{Incident: incidentToProto(out)}), nil
+}
+
+// withRequestID returns the response to a repeated CreateIncident: the
+// incident of site on that has the request ID. Nil when there's none.
+func (s IncidentService) withRequestID(ctx context.Context, on, id string) (*connect.Response[adminv1.CreateIncidentResponse], error) {
+	if id == "" {
+		return nil, nil
+	}
+	in, err := s.DB.Ent.Incident.Query().
+		Where(incident.Site(on), incident.RequestID(id)).
+		WithUpdates(incidents.WithUpdates).
+		Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&adminv1.CreateIncidentResponse{Incident: incidentToProto(in)}), nil
+	return connect.NewResponse(&adminv1.CreateIncidentResponse{Incident: incidentToProto(in), AlreadyPosted: true}), nil
 }
 
 func (s IncidentService) EditIncident(ctx context.Context, req *connect.Request[adminv1.EditIncidentRequest]) (*connect.Response[adminv1.EditIncidentResponse], error) {
@@ -245,14 +277,23 @@ func (s IncidentService) PostStatusUpdate(ctx context.Context, req *connect.Requ
 	m := req.Msg
 	var out *ent.Incident
 	var updateID int
-	queued := false
+	queued, alreadyPosted := false, false
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		cur, err := s.lockAndLoad(ctx, tx, int(m.IncidentId))
 		if err != nil {
 			return err
 		}
+		if m.RequestId != "" {
+			for _, u := range cur.Edges.Updates {
+				if u.RequestID == m.RequestId {
+					out, updateID, alreadyPosted = cur, u.ID, true
+					return nil
+				}
+			}
+		}
 		status, message := incidents.StatusFromProto(m.Status), strings.TrimSpace(m.Message)
 		errs := checkUpdate(cur.Kind, status, message)
+		errs = append(errs, checkRequestID(m.RequestId)...)
 		posted, err := postedAt(m.PostedAt, time.Now())
 		if err != nil {
 			errs = append(errs, err)
@@ -271,7 +312,11 @@ func (s IncidentService) PostStatusUpdate(ctx context.Context, req *connect.Requ
 		if len(errs) > 0 {
 			return invalid(errs)
 		}
-		u, err := tx.StatusUpdate.Create().SetIncidentID(cur.ID).SetStatus(status).SetMessage(message).SetPostedAt(posted).Save(ctx)
+		create := tx.StatusUpdate.Create().SetIncidentID(cur.ID).SetStatus(status).SetMessage(message).SetPostedAt(posted)
+		if m.RequestId != "" {
+			create.SetRequestID(m.RequestId)
+		}
+		u, err := create.Save(ctx)
 		if err != nil {
 			return err
 		}
@@ -293,7 +338,7 @@ func (s IncidentService) PostStatusUpdate(ctx context.Context, req *connect.Requ
 		return nil, err
 	}
 	s.wake(queued)
-	resp := &adminv1.PostStatusUpdateResponse{Incident: incidentToProto(out)}
+	resp := &adminv1.PostStatusUpdateResponse{Incident: incidentToProto(out), AlreadyPosted: alreadyPosted}
 	for _, u := range resp.Incident.Updates {
 		if u.Id == int64(updateID) {
 			resp.Update = u
@@ -529,6 +574,13 @@ func checkMessage(message string) []error {
 		return []error{errors.New("message is required")}
 	case n > maxMessage:
 		return []error{fmt.Errorf("message: at most %d characters", maxMessage)}
+	}
+	return nil
+}
+
+func checkRequestID(id string) []error {
+	if utf8.RuneCountInString(id) > maxRequestID {
+		return []error{fmt.Errorf("request_id: at most %d characters", maxRequestID)}
 	}
 	return nil
 }

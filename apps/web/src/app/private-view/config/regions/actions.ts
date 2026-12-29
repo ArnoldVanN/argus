@@ -60,7 +60,7 @@ export async function createRegionToken(
       secret = (await regions.createRegionToken({ region, name: parsed.data.name })).secret
     },
     canCreateRegionTokens,
-    "Only admins can create region tokens.",
+    "You're signed out, or your account can't create region tokens.",
   )
   return res.error ? res : { secret }
 }

@@ -229,7 +229,7 @@ func init() {
 	// incident.DefaultStartedAt holds the default value on creation for the started_at field.
 	incident.DefaultStartedAt = incidentDescStartedAt.Default.(func() time.Time)
 	// incidentDescUpdatedAt is the schema descriptor for updated_at field.
-	incidentDescUpdatedAt := incidentFields[8].Descriptor()
+	incidentDescUpdatedAt := incidentFields[9].Descriptor()
 	// incident.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	incident.DefaultUpdatedAt = incidentDescUpdatedAt.Default.(func() time.Time)
 	// incident.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -473,7 +473,7 @@ func init() {
 	// statusupdate.DefaultStatus holds the default value on creation for the status field.
 	statusupdate.DefaultStatus = statusupdateDescStatus.Default.(string)
 	// statusupdateDescPostedAt is the schema descriptor for posted_at field.
-	statusupdateDescPostedAt := statusupdateFields[3].Descriptor()
+	statusupdateDescPostedAt := statusupdateFields[4].Descriptor()
 	// statusupdate.DefaultPostedAt holds the default value on creation for the posted_at field.
 	statusupdate.DefaultPostedAt = statusupdateDescPostedAt.Default.(func() time.Time)
 	subscriberFields := schema.Subscriber{}.Fields()

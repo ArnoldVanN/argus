@@ -1,5 +1,6 @@
 "use server"
 
+import { Code, ConnectError } from "@connectrpc/connect"
 import { redirect } from "next/navigation"
 import { userClient } from "@/lib/api"
 import { editorError } from "@/lib/editor"
@@ -21,12 +22,15 @@ async function change(
   const subject = String(form.get("subject"))
   const viewer = await currentAdmin()
   if (!viewer) return { error: NO_ADMIN_ACCESS }
+  const page = userHref(usersBase(), subject)
   try {
     await run(userClient(viewer), subject)
   } catch (err) {
+    // The page warns about a blocked user who still has sessions.
+    if (ConnectError.from(err).code === Code.Aborted) redirect(page)
     return { error: editorError(err, NO_ADMIN_ACCESS) }
   }
-  redirect(`${userHref(usersBase(), subject)}?changed=${done}`)
+  redirect(`${page}?changed=${done}`)
 }
 
 export async function setUserRole(_: UserActionState, form: FormData): Promise<UserActionState> {

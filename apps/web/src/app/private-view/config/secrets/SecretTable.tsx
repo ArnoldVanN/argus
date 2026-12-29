@@ -22,6 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { catchLostRequest } from "@/lib/lost-request"
 import { secretScope } from "@/lib/secret-form"
 import { deleteSecret } from "./actions"
 import { SecretDialog } from "./SecretDialog"
@@ -122,7 +123,7 @@ function DeleteDialog({
   const remove = () =>
     startTransition(async () => {
       setError(undefined)
-      const res = await deleteSecret(row.site, row.name)
+      const res = await catchLostRequest(deleteSecret(row.site, row.name))
       if (res.error) return setError(res.error)
       onOpenChange(false)
       router.refresh()

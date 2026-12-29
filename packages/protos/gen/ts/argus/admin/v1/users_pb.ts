@@ -545,7 +545,8 @@ export const UserService: GenService<{
   },
   /**
    * Blocking also revokes the user's sessions, and refuses their sign-ins
-   * until they're unblocked.
+   * until they're unblocked. ABORTED means the user is blocked, but revoking
+   * their sessions failed: repeat the call or use RevokeUserSessions.
    *
    * @generated from rpc argus.admin.v1.UserService.SetUserBlocked
    */

@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { catchLostRequest } from "@/lib/lost-request"
 
 export function ConfirmButton({
   label,
@@ -35,7 +36,7 @@ export function ConfirmButton({
   const confirm = () =>
     startTransition(async () => {
       setError(undefined)
-      const res = await action()
+      const res = await catchLostRequest(action())
       if (res.error) return setError(res.error)
       setOpen(false)
       router.refresh()

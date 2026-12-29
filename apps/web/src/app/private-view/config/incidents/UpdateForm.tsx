@@ -7,9 +7,10 @@ import { formFields, ReadOnly } from "@/components/config-form"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { type UpdateFields, updateSchema } from "@/lib/incident-form"
+import { catchLostRequest } from "@/lib/lost-request"
 import type { IncidentView } from "@/lib/types"
 import { editUpdate, postUpdate } from "./actions"
-import { ANNOUNCEMENT_STATUS_OPTIONS, INCIDENT_STATUS_OPTIONS, useBrowserZone, zoneHint } from "./fields"
+import { ANNOUNCEMENT_STATUS_OPTIONS, INCIDENT_STATUS_OPTIONS, useBrowserZone, useRequestId, zoneHint } from "./fields"
 
 const { TextField, SelectField, CheckField } = formFields<UpdateFields>()
 
@@ -31,6 +32,7 @@ export function UpdateForm({
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string>()
   const timezone = useWatch({ control: form.control, name: "timezone" })
+  const requestId = useRequestId()
   useBrowserZone(form, ["postedAt"])
 
   const submit = form.handleSubmit((fields) =>
@@ -39,13 +41,16 @@ export function UpdateForm({
       // An edited update keeps its time unless it was changed, since the
       // field cuts it to the minute, and a scheduled announcement's may be
       // in the future.
-      const res = id
-        ? await editUpdate(id, {
-            ...fields,
-            postedAt: fields.postedAt !== form.formState.defaultValues?.postedAt ? fields.postedAt : "",
-          })
-        : await postUpdate(incidentId, fields)
+      const res = await catchLostRequest(
+        id
+          ? editUpdate(id, {
+              ...fields,
+              postedAt: fields.postedAt !== form.formState.defaultValues?.postedAt ? fields.postedAt : "",
+            })
+          : postUpdate(incidentId, fields, requestId.idFor(fields)),
+      )
       if (res.error) return setError(res.error)
+      requestId.forget()
       if (!id) form.reset({ ...fields, message: "", postedAt: "", notify: true })
       onDone?.()
     }),

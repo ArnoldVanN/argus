@@ -55,7 +55,8 @@ type UserServiceClient interface {
 	GetUser(context.Context, *connect.Request[v1.GetUserRequest]) (*connect.Response[v1.GetUserResponse], error)
 	SetUserRole(context.Context, *connect.Request[v1.SetUserRoleRequest]) (*connect.Response[v1.SetUserRoleResponse], error)
 	// Blocking also revokes the user's sessions, and refuses their sign-ins
-	// until they're unblocked.
+	// until they're unblocked. ABORTED means the user is blocked, but revoking
+	// their sessions failed: repeat the call or use RevokeUserSessions.
 	SetUserBlocked(context.Context, *connect.Request[v1.SetUserBlockedRequest]) (*connect.Response[v1.SetUserBlockedResponse], error)
 	// Signs the user out everywhere.
 	RevokeUserSessions(context.Context, *connect.Request[v1.RevokeUserSessionsRequest]) (*connect.Response[v1.RevokeUserSessionsResponse], error)
@@ -147,7 +148,8 @@ type UserServiceHandler interface {
 	GetUser(context.Context, *connect.Request[v1.GetUserRequest]) (*connect.Response[v1.GetUserResponse], error)
 	SetUserRole(context.Context, *connect.Request[v1.SetUserRoleRequest]) (*connect.Response[v1.SetUserRoleResponse], error)
 	// Blocking also revokes the user's sessions, and refuses their sign-ins
-	// until they're unblocked.
+	// until they're unblocked. ABORTED means the user is blocked, but revoking
+	// their sessions failed: repeat the call or use RevokeUserSessions.
 	SetUserBlocked(context.Context, *connect.Request[v1.SetUserBlockedRequest]) (*connect.Response[v1.SetUserBlockedResponse], error)
 	// Signs the user out everywhere.
 	RevokeUserSessions(context.Context, *connect.Request[v1.RevokeUserSessionsRequest]) (*connect.Response[v1.RevokeUserSessionsResponse], error)

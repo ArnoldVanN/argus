@@ -3,14 +3,17 @@ package admin_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 
+	"github.com/ArnoldVanN/argus/apps/server/ent"
 	"github.com/ArnoldVanN/argus/apps/server/ent/alerttarget"
 	"github.com/ArnoldVanN/argus/apps/server/ent/endpoint"
 	"github.com/ArnoldVanN/argus/apps/server/internal/api/admin"
+	"github.com/ArnoldVanN/argus/apps/server/internal/audit"
 	"github.com/ArnoldVanN/argus/apps/server/internal/config"
 	"github.com/ArnoldVanN/argus/apps/server/internal/gitops"
 	"github.com/ArnoldVanN/argus/apps/server/internal/gitops/gitopstest"
@@ -65,6 +68,101 @@ func TestDeleteAlertTargetInUse(t *testing.T) {
 	d.Ent.Endpoint.UpdateOne(web).SetEnabled(true).SetSpec(naming("shop/opsshop")).ExecX(ctx)
 	if err := remove("shop", "opsshop"); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "endpoint shop/web") {
 		t.Errorf("delete a site's target in use: %v", err)
+	}
+}
+
+func TestDeleteAlertTargetFromEndpoints(t *testing.T) {
+	d := testdb.New(t)
+	ctx := audit.WithActor(context.Background(), audit.Actor{Kind: audit.ActorUser, ID: "oidc:ed", Name: "Ed"})
+	s := &admin.Service{DB: d, Regions: regions.New(d, nil)}
+	remove := func(site string) error {
+		_, err := s.DeleteAlertTarget(ctx, connect.NewRequest(&adminv1.DeleteAlertTargetRequest{Site: site, Key: "ops", RemoveFromEndpoints: true}))
+		return err
+	}
+	add := func(site, key string, targets ...string) *ent.EndpointCreate {
+		e := config.Endpoint{Site: site, Key: key, URL: "https://" + key + ".test"}
+		for _, target := range targets {
+			e.Alerts = append(e.Alerts, config.Alert{Target: target, FailureThreshold: 3})
+		}
+		spec, _ := json.Marshal(e)
+		return d.Ent.Endpoint.Create().SetSite(site).SetKey(key).SetName(key).SetType("http").SetIntervalSeconds(60).SetSpec(spec).SetSource(endpoint.SourceAPI)
+	}
+	alerts := func(site, key string) string {
+		t.Helper()
+		var e config.Endpoint
+		row := d.Ent.Endpoint.Query().Where(endpoint.Site(site), endpoint.Key(key)).OnlyX(ctx)
+		if err := json.Unmarshal(row.Spec, &e); err != nil {
+			t.Fatal(err)
+		}
+		if e.URL != "https://"+key+".test" {
+			t.Errorf("%s/%s has the URL %q", site, key, e.URL)
+		}
+		var out []string
+		for _, a := range e.Alerts {
+			out = append(out, fmt.Sprint(a.Target, " ", a.FailureThreshold))
+		}
+		return strings.Join(out, ", ")
+	}
+	for _, site := range []string{"", "shop"} {
+		d.Ent.AlertTarget.Create().SetSite(site).SetKey("ops").SetSource(alerttarget.SourceAPI).SetSpec([]byte("{}")).ExecX(ctx)
+	}
+	add("shop", "web", "other", "shop/ops", "ops").ExecX(ctx)
+	add("shop", "off", "shop/ops").SetEnabled(false).ExecX(ctx)
+	add("shop", "plain", "other").ExecX(ctx)
+
+	template := d.Ent.CheckTemplate.Create().SetKey("http").SetName("http").SetSpec([]byte(`{"alerts": [{"target": "shop/ops"}]}`)).SaveX(ctx)
+	if err := remove("shop"); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "is used by check template http.") {
+		t.Errorf("delete a target that a check template uses: %v", err)
+	}
+	if got := alerts("shop", "web"); got != "other 3, shop/ops 3, ops 3" {
+		t.Errorf("the refused deletion left web's alerts as %q", got)
+	}
+	d.Ent.CheckTemplate.DeleteOne(template).ExecX(ctx)
+
+	if err := remove("shop"); err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]string{"web": "other 3, ops 3", "off": "", "plain": "other 3"} {
+		if got := alerts("shop", key); got != want {
+			t.Errorf("%s has alerts %q, want %q", key, got, want)
+		}
+	}
+	if n := d.Ent.AlertTarget.Query().CountX(ctx); n != 1 {
+		t.Errorf("%d targets are left, want the global one", n)
+	}
+	var recorded []string
+	for _, e := range d.Ent.AuditEntry.Query().Order(ent.Asc("key")).AllX(ctx) {
+		recorded = append(recorded, fmt.Sprintf("%s %s %s/%s", e.ActorName, e.Action, e.Site, e.Key))
+	}
+	if got := strings.Join(recorded, ", "); got != "Ed update shop/off, Ed update shop/web" {
+		t.Errorf("audit log has %q, want both changed endpoints", got)
+	}
+
+	add("", "file", "ops").SetSource(endpoint.SourceConfig).ExecX(ctx)
+	if err := remove(""); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "is used by endpoint file.") {
+		t.Errorf("delete a target that a config file's endpoint uses: %v", err)
+	}
+	if got := alerts("shop", "web"); got != "other 3, ops 3" {
+		t.Errorf("the refused deletion left web's alerts as %q", got)
+	}
+	d.Ent.Endpoint.Delete().Where(endpoint.Key("file")).ExecX(ctx)
+
+	tx, err := d.Ent.Tx(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, _ := json.Marshal(config.Endpoint{Site: "shop", Key: "web", URL: "https://web.test", Alerts: []config.Alert{{Target: "new", FailureThreshold: 5}}})
+	tx.Endpoint.Update().Where(endpoint.Key("web")).SetSpec(saved).ExecX(ctx)
+	if err := whileOpen(t, tx, func() error { return remove("") }); err != nil {
+		t.Fatal(err)
+	}
+	if got := alerts("shop", "web"); got != "new 5" {
+		t.Errorf("web saved during the deletion has alerts %q, want the saved ones", got)
+	}
+
+	_, err = s.DeleteAlertTarget(ctx, connect.NewRequest(&adminv1.DeleteAlertTargetRequest{Key: "ops", RemoveFromEndpoints: true, Propose: true}))
+	if code(err) != connect.CodeInvalidArgument {
+		t.Errorf("propose to remove a target from endpoints: %v, want invalid argument", err)
 	}
 }
 

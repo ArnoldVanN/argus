@@ -9,7 +9,7 @@ export const auditBase = () => `${privateBase()}/audit`
 
 export const userHref = (base: string, subject: string) => `${base}/${encodeURIComponent(subject)}`
 
-export const NO_ADMIN_ACCESS = "Your account can't manage users. Ask an admin for the admin role."
+export const NO_ADMIN_ACCESS = "You're signed out, or your account can't manage users."
 
 export const requireAdmin = (next: string): Promise<Viewer | null> => requireViewerWith(next, canManageUsers)
 

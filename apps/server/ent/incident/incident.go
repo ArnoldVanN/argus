@@ -31,6 +31,8 @@ const (
 	FieldResolvedAt = "resolved_at"
 	// FieldEndsAt holds the string denoting the ends_at field in the database.
 	FieldEndsAt = "ends_at"
+	// FieldRequestID holds the string denoting the request_id field in the database.
+	FieldRequestID = "request_id"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
 	FieldUpdatedAt = "updated_at"
 	// EdgeUpdates holds the string denoting the updates edge name in mutations.
@@ -57,6 +59,7 @@ var Columns = []string{
 	FieldStartedAt,
 	FieldResolvedAt,
 	FieldEndsAt,
+	FieldRequestID,
 	FieldUpdatedAt,
 }
 
@@ -149,6 +152,11 @@ func ByResolvedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByEndsAt orders the results by the ends_at field.
 func ByEndsAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldEndsAt, opts...).ToFunc()
+}
+
+// ByRequestID orders the results by the request_id field.
+func ByRequestID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRequestID, opts...).ToFunc()
 }
 
 // ByUpdatedAt orders the results by the updated_at field.

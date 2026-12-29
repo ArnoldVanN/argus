@@ -87,7 +87,7 @@ func (s *UserService) SetUserBlocked(ctx context.Context, req *connect.Request[a
 	if req.Msg.Blocked {
 		if _, err := s.Sessions.RevokeSubject(ctx, u.ID); err != nil {
 			log.Error().Err(err).Str("subject", u.ID).Msg("revoking a blocked user's sessions failed")
-			return nil, connect.NewError(connect.CodeUnavailable, errBlockedNotSignedOut)
+			return nil, connect.NewError(connect.CodeAborted, errBlockedNotSignedOut)
 		}
 	}
 	return connect.NewResponse(&adminv1.SetUserBlockedResponse{User: s.withCount(ctx, u)}), nil

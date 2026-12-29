@@ -433,9 +433,13 @@ type DeleteAlertTargetRequest struct {
 	Propose bool `protobuf:"varint,2,opt,name=propose,proto3" json:"propose,omitempty"`
 	// The site the item belongs to, empty at the top level. Keys are unique
 	// within a site.
-	Site          string `protobuf:"bytes,3,opt,name=site,proto3" json:"site,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Site string `protobuf:"bytes,3,opt,name=site,proto3" json:"site,omitempty"`
+	// Also removes the target from the alerts of the admin API's endpoints. The
+	// target still can't be deleted while a check template, a region or an
+	// endpoint from a config file uses it. INVALID_ARGUMENT with propose.
+	RemoveFromEndpoints bool `protobuf:"varint,4,opt,name=remove_from_endpoints,json=removeFromEndpoints,proto3" json:"remove_from_endpoints,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *DeleteAlertTargetRequest) Reset() {
@@ -487,6 +491,13 @@ func (x *DeleteAlertTargetRequest) GetSite() string {
 		return x.Site
 	}
 	return ""
+}
+
+func (x *DeleteAlertTargetRequest) GetRemoveFromEndpoints() bool {
+	if x != nil {
+		return x.RemoveFromEndpoints
+	}
+	return false
 }
 
 type DeleteAlertTargetResponse struct {
@@ -786,11 +797,12 @@ const file_argus_admin_v1_alert_targets_proto_rawDesc = "" +
 	"\x16PutAlertTargetResponse\x123\n" +
 	"\x06target\x18\x01 \x01(\v2\x1b.argus.admin.v1.AlertTargetR\x06target\x12<\n" +
 	"\vproposed_in\x18\x02 \x01(\v2\x1b.argus.admin.v1.PullRequestR\n" +
-	"proposedIn\"Z\n" +
+	"proposedIn\"\x8e\x01\n" +
 	"\x18DeleteAlertTargetRequest\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x18\n" +
 	"\apropose\x18\x02 \x01(\bR\apropose\x12\x12\n" +
-	"\x04site\x18\x03 \x01(\tR\x04site\"Y\n" +
+	"\x04site\x18\x03 \x01(\tR\x04site\x122\n" +
+	"\x15remove_from_endpoints\x18\x04 \x01(\bR\x13removeFromEndpoints\"Y\n" +
 	"\x19DeleteAlertTargetResponse\x12<\n" +
 	"\vproposed_in\x18\x01 \x01(\v2\x1b.argus.admin.v1.PullRequestR\n" +
 	"proposedIn\"\x19\n" +

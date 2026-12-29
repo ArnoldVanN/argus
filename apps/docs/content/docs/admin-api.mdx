@@ -221,9 +221,31 @@ Alerts: []*adminv1.Alert{{Target: "slack", FailureThreshold: 2}},
 
 A target must exist when an endpoint naming it is put, and be global or
 belong to the endpoint's site. Deleting a target fails with
-`FAILED_PRECONDITION` while an endpoint, check template or region uses it. Alerts
-are sent to the target as it is when they go out, so changing it applies to
-alerts already queued.
+`FAILED_PRECONDITION` while an endpoint, check template or region uses it. With
+`remove_from_endpoints`, the call also removes the target from the alerts of
+every endpoint created through the API. Alerts are sent to the target as it is
+when they go out, so changing it applies to alerts already queued.
+
+## Incidents
+
+`IncidentService` posts incidents and announcements, and the updates to them.
+Give each `CreateIncident` and `PostStatusUpdate` its own `request_id`, such as
+a UUID, and send the same one when you repeat a request whose response was lost.
+Argus then returns the original post with `already_posted` set, and doesn't
+email subscribers again. Without a `request_id`, a repeat is a second post.
+
+```go
+incidents.PostStatusUpdate(ctx, connect.NewRequest(&adminv1.PostStatusUpdateRequest{
+	IncidentId: id,
+	Status:     commonv1.IncidentStatus_INCIDENT_STATUS_RESOLVED,
+	Message:    "The fix is deployed.",
+	RequestId:  requestID,
+}))
+```
+
+An ID is remembered per site for incidents, and per incident for updates, until
+the post is deleted. A repeat with a changed message also returns the original
+post, so use a new ID when the content changes.
 
 ## Maintenance windows
 

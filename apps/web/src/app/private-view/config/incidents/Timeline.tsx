@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { statusField } from "@/lib/incident-form"
 import { statusLabel } from "@/lib/incidents"
+import { catchLostRequest } from "@/lib/lost-request"
 import { toLocal } from "@/lib/maintenance-form"
 import type { IncidentView } from "@/lib/types"
 import { deleteUpdate } from "./actions"
@@ -21,7 +22,7 @@ export function Timeline({ incident: i }: { incident: IncidentView }) {
   const remove = (id: string) =>
     startTransition(async () => {
       setError(undefined)
-      const res = await deleteUpdate(id)
+      const res = await catchLostRequest(deleteUpdate(id))
       if (res.error) setError(res.error)
     })
 

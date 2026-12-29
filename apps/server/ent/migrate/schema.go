@@ -217,6 +217,7 @@ var (
 		{Name: "started_at", Type: field.TypeTime},
 		{Name: "resolved_at", Type: field.TypeTime, Nullable: true},
 		{Name: "ends_at", Type: field.TypeTime, Nullable: true},
+		{Name: "request_id", Type: field.TypeString, Nullable: true},
 		{Name: "updated_at", Type: field.TypeTime},
 	}
 	// IncidentsTable holds the schema information for the "incidents" table.
@@ -229,6 +230,11 @@ var (
 				Name:    "incident_site_started_at",
 				Unique:  false,
 				Columns: []*schema.Column{IncidentsColumns[1], IncidentsColumns[6]},
+			},
+			{
+				Name:    "incident_site_request_id",
+				Unique:  true,
+				Columns: []*schema.Column{IncidentsColumns[1], IncidentsColumns[9]},
 			},
 		},
 	}
@@ -568,6 +574,7 @@ var (
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "status", Type: field.TypeString, Default: ""},
 		{Name: "message", Type: field.TypeString, Size: 2147483647},
+		{Name: "request_id", Type: field.TypeString, Nullable: true},
 		{Name: "posted_at", Type: field.TypeTime},
 		{Name: "incident_id", Type: field.TypeInt},
 	}
@@ -579,7 +586,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "status_updates_incidents_updates",
-				Columns:    []*schema.Column{StatusUpdatesColumns[4]},
+				Columns:    []*schema.Column{StatusUpdatesColumns[5]},
 				RefColumns: []*schema.Column{IncidentsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -588,7 +595,7 @@ var (
 			{
 				Name:    "statusupdate_incident_id_posted_at",
 				Unique:  false,
-				Columns: []*schema.Column{StatusUpdatesColumns[4], StatusUpdatesColumns[3]},
+				Columns: []*schema.Column{StatusUpdatesColumns[5], StatusUpdatesColumns[4]},
 			},
 		},
 	}

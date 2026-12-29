@@ -7,7 +7,8 @@ import { formFields, type KeyOption, ReadOnly, Section, useFieldErrors } from "@
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { type DetailsFields, detailsSchema } from "@/lib/incident-form"
-import { editIncident } from "./actions"
+import { catchLostRequest } from "@/lib/lost-request"
+import { type ActionState, editIncident } from "./actions"
 import { useBrowserZone, zoneHint } from "./fields"
 
 const { TextField, KeyListField } = formFields<DetailsFields>()
@@ -37,10 +38,12 @@ export function DetailsForm({
     startTransition(async () => {
       setError(undefined)
       setSaved(false)
-      const res = await editIncident(id, {
-        ...fields,
-        start: fields.start !== form.formState.defaultValues?.start ? fields.start : "",
-      })
+      const res: ActionState<DetailsFields> = await catchLostRequest(
+        editIncident(id, {
+          ...fields,
+          start: fields.start !== form.formState.defaultValues?.start ? fields.start : "",
+        }),
+      )
       if (res.error) setError(res.error)
       showFieldErrors(res.fieldErrors)
       if (res.saved) {

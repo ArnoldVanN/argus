@@ -50,6 +50,20 @@ func (_c *StatusUpdateCreate) SetMessage(v string) *StatusUpdateCreate {
 	return _c
 }
 
+// SetRequestID sets the "request_id" field.
+func (_c *StatusUpdateCreate) SetRequestID(v string) *StatusUpdateCreate {
+	_c.mutation.SetRequestID(v)
+	return _c
+}
+
+// SetNillableRequestID sets the "request_id" field if the given value is not nil.
+func (_c *StatusUpdateCreate) SetNillableRequestID(v *string) *StatusUpdateCreate {
+	if v != nil {
+		_c.SetRequestID(*v)
+	}
+	return _c
+}
+
 // SetPostedAt sets the "posted_at" field.
 func (_c *StatusUpdateCreate) SetPostedAt(v time.Time) *StatusUpdateCreate {
 	_c.mutation.SetPostedAt(v)
@@ -180,6 +194,10 @@ func (_c *StatusUpdateCreate) createSpec() (*StatusUpdate, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.Message(); ok {
 		_spec.SetField(statusupdate.FieldMessage, field.TypeString, value)
 		_node.Message = value
+	}
+	if value, ok := _c.mutation.RequestID(); ok {
+		_spec.SetField(statusupdate.FieldRequestID, field.TypeString, value)
+		_node.RequestID = value
 	}
 	if value, ok := _c.mutation.PostedAt(); ok {
 		_spec.SetField(statusupdate.FieldPostedAt, field.TypeTime, value)
@@ -328,6 +346,11 @@ func (u *StatusUpdateUpsert) UpdatePostedAt() *StatusUpdateUpsert {
 //		Exec(ctx)
 func (u *StatusUpdateUpsertOne) UpdateNewValues() *StatusUpdateUpsertOne {
 	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.RequestID(); exists {
+			s.SetIgnore(statusupdate.FieldRequestID)
+		}
+	}))
 	return u
 }
 
@@ -588,6 +611,13 @@ type StatusUpdateUpsertBulk struct {
 //		Exec(ctx)
 func (u *StatusUpdateUpsertBulk) UpdateNewValues() *StatusUpdateUpsertBulk {
 	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.RequestID(); exists {
+				s.SetIgnore(statusupdate.FieldRequestID)
+			}
+		}
+	}))
 	return u
 }
 

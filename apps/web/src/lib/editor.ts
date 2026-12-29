@@ -2,6 +2,7 @@ import "server-only"
 import { Code, ConnectError } from "@connectrpc/connect"
 import { revalidatePath } from "next/cache"
 import { gitOpsClient, secretClient } from "./api"
+import { NO_ANSWER } from "./form-fields"
 import { refPath } from "./refs"
 import { privateBase } from "./routing"
 import { canEditConfig } from "./roles"
@@ -91,7 +92,7 @@ export const invalidateAfterEdit = () => revalidatePath("/", "layout")
 // the last created item on a create page.
 export const freshFormKey = () => crypto.randomUUID()
 
-export const NO_EDIT_ACCESS = "Your account can't edit config. Ask an admin for the editor role."
+export const NO_EDIT_ACCESS = "You're signed out, or your account can't edit config."
 
 export const requireEditor = (next: string): Promise<Viewer | null> => requireViewerWith(next, canEditConfig)
 
@@ -116,6 +117,8 @@ export function editorError(err: unknown, noAccess = NO_EDIT_ACCESS): string {
     }
   }
   console.error("admin API:", err)
+  const { code } = ConnectError.from(err)
+  if (code === Code.Unavailable || code === Code.DeadlineExceeded) return NO_ANSWER
   return "Argus's API couldn't save the change. Try again."
 }
 

@@ -70,6 +70,11 @@ func Message(v string) predicate.StatusUpdate {
 	return predicate.StatusUpdate(sql.FieldEQ(FieldMessage, v))
 }
 
+// RequestID applies equality check predicate on the "request_id" field. It's identical to RequestIDEQ.
+func RequestID(v string) predicate.StatusUpdate {
+	return predicate.StatusUpdate(sql.FieldEQ(FieldRequestID, v))
+}
+
 // PostedAt applies equality check predicate on the "posted_at" field. It's identical to PostedAtEQ.
 func PostedAt(v time.Time) predicate.StatusUpdate {
 	return predicate.StatusUpdate(sql.FieldEQ(FieldPostedAt, v))
@@ -223,6 +228,81 @@ func MessageEqualFold(v string) predicate.StatusUpdate {
 // MessageContainsFold applies the ContainsFold predicate on the "message" field.
 func MessageContainsFold(v string) predicate.StatusUpdate {
 	return predicate.StatusUpdate(sql.FieldContainsFold(FieldMessage, v))
+}
+
+// RequestIDEQ applies the EQ predicate on the "request_id" field.
+func RequestIDEQ(v string) predicate.StatusUpdate {
+	return predicate.StatusUpdate(sql.FieldEQ(FieldRequestID, v))
+}
+
+// RequestIDNEQ applies the NEQ predicate on the "request_id" field.
+func RequestIDNEQ(v string) predicate.StatusUpdate {
+	return predicate.StatusUpdate(sql.FieldNEQ(FieldRequestID, v))
+}
+
+// RequestIDIn applies the In predicate on the "request_id" field.
+func RequestIDIn(vs ...string) predicate.StatusUpdate {
+	return predicate.StatusUpdate(sql.FieldIn(FieldRequestID, vs...))
+}
+
+// RequestIDNotIn applies the NotIn predicate on the "request_id" field.
+func RequestIDNotIn(vs ...string) predicate.StatusUpdate {
+	return predicate.StatusUpdate(sql.FieldNotIn(FieldRequestID, vs...))
+}
+
+// RequestIDGT applies the GT predicate on the "request_id" field.
+func RequestIDGT(v string) predicate.StatusUpdate {
+	return predicate.StatusUpdate(sql.FieldGT(FieldRequestID, v))
+}
+
+// RequestIDGTE applies the GTE predicate on the "request_id" field.
+func RequestIDGTE(v string) predicate.StatusUpdate {
+	return predicate.StatusUpdate(sql.FieldGTE(FieldRequestID, v))
+}
+
+// RequestIDLT applies the LT predicate on the "request_id" field.
+func RequestIDLT(v string) predicate.StatusUpdate {
+	return predicate.StatusUpdate(sql.FieldLT(FieldRequestID, v))
+}
+
+// RequestIDLTE applies the LTE predicate on the "request_id" field.
+func RequestIDLTE(v string) predicate.StatusUpdate {
+	return predicate.StatusUpdate(sql.FieldLTE(FieldRequestID, v))
+}
+
+// RequestIDContains applies the Contains predicate on the "request_id" field.
+func RequestIDContains(v string) predicate.StatusUpdate {
+	return predicate.StatusUpdate(sql.FieldContains(FieldRequestID, v))
+}
+
+// RequestIDHasPrefix applies the HasPrefix predicate on the "request_id" field.
+func RequestIDHasPrefix(v string) predicate.StatusUpdate {
+	return predicate.StatusUpdate(sql.FieldHasPrefix(FieldRequestID, v))
+}
+
+// RequestIDHasSuffix applies the HasSuffix predicate on the "request_id" field.
+func RequestIDHasSuffix(v string) predicate.StatusUpdate {
+	return predicate.StatusUpdate(sql.FieldHasSuffix(FieldRequestID, v))
+}
+
+// RequestIDIsNil applies the IsNil predicate on the "request_id" field.
+func RequestIDIsNil() predicate.StatusUpdate {
+	return predicate.StatusUpdate(sql.FieldIsNull(FieldRequestID))
+}
+
+// RequestIDNotNil applies the NotNil predicate on the "request_id" field.
+func RequestIDNotNil() predicate.StatusUpdate {
+	return predicate.StatusUpdate(sql.FieldNotNull(FieldRequestID))
+}
+
+// RequestIDEqualFold applies the EqualFold predicate on the "request_id" field.
+func RequestIDEqualFold(v string) predicate.StatusUpdate {
+	return predicate.StatusUpdate(sql.FieldEqualFold(FieldRequestID, v))
+}
+
+// RequestIDContainsFold applies the ContainsFold predicate on the "request_id" field.
+func RequestIDContainsFold(v string) predicate.StatusUpdate {
+	return predicate.StatusUpdate(sql.FieldContainsFold(FieldRequestID, v))
 }
 
 // PostedAtEQ applies the EQ predicate on the "posted_at" field.

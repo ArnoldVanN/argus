@@ -14,8 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-
-type Saved = { error?: string; fieldErrors?: Partial<Record<string, string>> }
+import { type Saved, useCatchLostSave } from "@/lib/lost-request"
 
 // A dialog that creates an item for a picker in another form. The content
 // unmounts on close, so each opening starts a fresh form.
@@ -62,6 +61,7 @@ export function CreateForm<T extends FieldValues>({
 }) {
   const [pending, startTransition] = useTransition()
   const showFieldErrors = useFieldErrors(form, pending)
+  const catchLostSave = useCatchLostSave()
   const [error, setError] = useState<string>()
 
   const submit = (e: React.SubmitEvent<HTMLFormElement>) => {
@@ -71,16 +71,7 @@ export function CreateForm<T extends FieldValues>({
     return form.handleSubmit((fields) =>
       startTransition(async () => {
         setError(undefined)
-        let res: Saved
-        try {
-          res = await save(fields)
-        } catch (err) {
-          // Shown here instead of the error boundary, which would replace the
-          // form behind the dialog and its unsaved changes.
-          console.error("create dialog:", err)
-          setError("Argus couldn't save it. Try again.")
-          return
-        }
+        const res = await catchLostSave(fields, save(fields))
         const shown = Object.keys(form.getValues())
         const other: string[] = res.error ? [res.error] : []
         const own: typeof res.fieldErrors = {}
