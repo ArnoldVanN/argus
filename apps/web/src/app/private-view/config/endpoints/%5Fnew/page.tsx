@@ -1,8 +1,9 @@
 import { Suspense } from "react"
 import { DashboardSkeleton } from "@/components/DashboardPage"
-import { adminClient } from "@/lib/api"
+import { adminClient, regionClient } from "@/lib/api"
 import { configBase, freshFormKey, gitRepos, newEndpointHref, requireEditor, secretsEnabled } from "@/lib/editor"
 import { emptyEndpoint, targetOptions } from "@/lib/endpoint-form"
+import { regionOptions } from "@/lib/region-form"
 import { templateOption } from "@/lib/template-form"
 import { EndpointForm } from "../../EndpointForm"
 import { GitModeProvider } from "../../git-mode"
@@ -22,8 +23,9 @@ async function NewEndpoint() {
   const viewer = await requireEditor(newEndpointHref(base))
   if (!viewer) return <NotEditor />
   const api = adminClient(viewer)
-  const [{ targets }, { sites }, { templates }, repos, secrets] = await Promise.all([
+  const [{ targets }, { regions }, { sites }, { templates }, repos, secrets] = await Promise.all([
     api.listAlertTargets({}),
+    regionClient(viewer).listRegions({}),
     api.listSites({}),
     api.listCheckTemplates({}),
     gitRepos(viewer),
@@ -38,6 +40,7 @@ async function NewEndpoint() {
           secrets={secrets}
           initial={emptyEndpoint}
           targets={targetOptions(targets)}
+          regions={regionOptions(regions)}
           sites={siteKeys(sites)}
           templates={templates.map(templateOption)}
           cancelHref={base}

@@ -406,6 +406,9 @@ func (s *Service) DeleteSite(ctx context.Context, req *connect.Request[adminv1.D
 		}
 	}
 	used, err := s.GitOps.SiteUsed(ctx, key)
+	if inv := (*gitops.InvalidError)(nil); errors.As(err, &inv) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
 	if err != nil {
 		return nil, err
 	}

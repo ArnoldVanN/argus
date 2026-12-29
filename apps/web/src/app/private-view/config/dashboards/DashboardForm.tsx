@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from "lucide-react"
 import { useState, useTransition } from "react"
-import { type FieldPath, FormProvider, useFieldArray, useForm, useFormContext, useWatch } from "react-hook-form"
-import { formFields, type KeyOption, ReadOnly, Section } from "@/components/config-form"
+import { FormProvider, useFieldArray, useForm, useFormContext, useWatch } from "react-hook-form"
+import { formFields, type KeyOption, ReadOnly, Section, useFieldErrors } from "@/components/config-form"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { type DashboardFields, dashboardSchema, RANGE_OPTIONS, VISIBILITY_OPTIONS } from "@/lib/dashboard-form"
@@ -57,6 +57,7 @@ export function DashboardForm({
     mode: "onTouched",
   })
   const [pending, startTransition] = useTransition()
+  const showFieldErrors = useFieldErrors(form, pending)
   const [error, setError] = useState<string>()
   // A new dashboard's key follows its title until the key is edited by hand.
   const [keyFollowsTitle, setKeyFollowsTitle] = useState(!existing)
@@ -69,9 +70,7 @@ export function DashboardForm({
       setError(undefined)
       const res = await saveDashboard(fields, { create: !existing, propose })
       if (res?.error) setError(res.error)
-      for (const [name, message] of Object.entries(res?.fieldErrors ?? {})) {
-        form.setError(name as FieldPath<DashboardFields>, { message }, { shouldFocus: true })
-      }
+      showFieldErrors(res?.fieldErrors)
     }),
   )
 

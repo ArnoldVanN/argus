@@ -2,10 +2,11 @@ import { Code, ConnectError } from "@connectrpc/connect"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
 import { DashboardSkeleton } from "@/components/DashboardPage"
-import { adminClient } from "@/lib/api"
+import { adminClient, regionClient } from "@/lib/api"
 import { configBase, freshFormKey, requireEditor, templateHref, templatesHref } from "@/lib/editor"
 import { templateOption } from "@/lib/template-form"
 import { targetOptions } from "@/lib/endpoint-form"
+import { regionOptions } from "@/lib/region-form"
 import { EndpointForm } from "../../EndpointForm"
 import { NotEditor } from "../../NotEditor"
 import { DeleteTemplate } from "../DeleteTemplate"
@@ -24,12 +25,13 @@ async function EditTemplate({ params }: PageProps<"/private-view/config/template
   const viewer = await requireEditor(templateHref(base, key))
   if (!viewer) return <NotEditor />
   const api = adminClient(viewer)
-  const [{ template }, { targets }] = await Promise.all([
+  const [{ template }, { targets }, { regions }] = await Promise.all([
     api.getCheckTemplate({ key }).catch((err) => {
       if (err instanceof ConnectError && err.code === Code.NotFound) notFound()
       throw err
     }),
     api.listAlertTargets({}),
+    regionClient(viewer).listRegions({}),
   ])
   if (!template) notFound()
   return (
@@ -41,6 +43,7 @@ async function EditTemplate({ params }: PageProps<"/private-view/config/template
         existing
         template
         targets={targetOptions(targets)}
+        regions={regionOptions(regions)}
         sites={[]}
         cancelHref={templatesHref(base)}
       />

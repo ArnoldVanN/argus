@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useContext, useId, useState, useTransition } from "react"
 import { FormProvider, useFieldArray, useForm, useFormContext, useWatch } from "react-hook-form"
-import { formFields, ReadOnly, Section } from "@/components/config-form"
+import { formFields, type KeyOption, ReadOnly, Section, useFieldErrors } from "@/components/config-form"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
@@ -16,6 +16,7 @@ import {
   ENDPOINT_TYPES,
   type EndpointFields,
   endpointSchema,
+  hasSeveralRegions,
   keyFromName,
   type TargetOption,
   templateSchema,
@@ -27,7 +28,7 @@ import { saveEndpoint } from "./actions"
 import { saveTemplate } from "./templates/actions"
 import { ProposeHint, useProposesNew } from "./git-mode"
 
-const { TextField, SelectField, CheckField, SiteField } = formFields<EndpointFields>()
+const { TextField, SelectField, CheckField, KeyListField, SiteField } = formFields<EndpointFields>()
 
 const REQUEST_TYPES = new Set([AUTO_TYPE, "http", "websocket"])
 const TLS_TYPES = new Set([AUTO_TYPE, "http", "tls", "starttls", "websocket", "grpc"])
@@ -50,6 +51,7 @@ type Props = {
   secrets?: boolean
   // Every alert target. The alerts offer those the endpoint's site may use.
   targets: TargetOption[]
+  regions: KeyOption[]
   // Keys of every site.
   sites: string[]
   // Edits a check template instead: the settings without the fields each
@@ -68,6 +70,7 @@ export function EndpointForm({
   repo,
   secrets = false,
   targets,
+  regions,
   sites,
   template = false,
   templates = [],
@@ -79,25 +82,29 @@ export function EndpointForm({
     mode: "onTouched",
   })
   const [pending, startTransition] = useTransition()
+  const showFieldErrors = useFieldErrors(form, pending)
   const [error, setError] = useState<string>()
   // A new endpoint's key follows its name until the key is edited by hand.
   const [keyFollowsName, setKeyFollowsName] = useState(!existing)
-  const [type, site] = useWatch({ control: form.control, name: ["type", "site"] })
+  const [type, site, pickedRegions] = useWatch({ control: form.control, name: ["type", "site", "regions"] })
   const proposesNew = useProposesNew(site)
   const propose = !template && (existing ? proposeExisting : proposesNew)
   // Counts template picks. The sections that start collapsed remount on each
   // pick, so they open when the template fills them in.
   const [picks, setPicks] = useState(0)
   const push = type === "push"
+  // Validates a field again after a change to another field it depends on.
+  const recheck = (name: "tlsCertFile" | "tlsKeyFile") => {
+    const { invalid, isTouched } = form.getFieldState(name)
+    if (invalid || isTouched) form.trigger(name)
+  }
 
   const submit = form.handleSubmit((fields) =>
     startTransition(async () => {
       setError(undefined)
       const res = await (template ? saveTemplate : saveEndpoint)(fields, { create: !existing, propose })
       if (res?.error) setError(res.error)
-      for (const [name, message] of Object.entries(res?.fieldErrors ?? {})) {
-        form.setError(name as keyof EndpointFields, { message }, { shouldFocus: true })
-      }
+      showFieldErrors(res?.fieldErrors)
     }),
   )
 
@@ -287,6 +294,30 @@ export function EndpointForm({
           )}
 
           {!push && (
+            <Section key={`regions-${picks}`} title="Regions" defaultOpen={form.getValues("regions").length > 0}>
+              <KeyListField
+                name="regions"
+                label="Checked from"
+                noun="region"
+                placeholder="Search by key"
+                options={regions}
+                onValueChange={() => form.trigger(["quorum", "tlsCertFile", "tlsKeyFile", "tlsCaFile"])}
+                hint="Empty is home, where Argus itself runs. When you pick another region, add home too to keep checking from there."
+              />
+              {hasSeveralRegions({ type, regions: pickedRegions }) && (
+                <TextField
+                  name="quorum"
+                  label="Quorum"
+                  optional
+                  inputMode="numeric"
+                  placeholder="2"
+                  hint="How many regions have to be down before the endpoint is, 2 by default. While fewer are, it's disrupted."
+                />
+              )}
+            </Section>
+          )}
+
+          {!push && (
             <Section
               key={`client-${picks}`}
               title="Connection options"
@@ -304,8 +335,14 @@ export function EndpointForm({
                 label="Client certificate file"
                 optional
                 hint="PEM on Argus's disk, for mutual TLS."
+                onValueChange={() => recheck("tlsKeyFile")}
               />
-              <TextField name="tlsKeyFile" label="Client key file" optional />
+              <TextField
+                name="tlsKeyFile"
+                label="Client key file"
+                optional
+                onValueChange={() => recheck("tlsCertFile")}
+              />
               <TextField
                 name="tlsCaFile"
                 label="CA file"
@@ -382,8 +419,8 @@ function TemplatePicker({ templates, onPick }: { templates: TemplateOption[]; on
         </SelectContent>
       </Select>
       <FieldDescription>
-        Fills in the settings below: the check, request, conditions, connection options and alerts. The name, URL and
-        site keep their values.
+        Fills in the settings below: the check, request, conditions, regions, connection options and alerts. The name,
+        URL and site keep their values.
       </FieldDescription>
     </Field>
   )
@@ -396,8 +433,7 @@ function hasClientOptions(f: EndpointFields) {
 function Alerts({ targets }: { targets: TargetOption[] }) {
   const { control } = useFormContext<EndpointFields>()
   const { fields, append, remove } = useFieldArray({ control, name: "alerts" })
-  const site = useWatch({ control, name: "site" })
-  const type = useWatch({ control, name: "type" })
+  const [site, type, regions] = useWatch({ control, name: ["site", "type", "regions"] })
   const readOnly = useContext(ReadOnly)
   const options = alertOptions(targets, site)
   const newAlert: AlertFields = {
@@ -442,6 +478,13 @@ function Alerts({ targets }: { targets: TargetOption[] }) {
               name={`alerts.${i}.sendOnDegraded`}
               label="Send when degraded"
               hint="When only response time or certificate expiration conditions fail."
+            />
+          )}
+          {hasSeveralRegions({ type, regions }) && (
+            <CheckField
+              name={`alerts.${i}.sendOnDisrupted`}
+              label="Send when disrupted"
+              hint="When a region is down, but too few are for the endpoint to be down."
             />
           )}
           <div className="flex items-end justify-end sm:col-start-2">

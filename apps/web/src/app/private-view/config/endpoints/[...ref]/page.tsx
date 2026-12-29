@@ -4,11 +4,12 @@ import { notFound } from "next/navigation"
 import { Suspense } from "react"
 import { DashboardSkeleton } from "@/components/DashboardPage"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { adminClient } from "@/lib/api"
+import { adminClient, regionClient } from "@/lib/api"
 import { configBase, endpointHref, freshFormKey, gitRepos, requireEditor, secretsEnabled } from "@/lib/editor"
 import { parseRef, refOf } from "@/lib/refs"
 import { rowOrigin } from "@/lib/row-origin"
 import { endpointToFields, targetOptions } from "@/lib/endpoint-form"
+import { regionOptions } from "@/lib/region-form"
 import { DeleteEndpoint } from "../../DeleteEndpoint"
 import { EndpointForm } from "../../EndpointForm"
 import { GitModeProvider } from "../../git-mode"
@@ -29,12 +30,13 @@ async function EditEndpoint({ params }: PageProps<"/private-view/config/endpoint
   const viewer = await requireEditor(endpointHref(base, refOf(site, key)))
   if (!viewer) return <NotEditor />
   const api = adminClient(viewer)
-  const [got, { targets }, { sites }, repos, secrets] = await Promise.all([
+  const [got, { targets }, { regions }, { sites }, repos, secrets] = await Promise.all([
     api.getEndpoint({ site, key }).catch((err) => {
       if (err instanceof ConnectError && err.code === Code.NotFound) notFound()
       throw err
     }),
     api.listAlertTargets({}),
+    regionClient(viewer).listRegions({}),
     api.listSites({}),
     gitRepos(viewer),
     secretsEnabled(viewer),
@@ -73,6 +75,7 @@ async function EditEndpoint({ params }: PageProps<"/private-view/config/endpoint
           repo={got.repo}
           secrets={secrets}
           targets={targetOptions(targets)}
+          regions={regionOptions(regions)}
           sites={siteKeys(sites)}
           cancelHref={base}
         />
