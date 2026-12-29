@@ -75,8 +75,6 @@ service AdminService {
   // The full definition, for config rows too. NOT_FOUND for an unknown key.
   rpc GetEndpoint(GetEndpointRequest) returns (GetEndpointResponse);
 
-  // Fails with FAILED_PRECONDITION when the new site would leave an
-  // endpoint of another site sending to the target.
   rpc PutAlertTarget(PutAlertTargetRequest) returns (PutAlertTargetResponse) {
     option (audit) = {
       kind: "alert_target"
@@ -84,7 +82,8 @@ service AdminService {
       site: "target.site"
     };
   }
-  // Alerts that name a deleted target are dropped when they're sent.
+  // FAILED_PRECONDITION while an endpoint, check template or region uses the
+  // target. Alerts already queued for it are dropped.
   rpc DeleteAlertTarget(DeleteAlertTargetRequest) returns (DeleteAlertTargetResponse) {
     option (audit) = {
       kind: "alert_target"

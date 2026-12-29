@@ -72,11 +72,11 @@ the user, which revokes all of their sessions.
 Everyone who signs in is recorded as a user, with a role that decides what
 they may change in the web app:
 
-| Role   |                                                               |
-| ------ | ------------------------------------------------------------- |
-| None   | Sees the private dashboards their groups allow. The default.  |
-| Editor | Also uses the [config editor](/docs/admin-api#config-editor). |
-| Admin  | Also manages users.                                           |
+| Role   |                                                                              |
+| ------ | ---------------------------------------------------------------------------- |
+| None   | Sees the private dashboards their groups allow. The default.                 |
+| Editor | Also uses the [config editor](/docs/admin-api#config-editor).                |
+| Admin  | Also manages users and creates [region](/docs/configuration/regions) tokens. |
 
 The [admin account](#admin-account) is always an admin and can't be blocked,
 so there's always a way to sign in and grant roles. Admins manage users at

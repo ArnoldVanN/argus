@@ -56,10 +56,11 @@ message AuditEntry {
   // create, update, delete or propose, or revoke_sessions for a user.
   string action = 4;
   // site, dashboard, endpoint, alert_target, maintenance_window,
-  // check_template, secret, incident, status_update, subscriber or user.
+  // check_template, secret, region, region_token, incident, status_update,
+  // subscriber or user.
   string kind = 5;
-  // The item's key, a secret's name, a user's subject, or the ID of an
-  // incident, status update or subscriber.
+  // The item's key, a secret's name, a user's subject, or the ID of a region
+  // token, incident, status update or subscriber.
   string key = 6;
   // The site the item belongs to, the site's own key for a site, and empty
   // for deployment-wide items.

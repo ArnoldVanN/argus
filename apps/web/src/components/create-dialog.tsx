@@ -76,7 +76,7 @@ export function CreateForm<T extends FieldValues>({
           // Shown here instead of the error boundary, which would replace the
           // form behind the dialog and its unsaved changes.
           console.error("create dialog:", err)
-          setError("Argus couldn't create it. Try again.")
+          setError("Argus couldn't save it. Try again.")
           return
         }
         const shown = Object.keys(form.getValues())

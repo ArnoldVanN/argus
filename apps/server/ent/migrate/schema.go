@@ -140,6 +140,7 @@ var (
 		{Name: "paused", Type: field.TypeBool, Default: false},
 		{Name: "resumed_at", Type: field.TypeTime, Nullable: true},
 		{Name: "spec", Type: field.TypeBytes},
+		{Name: "regions", Type: field.TypeJSON, Default: "[\"home\"]"},
 		{Name: "site", Type: field.TypeString, Default: ""},
 		{Name: "source", Type: field.TypeEnum, Enums: []string{"config", "api"}, Default: "config"},
 		{Name: "origin", Type: field.TypeString, Default: ""},
@@ -154,7 +155,7 @@ var (
 			{
 				Name:    "endpoint_site_key",
 				Unique:  true,
-				Columns: []*schema.Column{EndpointsColumns[9], EndpointsColumns[1]},
+				Columns: []*schema.Column{EndpointsColumns[10], EndpointsColumns[1]},
 			},
 		},
 	}
@@ -257,13 +258,14 @@ var (
 	// NotificationsColumns holds the columns for the "notifications" table.
 	NotificationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "region", Type: field.TypeString, Nullable: true},
 		{Name: "target", Type: field.TypeString},
 		{Name: "event", Type: field.TypeJSON},
 		{Name: "attempts", Type: field.TypeInt, Default: 0},
 		{Name: "next_attempt_at", Type: field.TypeTime},
 		{Name: "last_error", Type: field.TypeString, Default: ""},
 		{Name: "created_at", Type: field.TypeTime},
-		{Name: "endpoint_id", Type: field.TypeInt},
+		{Name: "endpoint_id", Type: field.TypeInt, Nullable: true},
 	}
 	// NotificationsTable holds the schema information for the "notifications" table.
 	NotificationsTable = &schema.Table{
@@ -273,7 +275,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "notifications_endpoints_notifications",
-				Columns:    []*schema.Column{NotificationsColumns[7]},
+				Columns:    []*schema.Column{NotificationsColumns[8]},
 				RefColumns: []*schema.Column{EndpointsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -282,9 +284,38 @@ var (
 			{
 				Name:    "notification_endpoint_id_target_id",
 				Unique:  false,
-				Columns: []*schema.Column{NotificationsColumns[7], NotificationsColumns[1], NotificationsColumns[0]},
+				Columns: []*schema.Column{NotificationsColumns[8], NotificationsColumns[2], NotificationsColumns[0]},
 			},
 		},
+	}
+	// RegionsColumns holds the columns for the "regions" table.
+	RegionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "key", Type: field.TypeString, Unique: true},
+		{Name: "alert_targets", Type: field.TypeJSON, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// RegionsTable holds the schema information for the "regions" table.
+	RegionsTable = &schema.Table{
+		Name:       "regions",
+		Columns:    RegionsColumns,
+		PrimaryKey: []*schema.Column{RegionsColumns[0]},
+	}
+	// RegionConnectionsColumns holds the columns for the "region_connections" table.
+	RegionConnectionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "region", Type: field.TypeString, Unique: true},
+		{Name: "last_seen_at", Type: field.TypeTime},
+		{Name: "lost", Type: field.TypeBool, Default: false},
+		{Name: "lost_targets", Type: field.TypeJSON, Nullable: true},
+		{Name: "degraded", Type: field.TypeBool, Default: false},
+		{Name: "degraded_targets", Type: field.TypeJSON, Nullable: true},
+	}
+	// RegionConnectionsTable holds the schema information for the "region_connections" table.
+	RegionConnectionsTable = &schema.Table{
+		Name:       "region_connections",
+		Columns:    RegionConnectionsColumns,
+		PrimaryKey: []*schema.Column{RegionConnectionsColumns[0]},
 	}
 	// RegionStatesColumns holds the columns for the "region_states" table.
 	RegionStatesColumns = []*schema.Column{
@@ -321,6 +352,29 @@ var (
 				Name:    "regionstate_endpoint_id_region",
 				Unique:  true,
 				Columns: []*schema.Column{RegionStatesColumns[13], RegionStatesColumns[1]},
+			},
+		},
+	}
+	// RegionTokensColumns holds the columns for the "region_tokens" table.
+	RegionTokensColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "region", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString},
+		{Name: "prefix", Type: field.TypeString},
+		{Name: "hash", Type: field.TypeString, Unique: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "last_used_at", Type: field.TypeTime, Nullable: true},
+	}
+	// RegionTokensTable holds the schema information for the "region_tokens" table.
+	RegionTokensTable = &schema.Table{
+		Name:       "region_tokens",
+		Columns:    RegionTokensColumns,
+		PrimaryKey: []*schema.Column{RegionTokensColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "regiontoken_region",
+				Unique:  false,
+				Columns: []*schema.Column{RegionTokensColumns[1]},
 			},
 		},
 	}
@@ -620,6 +674,9 @@ var (
 	WorkersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "hostname", Type: field.TypeString},
+		{Name: "region", Type: field.TypeString, Default: "home"},
+		{Name: "version", Type: field.TypeString, Default: ""},
+		{Name: "skipped", Type: field.TypeJSON, Nullable: true},
 		{Name: "started_at", Type: field.TypeTime},
 		{Name: "last_heartbeat", Type: field.TypeTime},
 	}
@@ -632,7 +689,7 @@ var (
 			{
 				Name:    "worker_last_heartbeat",
 				Unique:  false,
-				Columns: []*schema.Column{WorkersColumns[3]},
+				Columns: []*schema.Column{WorkersColumns[6]},
 			},
 		},
 	}
@@ -649,7 +706,10 @@ var (
 		IncidentsTable,
 		MaintenanceWindowsTable,
 		NotificationsTable,
+		RegionsTable,
+		RegionConnectionsTable,
 		RegionStatesTable,
+		RegionTokensTable,
 		ReplicasTable,
 		ResultsTable,
 		RollupsTable,

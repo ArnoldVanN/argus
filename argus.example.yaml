@@ -54,6 +54,13 @@ ui:
 #   path: argus/editor.yaml
 #   token: ${ARGUS_GITOPS_TOKEN}
 
+# Places besides home to check endpoints from, each with an `argus agent`:
+# https://argus.arguscloud.app/docs/configuration/regions
+# regions:
+#   - key: eu-west
+#     token: ${ARGUS_REGION_EU_WEST_TOKEN}
+#     alertTargets: [ops-slack]
+
 # Several status pages from one deployment, each on its own hostname:
 # https://argus.arguscloud.app/docs/configuration/sites
 

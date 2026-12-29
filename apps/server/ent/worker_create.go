@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/ArnoldVanN/argus/apps/server/ent/schema"
 	"github.com/ArnoldVanN/argus/apps/server/ent/worker"
 )
 
@@ -26,6 +27,40 @@ type WorkerCreate struct {
 // SetHostname sets the "hostname" field.
 func (_c *WorkerCreate) SetHostname(v string) *WorkerCreate {
 	_c.mutation.SetHostname(v)
+	return _c
+}
+
+// SetRegion sets the "region" field.
+func (_c *WorkerCreate) SetRegion(v string) *WorkerCreate {
+	_c.mutation.SetRegion(v)
+	return _c
+}
+
+// SetNillableRegion sets the "region" field if the given value is not nil.
+func (_c *WorkerCreate) SetNillableRegion(v *string) *WorkerCreate {
+	if v != nil {
+		_c.SetRegion(*v)
+	}
+	return _c
+}
+
+// SetVersion sets the "version" field.
+func (_c *WorkerCreate) SetVersion(v string) *WorkerCreate {
+	_c.mutation.SetVersion(v)
+	return _c
+}
+
+// SetNillableVersion sets the "version" field if the given value is not nil.
+func (_c *WorkerCreate) SetNillableVersion(v *string) *WorkerCreate {
+	if v != nil {
+		_c.SetVersion(*v)
+	}
+	return _c
+}
+
+// SetSkipped sets the "skipped" field.
+func (_c *WorkerCreate) SetSkipped(v []schema.SkippedEndpoint) *WorkerCreate {
+	_c.mutation.SetSkipped(v)
 	return _c
 }
 
@@ -54,6 +89,7 @@ func (_c *WorkerCreate) Mutation() *WorkerMutation {
 
 // Save creates the Worker in the database.
 func (_c *WorkerCreate) Save(ctx context.Context) (*Worker, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -79,10 +115,28 @@ func (_c *WorkerCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *WorkerCreate) defaults() {
+	if _, ok := _c.mutation.Region(); !ok {
+		v := worker.DefaultRegion
+		_c.mutation.SetRegion(v)
+	}
+	if _, ok := _c.mutation.Version(); !ok {
+		v := worker.DefaultVersion
+		_c.mutation.SetVersion(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *WorkerCreate) check() error {
 	if _, ok := _c.mutation.Hostname(); !ok {
 		return &ValidationError{Name: "hostname", err: errors.New(`ent: missing required field "Worker.hostname"`)}
+	}
+	if _, ok := _c.mutation.Region(); !ok {
+		return &ValidationError{Name: "region", err: errors.New(`ent: missing required field "Worker.region"`)}
+	}
+	if _, ok := _c.mutation.Version(); !ok {
+		return &ValidationError{Name: "version", err: errors.New(`ent: missing required field "Worker.version"`)}
 	}
 	if _, ok := _c.mutation.StartedAt(); !ok {
 		return &ValidationError{Name: "started_at", err: errors.New(`ent: missing required field "Worker.started_at"`)}
@@ -129,6 +183,18 @@ func (_c *WorkerCreate) createSpec() (*Worker, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Hostname(); ok {
 		_spec.SetField(worker.FieldHostname, field.TypeString, value)
 		_node.Hostname = value
+	}
+	if value, ok := _c.mutation.Region(); ok {
+		_spec.SetField(worker.FieldRegion, field.TypeString, value)
+		_node.Region = value
+	}
+	if value, ok := _c.mutation.Version(); ok {
+		_spec.SetField(worker.FieldVersion, field.TypeString, value)
+		_node.Version = value
+	}
+	if value, ok := _c.mutation.Skipped(); ok {
+		_spec.SetField(worker.FieldSkipped, field.TypeJSON, value)
+		_node.Skipped = value
 	}
 	if value, ok := _c.mutation.StartedAt(); ok {
 		_spec.SetField(worker.FieldStartedAt, field.TypeTime, value)
@@ -199,6 +265,48 @@ func (u *WorkerUpsert) SetHostname(v string) *WorkerUpsert {
 // UpdateHostname sets the "hostname" field to the value that was provided on create.
 func (u *WorkerUpsert) UpdateHostname() *WorkerUpsert {
 	u.SetExcluded(worker.FieldHostname)
+	return u
+}
+
+// SetRegion sets the "region" field.
+func (u *WorkerUpsert) SetRegion(v string) *WorkerUpsert {
+	u.Set(worker.FieldRegion, v)
+	return u
+}
+
+// UpdateRegion sets the "region" field to the value that was provided on create.
+func (u *WorkerUpsert) UpdateRegion() *WorkerUpsert {
+	u.SetExcluded(worker.FieldRegion)
+	return u
+}
+
+// SetVersion sets the "version" field.
+func (u *WorkerUpsert) SetVersion(v string) *WorkerUpsert {
+	u.Set(worker.FieldVersion, v)
+	return u
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *WorkerUpsert) UpdateVersion() *WorkerUpsert {
+	u.SetExcluded(worker.FieldVersion)
+	return u
+}
+
+// SetSkipped sets the "skipped" field.
+func (u *WorkerUpsert) SetSkipped(v []schema.SkippedEndpoint) *WorkerUpsert {
+	u.Set(worker.FieldSkipped, v)
+	return u
+}
+
+// UpdateSkipped sets the "skipped" field to the value that was provided on create.
+func (u *WorkerUpsert) UpdateSkipped() *WorkerUpsert {
+	u.SetExcluded(worker.FieldSkipped)
+	return u
+}
+
+// ClearSkipped clears the value of the "skipped" field.
+func (u *WorkerUpsert) ClearSkipped() *WorkerUpsert {
+	u.SetNull(worker.FieldSkipped)
 	return u
 }
 
@@ -288,6 +396,55 @@ func (u *WorkerUpsertOne) UpdateHostname() *WorkerUpsertOne {
 	})
 }
 
+// SetRegion sets the "region" field.
+func (u *WorkerUpsertOne) SetRegion(v string) *WorkerUpsertOne {
+	return u.Update(func(s *WorkerUpsert) {
+		s.SetRegion(v)
+	})
+}
+
+// UpdateRegion sets the "region" field to the value that was provided on create.
+func (u *WorkerUpsertOne) UpdateRegion() *WorkerUpsertOne {
+	return u.Update(func(s *WorkerUpsert) {
+		s.UpdateRegion()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *WorkerUpsertOne) SetVersion(v string) *WorkerUpsertOne {
+	return u.Update(func(s *WorkerUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *WorkerUpsertOne) UpdateVersion() *WorkerUpsertOne {
+	return u.Update(func(s *WorkerUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetSkipped sets the "skipped" field.
+func (u *WorkerUpsertOne) SetSkipped(v []schema.SkippedEndpoint) *WorkerUpsertOne {
+	return u.Update(func(s *WorkerUpsert) {
+		s.SetSkipped(v)
+	})
+}
+
+// UpdateSkipped sets the "skipped" field to the value that was provided on create.
+func (u *WorkerUpsertOne) UpdateSkipped() *WorkerUpsertOne {
+	return u.Update(func(s *WorkerUpsert) {
+		s.UpdateSkipped()
+	})
+}
+
+// ClearSkipped clears the value of the "skipped" field.
+func (u *WorkerUpsertOne) ClearSkipped() *WorkerUpsertOne {
+	return u.Update(func(s *WorkerUpsert) {
+		s.ClearSkipped()
+	})
+}
+
 // SetStartedAt sets the "started_at" field.
 func (u *WorkerUpsertOne) SetStartedAt(v time.Time) *WorkerUpsertOne {
 	return u.Update(func(s *WorkerUpsert) {
@@ -373,6 +530,7 @@ func (_c *WorkerCreateBulk) Save(ctx context.Context) ([]*Worker, error) {
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*WorkerMutation)
 				if !ok {
@@ -541,6 +699,55 @@ func (u *WorkerUpsertBulk) SetHostname(v string) *WorkerUpsertBulk {
 func (u *WorkerUpsertBulk) UpdateHostname() *WorkerUpsertBulk {
 	return u.Update(func(s *WorkerUpsert) {
 		s.UpdateHostname()
+	})
+}
+
+// SetRegion sets the "region" field.
+func (u *WorkerUpsertBulk) SetRegion(v string) *WorkerUpsertBulk {
+	return u.Update(func(s *WorkerUpsert) {
+		s.SetRegion(v)
+	})
+}
+
+// UpdateRegion sets the "region" field to the value that was provided on create.
+func (u *WorkerUpsertBulk) UpdateRegion() *WorkerUpsertBulk {
+	return u.Update(func(s *WorkerUpsert) {
+		s.UpdateRegion()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *WorkerUpsertBulk) SetVersion(v string) *WorkerUpsertBulk {
+	return u.Update(func(s *WorkerUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *WorkerUpsertBulk) UpdateVersion() *WorkerUpsertBulk {
+	return u.Update(func(s *WorkerUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetSkipped sets the "skipped" field.
+func (u *WorkerUpsertBulk) SetSkipped(v []schema.SkippedEndpoint) *WorkerUpsertBulk {
+	return u.Update(func(s *WorkerUpsert) {
+		s.SetSkipped(v)
+	})
+}
+
+// UpdateSkipped sets the "skipped" field to the value that was provided on create.
+func (u *WorkerUpsertBulk) UpdateSkipped() *WorkerUpsertBulk {
+	return u.Update(func(s *WorkerUpsert) {
+		s.UpdateSkipped()
+	})
+}
+
+// ClearSkipped clears the value of the "skipped" field.
+func (u *WorkerUpsertBulk) ClearSkipped() *WorkerUpsertBulk {
+	return u.Update(func(s *WorkerUpsert) {
+		s.ClearSkipped()
 	})
 }
 

@@ -73,6 +73,44 @@ func TestStore(t *testing.T) {
 		t.Errorf("redacted = %q", got)
 	}
 
+	loaded, err := sec.Load(ctx, []string{"", "acme"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for site, want := range map[string]string{"": "deployment-value", "acme": "site-value"} {
+		values, err := loaded.EndpointValues(site, &config.Endpoint{URL: "https://x.test", Conditions: []string{"[BODY] == ${secret:TOKEN}"}})
+		if err != nil || len(values) != 1 || values["TOKEN"] != want {
+			t.Errorf("loaded values in %q = %v, %v, want %q", site, values, err, want)
+		}
+	}
+	if _, err := loaded.EndpointValues("acme", &config.Endpoint{Body: "${secret:NOPE}"}); err == nil || !strings.Contains(err.Error(), "isn't in site acme's secrets") {
+		t.Errorf("loaded missing secret: %v", err)
+	}
+	revisions := map[string]string{}
+	previousKey, err := secrets.New(d, strings.Repeat("k", 32), strings.Repeat("p", 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, s := range map[string]*secrets.Store{"key": sec, "other key": other, "previous key": previousKey, "no key": nil} {
+		rev, err := s.Revision(ctx, []string{"", "acme"})
+		if again, _ := s.Revision(ctx, []string{"", "acme"}); err != nil || again != rev {
+			t.Errorf("%s: revision %q then %q, %v", name, rev, again, err)
+		}
+		if same, ok := revisions[rev]; ok {
+			t.Errorf("the revisions with %s and %s are equal", name, same)
+		}
+		revisions[rev] = name
+	}
+	if loaded, err = (*secrets.Store)(nil).Load(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	if values, err := loaded.EndpointValues("", &config.Endpoint{URL: "https://x.test"}); err != nil || len(values) != 0 {
+		t.Errorf("nil store without references = %v, %v", values, err)
+	}
+	if _, err := loaded.EndpointValues("", &config.Endpoint{Body: "${secret:TOKEN}"}); err == nil {
+		t.Error("a nil store should fail on a reference")
+	}
+
 	if err := sec.Set(ctx, "odd", "TOKEN", "p&ss\"wo\\rd\"\n"); err != nil {
 		t.Fatal(err)
 	}

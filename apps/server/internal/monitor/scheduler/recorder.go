@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -44,6 +45,10 @@ func (r *Recorder) windows(ctx context.Context) *maintenance.Set {
 	return r.Maintenance.Get(ctx)
 }
 
+// maxText limits the bytes of an error or failed condition, which can quote a
+// response.
+const maxText = 1000
+
 // regionResult is the outcome of one region's check in a slot, and what the
 // recorder needs to apply it.
 type regionResult struct {
@@ -55,6 +60,8 @@ type regionResult struct {
 	ResumedAt     *time.Time
 	Windows       *maintenance.Set
 	InMaintenance bool
+	// Too old to say anything about the endpoint's current status.
+	Late bool
 }
 
 // Record stores out, checked from region, for slot and updates the
@@ -67,6 +74,16 @@ type regionResult struct {
 // A result during a maintenance window is stored, flagged, but leaves the
 // state and alerts alone.
 func (r *Recorder) Record(ctx context.Context, endpointID int, spec *config.Endpoint, region string, slot int64, out checker.Outcome) (bool, error) {
+	return r.record(ctx, endpointID, spec, region, slot, out, false)
+}
+
+// RecordLate is Record for a check that ran a while ago. Its result only
+// changes the endpoint's history.
+func (r *Recorder) RecordLate(ctx context.Context, endpointID int, spec *config.Endpoint, region string, slot int64, out checker.Outcome) (bool, error) {
+	return r.record(ctx, endpointID, spec, region, slot, out, true)
+}
+
+func (r *Recorder) record(ctx context.Context, endpointID int, spec *config.Endpoint, region string, slot int64, out checker.Outcome, late bool) (bool, error) {
 	ep, err := r.DB.Ent.Endpoint.Query().
 		Where(endpoint.ID(endpointID)).
 		Select(endpoint.FieldPaused, endpoint.FieldResumedAt, endpoint.FieldSite).
@@ -81,6 +98,12 @@ func (r *Recorder) Record(ctx context.Context, endpointID int, spec *config.Endp
 		return false, nil
 	}
 
+	out.Error = db.Text(out.Error, maxText)
+	out.Failed = slices.Clone(out.Failed)
+	for i, f := range out.Failed {
+		out.Failed[i] = db.Text(f, maxText)
+	}
+
 	windows := r.windows(ctx)
 	update, err := r.apply(ctx, regionResult{
 		EndpointID:    endpointID,
@@ -91,6 +114,7 @@ func (r *Recorder) Record(ctx context.Context, endpointID int, spec *config.Endp
 		ResumedAt:     ep.ResumedAt,
 		Windows:       windows,
 		InMaintenance: windows.Active(config.Ref(spec.Site, spec.Key), out.CheckedAt),
+		Late:          late,
 	})
 	return update != nil, err
 }
@@ -110,6 +134,8 @@ func (r *Recorder) Record(ctx context.Context, endpointID int, spec *config.Endp
 // but keeps the status and triggered alerts. An alert that fired before the
 // window still resolves after it, with the downtime outside the window, and
 // one that's still failing doesn't fire again.
+//
+// A late result, or one older than the region's last, is only stored.
 func (r *Recorder) apply(ctx context.Context, res regionResult) (*events.Update, error) {
 	tx, err := r.DB.Ent.Tx(ctx)
 	if err != nil {
@@ -124,7 +150,7 @@ func (r *Recorder) apply(ctx context.Context, res regionResult) (*events.Update,
 	if err != nil {
 		return nil, err
 	}
-	regions, err := loadRegions(ctx, tx, res.EndpointID, res.Spec)
+	regions, err := loadRegions(ctx, tx, res.EndpointID)
 	if err != nil {
 		return nil, err
 	}
@@ -138,6 +164,9 @@ func (r *Recorder) apply(ctx context.Context, res regionResult) (*events.Update,
 		prev = state{Status: string(endpointstate.StatusUnknown)}
 	}
 	prevRegion := regions[res.Region]
+	if res.Late || (prevRegion != nil && prevRegion.LastCheckedAt.After(res.Outcome.CheckedAt)) {
+		return storeLate(ctx, tx, res, prev.Status)
+	}
 	cur := regionState{Status: string(regionstate.StatusUnknown)}
 	if prevRegion != nil && !resumed(&prevRegion.LastCheckedAt, res.ResumedAt) {
 		cur = toRegionState(prevRegion, res.Spec.Alerts)
@@ -193,6 +222,22 @@ func (r *Recorder) apply(ctx context.Context, res regionResult) (*events.Update,
 	return update, nil
 }
 
+// storeLate stores res without applying it. status is the endpoint's.
+func storeLate(ctx context.Context, tx *ent.Tx, res regionResult, status string) (*events.Update, error) {
+	reported, err := tx.Result.Query().Where(result.EndpointID(res.EndpointID), result.Slot(res.Slot)).Count(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("count results: %w", err)
+	}
+	round, err := storeResult(ctx, tx, res, res.Spec.RegionQuorum(reported+1))
+	if err != nil || round == nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("store late result: %w", err)
+	}
+	return liveUpdate(res, status, *round), nil
+}
+
 func liveUpdate(res regionResult, status string, round rounds.Counts) *events.Update {
 	if res.InMaintenance {
 		status = statusMaintenance
@@ -220,7 +265,7 @@ func storeResult(ctx context.Context, tx *ent.Tx, res regionResult, quorum int) 
 		SetCheckedAt(res.Outcome.CheckedAt).
 		SetSuccess(res.Outcome.Success).
 		SetResponseTimeMs(res.Outcome.ResponseTime.Milliseconds()).
-		SetError(truncate(res.Outcome.Error, 1000)).
+		SetError(res.Outcome.Error).
 		SetConditions(res.Outcome.Conditions).
 		SetMaintenance(res.InMaintenance).
 		OnConflict(entsql.ConflictColumns(result.FieldEndpointID, result.FieldSlot, result.FieldRegion)).
@@ -252,7 +297,7 @@ func saveState(ctx context.Context, tx *ent.Tx, res regionResult, stored *ent.En
 	if stored.LastCheckedAt == nil || !out.CheckedAt.Before(*stored.LastCheckedAt) {
 		upd.SetLastCheckedAt(out.CheckedAt).
 			SetLastResponseTimeMs(out.ResponseTime.Milliseconds()).
-			SetLastError(truncate(out.Error, 1000))
+			SetLastError(out.Error)
 	}
 	if err := upd.Exec(ctx); err != nil {
 		return fmt.Errorf("update state: %w", err)
@@ -263,7 +308,7 @@ func saveState(ctx context.Context, tx *ent.Tx, res regionResult, stored *ent.En
 // silentAfter is how long after its last result a region stops counting
 // toward the quorum: two missed checks.
 func silentAfter(spec *config.Endpoint) time.Duration {
-	return 2*spec.Interval.D() + spec.Timeout.D() + LiveTimeout
+	return 2*(spec.Interval.D()+spec.Grace.D()) + spec.Timeout.D() + LiveTimeout
 }
 
 // otherRegions returns spec's regions besides region as of now, and since
@@ -360,7 +405,7 @@ func orEmpty[T any](values []T) []T {
 // last check is kept if it's newer than res.
 func saveRegion(ctx context.Context, tx *ent.Tx, res regionResult, stored *ent.RegionState, updated regionState) error {
 	out := res.Outcome
-	at, rt, msg := out.CheckedAt, out.ResponseTime.Milliseconds(), truncate(out.Error, 1000)
+	at, rt, msg := out.CheckedAt, out.ResponseTime.Milliseconds(), out.Error
 	if stored != nil && stored.LastCheckedAt.After(at) {
 		at, rt, msg = stored.LastCheckedAt, stored.LastResponseTimeMs, stored.LastError
 	}
@@ -433,13 +478,13 @@ func lockState(ctx context.Context, tx *ent.Tx, endpointID int) (*ent.EndpointSt
 }
 
 // loadRegions returns the endpoint's region states by region. It deletes
-// those of regions spec no longer has, so a region that's added back later
-// doesn't continue from its old counts.
-func loadRegions(ctx context.Context, tx *ent.Tx, endpointID int, spec *config.Endpoint) (map[string]*ent.RegionState, error) {
-	_, err := tx.RegionState.Delete().
-		Where(regionstate.EndpointID(endpointID), regionstate.RegionNotIn(spec.CheckRegions()...)).
-		Exec(ctx)
-	if err != nil {
+// those of regions the endpoint no longer has, so a region that's added back
+// later doesn't continue from its old counts. A check can finish after its
+// endpoint changed, so the spec it ran with may not have the current regions.
+func loadRegions(ctx context.Context, tx *ent.Tx, endpointID int) (map[string]*ent.RegionState, error) {
+	if _, err := tx.ExecContext(ctx, `
+DELETE FROM region_states s USING endpoints e
+WHERE s.endpoint_id = $1 AND e.id = $1 AND NOT e.regions ? s.region`, endpointID); err != nil {
 		return nil, fmt.Errorf("delete old region states: %w", err)
 	}
 	rows, err := tx.RegionState.Query().Where(regionstate.EndpointID(endpointID)).All(ctx)
@@ -451,11 +496,4 @@ func loadRegions(ctx context.Context, tx *ent.Tx, endpointID int, spec *config.E
 		regions[rs.Region] = rs
 	}
 	return regions, nil
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }

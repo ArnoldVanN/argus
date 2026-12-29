@@ -58,6 +58,8 @@ export const newTargetHref = (base: string) => `${targetsHref(base)}/${NEW}`
 
 export const secretsHref = (base: string) => `${base}/secrets`
 
+export const regionsHref = (base: string) => `${base}/regions`
+
 // The editor's sections, in the order the header menu and the config tabs
 // list them.
 export const CONFIG_SECTIONS = [
@@ -70,6 +72,7 @@ export const CONFIG_SECTIONS = [
   { id: "maintenance", label: "Maintenance", href: maintenanceHref },
   { id: "targets", label: "Alert targets", href: targetsHref },
   { id: "secrets", label: "Secrets", href: secretsHref },
+  { id: "regions", label: "Regions", href: regionsHref },
 ] as const
 
 export type ConfigSection = (typeof CONFIG_SECTIONS)[number]["id"]

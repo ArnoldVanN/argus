@@ -426,7 +426,7 @@ function SectionHeader({ title, endpoints, open }: { title: string; endpoints: E
 // revealing its row. Past that, the count turns on the "down" filter.
 const NAMED_MAX = 2
 
-function OverallStatus({
+export function OverallStatus({
   endpoints,
   live,
   onReveal,
@@ -441,8 +441,10 @@ function OverallStatus({
   const down = endpoints.filter((e) => e.status === "down")
   const disrupted = endpoints.filter((e) => e.status === "disrupted")
   const degraded = endpoints.filter((e) => e.status === "degraded")
+  // Without those still waiting for their first check.
+  const unknown = endpoints.filter((e) => e.status === "unknown" && e.lastCheckedAt)
   const maintenance = endpoints.filter((e) => e.status === "maintenance")
-  let state: "operational" | "degraded" | "outage" | "paused" | "maintenance" = "operational"
+  let state: "operational" | "degraded" | "outage" | "unknown" | "paused" | "maintenance" = "operational"
   let text: React.ReactNode = "All systems operational"
   if (endpoints.length > 0 && endpoints.every((e) => e.status === "paused")) {
     state = "paused"
@@ -476,6 +478,14 @@ function OverallStatus({
         <Named endpoints={degraded} verb="degraded" onReveal={onReveal} />
       ) : (
         `${degraded.length} services degraded`
+      )
+  } else if (unknown.length > 0) {
+    state = "unknown"
+    text =
+      unknown.length <= NAMED_MAX ? (
+        <Named endpoints={unknown} verb="in an unknown state" onReveal={onReveal} />
+      ) : (
+        `${unknown.length} services in an unknown state`
       )
   } else if (maintenance.length > 0) {
     state = "maintenance"

@@ -14,6 +14,7 @@ the private port, all in the `argus.admin.v1` package:
 | -------------------- | --------------------------------------------------------------------------------------------- |
 | `AdminService`       | Config: sites, dashboards, endpoints, alert targets, maintenance windows and check templates. |
 | `SecretService`      | The [secrets](/docs/configuration/secrets) store.                                             |
+| `RegionService`      | [Regions](#regions) and their tokens.                                                         |
 | `AdminStatusService` | [Status](#status) of a site's dashboards, private ones included.                              |
 | `GitOpsService`      | The [GitOps](/docs/configuration/gitops) repository.                                          |
 | `UserService`        | [Users](#users).                                                                              |
@@ -106,7 +107,7 @@ Argus sign-in under `/internal` that they can't use. See
 ## Config editor
 
 The web app has an editor for endpoints, dashboards, sites, check templates,
-maintenance windows and alert targets at
+maintenance windows, alert targets, secrets and regions at
 `/internal/config`, for people rather than services. It uses the admin API
 with the signed-in user's session, so what it creates is owned by the API like
 anything else here. Rows from the config file are shown read-only. With a
@@ -173,6 +174,28 @@ admin.PutDashboard(ctx, connect.NewRequest(&adminv1.PutDashboardRequest{
 }))
 ```
 
+## Regions
+
+`RegionService` creates the [regions](/docs/configuration/regions) that agents
+check from, so a service can add one without a change to the config file.
+
+| Call                                     |                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ListRegions`                            | Every region besides `home`, with its alert targets, its tokens, their last use, and the agents connected now. Each agent has its version and the endpoints it can't check.                                                                                                                                                 |
+| `PutRegion`, `DeleteRegion`              | Create, change or remove a region. `alert_targets` get an alert when it's [down or degraded](/docs/configuration/regions#alerts). Fail with `FAILED_PRECONDITION` for one in the config file. A region that an endpoint, check template or GitOps repository's file uses can't be deleted. Deleting one revokes its tokens. |
+| `CreateRegionToken`, `DeleteRegionToken` | Issue or revoke a token, also for a region in the config file. A signed-in user needs the admin role to issue one. The response holds the token in `secret`, which argus can't return again. Agents that use a revoked token exit within 5 seconds.                                                                         |
+
+```sh
+rpc() { curl -H "Authorization: Bearer $ARGUS_ADMIN_API_KEY" -H "Content-Type: application/json" \
+  -d "$2" "http://argus:8081/argus.admin.v1.RegionService/$1"; }
+
+rpc PutRegion '{"key": "eu-west", "alertTargets": ["ops-slack"]}'
+rpc CreateRegionToken '{"region": "eu-west", "name": "agents"}' # ARGUS_AGENT_TOKEN is its secret
+```
+
+Then name the region in an endpoint's `regions`. `PutEndpoint` refuses a region
+that doesn't exist.
+
 ## Alert targets
 
 An alert target is a named place to send alerts: a webhook, a Slack or
@@ -197,10 +220,10 @@ Alerts: []*adminv1.Alert{{Target: "slack", FailureThreshold: 2}},
 ```
 
 A target must exist when an endpoint naming it is put, and be global or
-belong to the endpoint's site. Changing a target's site fails with
-`FAILED_PRECONDITION` while an endpoint of another site sends to it. Alerts
+belong to the endpoint's site. Deleting a target fails with
+`FAILED_PRECONDITION` while an endpoint, check template or region uses it. Alerts
 are sent to the target as it is when they go out, so changing it applies to
-alerts already queued, and alerts for a deleted target are dropped.
+alerts already queued.
 
 ## Maintenance windows
 

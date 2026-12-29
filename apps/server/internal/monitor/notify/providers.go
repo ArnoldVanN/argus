@@ -235,7 +235,10 @@ func message(from string, to []string, ev Event) []byte {
 			body += f.name + ": " + f.value + "\n"
 		}
 	}
-	body += "Endpoint: " + ev.EndpointKey + "\nAt: " + ev.At.UTC().Format(time.RFC3339) + "\n"
+	if ev.Region == "" {
+		body += "Endpoint: " + ev.EndpointKey + "\n"
+	}
+	body += "At: " + ev.At.UTC().Format(time.RFC3339) + "\n"
 	b.WriteString(strings.ReplaceAll(body, "\n", "\r\n"))
 	return b.Bytes()
 }

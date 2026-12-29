@@ -23,7 +23,10 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/ent/incident"
 	"github.com/ArnoldVanN/argus/apps/server/ent/maintenancewindow"
 	"github.com/ArnoldVanN/argus/apps/server/ent/notification"
+	"github.com/ArnoldVanN/argus/apps/server/ent/region"
+	"github.com/ArnoldVanN/argus/apps/server/ent/regionconnection"
 	"github.com/ArnoldVanN/argus/apps/server/ent/regionstate"
+	"github.com/ArnoldVanN/argus/apps/server/ent/regiontoken"
 	"github.com/ArnoldVanN/argus/apps/server/ent/replica"
 	"github.com/ArnoldVanN/argus/apps/server/ent/result"
 	"github.com/ArnoldVanN/argus/apps/server/ent/rollup"
@@ -106,7 +109,10 @@ func checkColumn(t, c string) error {
 			incident.Table:          incident.ValidColumn,
 			maintenancewindow.Table: maintenancewindow.ValidColumn,
 			notification.Table:      notification.ValidColumn,
+			region.Table:            region.ValidColumn,
+			regionconnection.Table:  regionconnection.ValidColumn,
 			regionstate.Table:       regionstate.ValidColumn,
+			regiontoken.Table:       regiontoken.ValidColumn,
 			replica.Table:           replica.ValidColumn,
 			result.Table:            result.ValidColumn,
 			rollup.Table:            rollup.ValidColumn,

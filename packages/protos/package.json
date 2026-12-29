@@ -22,6 +22,7 @@
     "./users": "./dist/argus/admin/v1/users_pb.js",
     "./audit": "./dist/argus/admin/v1/audit_pb.js",
     "./secrets": "./dist/argus/admin/v1/secrets_pb.js",
+    "./regions": "./dist/argus/admin/v1/regions_pb.js",
     "./gitops": "./dist/argus/admin/v1/gitops_pb.js",
     "./common": "./dist/argus/common/v1/common_pb.js",
     "./public": "./dist/argus/public/v1/status_pb.js",

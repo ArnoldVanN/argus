@@ -101,10 +101,12 @@ func configFiles(spec string) ([]string, error) {
 func ParseFiles(files ...File) (*Config, error) { return ParseFilesOn(nil, files...) }
 
 // ParseFilesOn is ParseFiles for files whose items can be on apiSites, the
-// sites the admin API created, which only the database holds.
+// sites the admin API created, which only the database holds. It doesn't check
+// whether the regions of a repository's endpoints exist.
 func ParseFilesOn(apiSites []string, files ...File) (*Config, error) {
-	keep := implicit{apiSites: apiSites}
-	if local := slices.DeleteFunc(slices.Clone(files), func(f File) bool { return f.Repo }); len(local) < len(files) && len(local) > 0 {
+	local := slices.DeleteFunc(slices.Clone(files), func(f File) bool { return f.Repo })
+	keep := implicit{apiSites: apiSites, repos: len(local) < len(files)}
+	if keep.repos && len(local) > 0 {
 		own, err := ParseFiles(local...)
 		if err != nil {
 			return nil, err

@@ -11,7 +11,8 @@ description: How stateless replicas share checks, alerts and live updates.
 ```
 
 One Go binary runs as `argus api`, `argus worker`, or `argus all`. No replica
-keeps state; Postgres is the only shared thing.
+keeps state; Postgres is the only shared thing. To check from other places, the
+same binary runs there as [`argus agent`](#agents-in-other-regions).
 
 ## Three ports
 
@@ -60,6 +61,31 @@ database access.
 
 Rollups, retention, and config sync run under Postgres advisory locks: any
 replica can run them, one at a time.
+
+## Agents in other regions
+
+An [agent](/docs/configuration/regions) checks endpoints like a worker does,
+but has no access to Postgres. It calls the agent API on the public port:
+
+1. The agent syncs every 5s. Argus records the heartbeat, divides the region's
+   endpoints over its live agents, and answers with the agent's share and the
+   secrets those endpoints reference.
+2. Slots follow the clock, so agents check at the same moments as the workers,
+   and a slot has one result per region.
+3. The agent reports each result, which argus stores the way a worker does. A
+   check can still be running, or its result waiting to be sent, when its
+   endpoint is changed. Argus ignores the result if the endpoint is no longer
+   checked from the agent's region, or was checked by its old definition.
+4. An agent that can't reach argus keeps its results for up to an hour and
+   reports them later. Those that arrive after the endpoint's next check was due
+   complete the history and uptime, but don't change its status or send alerts,
+   since they say nothing about how it is now.
+5. Argus refuses results and syncs from an agent whose clock is more than 10
+   seconds off. The agent keeps those results too, and retries them.
+6. An endpoint that no region reports on becomes unknown after two missed
+   checks, and a region whose agents don't check everything sends its
+   [alerts](/docs/configuration/regions#alerts). Every API and worker replica
+   looks for both every 30s.
 
 ## Live updates
 

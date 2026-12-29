@@ -141,6 +141,30 @@ func (f NotificationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.NotificationMutation", m)
 }
 
+// The RegionFunc type is an adapter to allow the use of ordinary
+// function as Region mutator.
+type RegionFunc func(context.Context, *ent.RegionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f RegionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.RegionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RegionMutation", m)
+}
+
+// The RegionConnectionFunc type is an adapter to allow the use of ordinary
+// function as RegionConnection mutator.
+type RegionConnectionFunc func(context.Context, *ent.RegionConnectionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f RegionConnectionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.RegionConnectionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RegionConnectionMutation", m)
+}
+
 // The RegionStateFunc type is an adapter to allow the use of ordinary
 // function as RegionState mutator.
 type RegionStateFunc func(context.Context, *ent.RegionStateMutation) (ent.Value, error)
@@ -151,6 +175,18 @@ func (f RegionStateFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RegionStateMutation", m)
+}
+
+// The RegionTokenFunc type is an adapter to allow the use of ordinary
+// function as RegionToken mutator.
+type RegionTokenFunc func(context.Context, *ent.RegionTokenMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f RegionTokenFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.RegionTokenMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RegionTokenMutation", m)
 }
 
 // The ReplicaFunc type is an adapter to allow the use of ordinary

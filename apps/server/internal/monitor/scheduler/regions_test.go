@@ -14,6 +14,7 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/ent/endpoint"
 	"github.com/ArnoldVanN/argus/apps/server/ent/endpointstate"
 	"github.com/ArnoldVanN/argus/apps/server/ent/notification"
+	"github.com/ArnoldVanN/argus/apps/server/ent/regionstate"
 	"github.com/ArnoldVanN/argus/apps/server/internal/config"
 	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/checker"
 	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/jobs"
@@ -54,6 +55,11 @@ func newRegionRig(t *testing.T, regions ...string) *regionRig {
 		ep:    d.Ent.Endpoint.Query().Where(endpoint.Key("api")).OnlyX(ctx).ID,
 		start: time.Now().Add(-2 * time.Hour).Truncate(time.Second),
 	}
+}
+
+func (r *regionRig) setRegions(regions ...string) {
+	r.spec.Regions = regions
+	r.d.Ent.Endpoint.UpdateOneID(r.ep).SetRegions(regions).ExecX(context.Background())
 }
 
 func (r *regionRig) at(minute float64) time.Time {
@@ -228,7 +234,7 @@ func TestQuorumAfterDowntime(t *testing.T) {
 func TestQuorumAfterAddingRegions(t *testing.T) {
 	r := newRegionRig(t, "home")
 	r.record(0, "home", true)
-	r.spec.Regions = []string{"eu", "us"}
+	r.setRegions("eu", "us")
 	r.record(1, "eu", false)
 	r.expect("us not reported yet", endpointstate.StatusDisrupted, 0)
 	r.record(2, "eu", false)
@@ -275,7 +281,7 @@ func TestNewRegionSuccessThreshold(t *testing.T) {
 	r.spec.Alerts[0].SuccessThreshold = 2
 	r.record(0, "home", false)
 	r.expect("down", endpointstate.StatusDown, 1)
-	r.spec.Regions = []string{"home", "eu"}
+	r.setRegions("home", "eu")
 	r.record(1, "eu", true)
 	r.expect("one success from the new region", endpointstate.StatusDisrupted, 1)
 	r.record(1.5, "home", false)
@@ -378,16 +384,96 @@ func TestLateResult(t *testing.T) {
 	r.expect("still failing", endpointstate.StatusDown, 2)
 }
 
+// TestRecordLate adds the results of a region that was disconnected for ten
+// minutes to an endpoint that home kept checking.
+func TestRecordLate(t *testing.T) {
+	r := newRegionRig(t, "home", "eu")
+	ctx := context.Background()
+	record := func(minute int, region string, ok, late bool) *events.Update {
+		t.Helper()
+		u, err := r.rec.apply(ctx, regionResult{
+			EndpointID: r.ep, Spec: &r.spec, Region: region, Slot: int64(minute), Late: late,
+			Outcome: checker.Outcome{CheckedAt: r.at(float64(minute)), Success: ok},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	record(0, "eu", true, false)
+	for minute := range 10 {
+		record(minute, "home", minute != 8, false)
+	}
+	r.expect("eu is silent", endpointstate.StatusUp, 2) // home alone took it down at 8 and recovered
+	before := r.state()
+	regions := r.d.Ent.RegionState.Query().AllX(ctx)
+
+	for _, tc := range []struct {
+		minute            int
+		ok                bool
+		checks, successes int32
+	}{
+		{7, false, 1, 1}, // only eu failed
+		{8, true, 1, 1},  // only home failed, which had been enough without eu
+		{9, true, 1, 1},
+		{15, false, 1, 0}, // no other region reported
+		{16, true, 1, 1},
+	} {
+		u := record(tc.minute, "eu", tc.ok, true)
+		if u == nil || u.Checks != tc.checks || u.Successes != tc.successes {
+			t.Errorf("minute %d counts as %+v, want %d of %d checks successful", tc.minute, u, tc.successes, tc.checks)
+		}
+	}
+	if u := record(9, "eu", false, true); u != nil {
+		t.Error("a second late result for a slot was stored")
+	}
+	r.expect("late results", endpointstate.StatusUp, 2)
+	if after := r.state(); after.String() != before.String() {
+		t.Errorf("late results changed the state from\n%s to\n%s", before, after)
+	}
+	for i, rs := range r.d.Ent.RegionState.Query().AllX(ctx) {
+		if rs.String() != regions[i].String() {
+			t.Errorf("late results changed the region state from\n%s to\n%s", regions[i], rs)
+		}
+	}
+
+	record(20, "home", true, false)
+	record(20, "eu", true, false)
+	if u := record(17, "eu", false, false); u == nil {
+		t.Error("a result older than the region's last wasn't stored")
+	}
+	r.expect("a result older than the region's last", endpointstate.StatusUp, 2)
+}
+
 func TestReaddedRegionStartsFresh(t *testing.T) {
 	r := newRegionRig(t, "home")
 	r.spec.Alerts[0].FailureThreshold = 3
 	r.record(0, "home", false)
 	r.record(1, "home", false)
-	r.spec.Regions = []string{"eu"}
+	r.setRegions("eu")
 	r.record(2, "eu", true)
-	r.spec.Regions = []string{"home"}
+	r.setRegions("home")
 	r.record(3, "home", false)
 	r.expect("first failure since it was added back", endpointstate.StatusDown, 0)
+}
+
+// TestAddedRegionKeepsCounts has a check from home finish with the definition
+// from before a region was added.
+func TestAddedRegionKeepsCounts(t *testing.T) {
+	r := newRegionRig(t, "home")
+	r.record(0, "home", true)
+	old := r.spec
+	r.setRegions("home", "eu")
+	r.record(1, "eu", false)
+	updated := r.spec
+	r.spec = old
+	r.record(1, "home", true)
+	r.spec = updated
+	r.record(2, "eu", false)
+	eu := r.d.Ent.RegionState.Query().Where(regionstate.Region("eu")).OnlyX(context.Background())
+	if eu.ConsecutiveFailures != 2 {
+		t.Errorf("eu counts %d failures in a row, want 2", eu.ConsecutiveFailures)
+	}
 }
 
 // TestUptimeFollowsQuorum checks how each round of results counts, and that

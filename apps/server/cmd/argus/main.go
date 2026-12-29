@@ -3,6 +3,7 @@
 //	argus all       API + worker in one process (homelab, compose)
 //	argus api       public + private Connect APIs
 //	argus worker    runs checks for the endpoints it owns
+//	argus agent     runs checks from another region, without a database
 //	argus migrate   applies database migrations and exits
 package main
 
@@ -29,6 +30,7 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/subscribers"
 	"github.com/ArnoldVanN/argus/apps/server/internal/secrets"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/db"
+	"github.com/ArnoldVanN/argus/apps/server/internal/store/regions"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/sites"
 )
 
@@ -58,6 +60,8 @@ func main() {
 		err = run(ctx, *configPath, *migrate, true, false)
 	case "worker":
 		err = run(ctx, *configPath, *migrate, false, true)
+	case "agent":
+		err = runAgent(ctx)
 	case "migrate":
 		err = runMigrate(ctx, *configPath)
 	case "version":
@@ -72,7 +76,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: argus <all|api|worker|migrate|version> [-config argus.yaml] [-migrate=false]")
+	fmt.Fprintln(os.Stderr, "usage: argus <all|api|worker|agent|migrate|version> [-config argus.yaml] [-migrate=false]")
 }
 
 func setupLogging() {
@@ -149,10 +153,20 @@ func run(ctx context.Context, configPath string, migrate, api, worker bool) erro
 	if err := jobs.SyncConfig(ctx, d, cfg, generation, host); err != nil {
 		return fmt.Errorf("config sync: %w", err)
 	}
+	regionStore := regions.New(d, cfg.Regions)
+	if api {
+		if err := jobs.WarnRegions(ctx, d, cfg.Regions); err != nil {
+			return err
+		}
+		if err := jobs.WarnAlertTargets(ctx, d, cfg.Regions); err != nil {
+			return err
+		}
+	}
 
 	g, ctx := errgroup.WithContext(ctx)
 	rep := &secrets.Replica{DB: d, Secrets: sec, Reencrypt: worker}
 	g.Go(func() error { rep.Run(ctx); return nil })
+	g.Go(func() error { scheduler.WatchSilence(ctx, d, regionStore); return nil })
 	siteStore := sites.New(d, cfg.UI)
 	serve(ctx, g, "ops", cfg.Server.OpsPort, opsHandler(d, siteStore))
 
@@ -169,7 +183,7 @@ func run(ctx context.Context, configPath string, migrate, api, worker bool) erro
 		g.Go(func() error { jobs.RunGitPull(ctx, d, cfg, repos, generation, host); return nil })
 	}
 	if api {
-		if err := startAPI(ctx, g, d, cfg, siteStore, disp, mail, sec); err != nil {
+		if err := startAPI(ctx, g, d, cfg, siteStore, regionStore, disp, mail, sec); err != nil {
 			return err
 		}
 	}
@@ -188,8 +202,13 @@ func startWorker(ctx context.Context, g *errgroup.Group, d *db.DB, cfg *config.C
 	w := scheduler.NewWorker(d, &scheduler.Recorder{DB: d, Notify: disp})
 	w.Secrets = sec
 	w.Guard = guard
-	g.Go(func() error { return w.Run(ctx) })
-	g.Go(func() error { disp.Run(ctx); return nil })
+	// Alerts of the checks that finish while the worker stops are still sent.
+	dctx, stopAlerts := context.WithCancel(context.WithoutCancel(ctx))
+	g.Go(func() error {
+		defer stopAlerts()
+		return w.Run(ctx)
+	})
+	g.Go(func() error { disp.Run(dctx); return nil })
 	g.Go(func() error { mail.Run(ctx); return nil })
 	g.Go(func() error {
 		jobs.RunPeriodic(ctx, d, cfg.Storage.Retention, scheduler.LiveTimeout)

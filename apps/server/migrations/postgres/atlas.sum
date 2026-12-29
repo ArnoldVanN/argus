@@ -1,4 +1,4 @@
-h1:vVjJpZTscGnyUberTDwJZpAhbZLu8Shde9f9nS68w4w=
+h1:O6I5hdh2H+hk/bqpV5KTVaISdQrPGeM4WHAB1zTpS5s=
 20261028202337_baseline.sql h1:ybtZJTRy/qlR4GUet/ge3lxXwRrVa2oG5uatdc70nh8=
 20261029163053_add_notifications.sql h1:RoIVvmol2iWFh5i/IgXecpG2FJJf2AimtWzRpYOXS/s=
 20261103200239_add_sessions.sql h1:EUS2bDWkNhn2dSP7Ip09EtwkWoiJolEBi5w/QQ6zEbA=
@@ -28,3 +28,7 @@ h1:vVjJpZTscGnyUberTDwJZpAhbZLu8Shde9f9nS68w4w=
 20261228191602_add_disrupted_status.sql h1:3L/QbK1OIWpdZSf5z4unLrIr8fUKWIjrMAN9LHhsMxg=
 20261228204956_add_degraded_status.sql h1:5OlL4Cf/v4RB3+dnPUWuKsyg1f+HSlZeia8/DpbZE34=
 20261228223004_add_alert_state_targets.sql h1:u3x5kTMGMKv0g2L/PFBo97agT6xfBFbLLNumpQDRJjs=
+20261229000008_add_worker_region.sql h1:0ABSD9wxDTBOGwnBucf5JDTK5bZ3R5k3n2u6vxLWHIU=
+20261229002810_add_endpoint_regions.sql h1:uQaiKyYFG0g9jtH1GXh6JlVSIAkhCVTYN15yVXEOlZ4=
+20261229004945_add_region_tokens.sql h1:za6ofZCM75EVfctA6YCnnamkCNKTrypY+WwR1Sgc1Fk=
+20261229013746_add_region_alerts.sql h1:04S6oXsJXkgq+iO+E9qcn93Jlj03TINSCyI/I1Ni3Qw=

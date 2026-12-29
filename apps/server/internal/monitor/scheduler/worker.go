@@ -4,23 +4,18 @@ package scheduler
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/json"
 	"os"
-	"slices"
 	"strconv"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/rs/zerolog/log"
 
 	"github.com/ArnoldVanN/argus/apps/server/ent"
-	"github.com/ArnoldVanN/argus/apps/server/ent/endpoint"
 	"github.com/ArnoldVanN/argus/apps/server/ent/result"
 	entworker "github.com/ArnoldVanN/argus/apps/server/ent/worker"
 	"github.com/ArnoldVanN/argus/apps/server/internal/config"
 	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/checker"
-	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/cluster"
 	"github.com/ArnoldVanN/argus/apps/server/internal/netguard"
 	"github.com/ArnoldVanN/argus/apps/server/internal/secrets"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/db"
@@ -42,35 +37,23 @@ type Worker struct {
 	// files connect to. Nil without restricted network mode.
 	Guard *netguard.Guard
 
-	mu      sync.Mutex
-	running map[string]*runner
+	pool
+	// Of the share that's running.
+	revision [32]byte
 
 	// crash skips deregistering on shutdown; tests use it to simulate a
 	// worker dying.
 	crash bool
 }
 
-type runner struct {
-	cancel context.CancelFunc
-	done   chan struct{}
-	hash   [32]byte
-}
-
 func NewWorker(d *db.DB, rec *Recorder) *Worker {
-	return &Worker{ID: uuid.NewString(), DB: d, Recorder: rec, running: map[string]*runner{}}
+	return &Worker{ID: uuid.NewString(), DB: d, Recorder: rec, pool: pool{running: map[string]*runner{}}}
 }
 
 // Run heartbeats and reconciles owned endpoints until ctx is done, then
 // deregisters so the others take over right away instead of after LiveTimeout.
 func (w *Worker) Run(ctx context.Context) error {
-	host, _ := os.Hostname()
-	now := time.Now()
-	if err := w.DB.Ent.Worker.Create().
-		SetID(w.ID).SetHostname(host).SetStartedAt(now).SetLastHeartbeat(now).
-		Exec(ctx); err != nil {
-		return err
-	}
-	log.Info().Str("worker", w.ID).Msg("worker registered")
+	log.Info().Str("worker", w.ID).Msg("worker started")
 
 	t := time.NewTicker(HeartbeatInterval)
 	defer t.Stop()
@@ -80,12 +63,14 @@ func (w *Worker) Run(ctx context.Context) error {
 		}
 		select {
 		case <-ctx.Done():
-			w.stopAll()
-			if w.crash {
-				return nil
+			sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopTimeout)
+			defer cancel()
+			w.stopChecks()
+			if !w.crash {
+				_, err := w.DB.Ent.Worker.Delete().Where(entworker.ID(w.ID)).Exec(sctx)
+				log.Info().Err(err).Msg("worker deregistered")
 			}
-			_, err := w.DB.Ent.Worker.Delete().Where(entworker.ID(w.ID)).Exec(context.WithoutCancel(ctx))
-			log.Info().Err(err).Msg("worker deregistered")
+			w.waitForChecks(sctx)
 			return nil
 		case <-t.C:
 		}
@@ -93,97 +78,30 @@ func (w *Worker) Run(ctx context.Context) error {
 }
 
 func (w *Worker) tick(ctx context.Context) error {
-	now := time.Now()
-	// Upsert, so a worker whose row was cleaned up after a long DB outage
-	// comes back.
 	host, _ := os.Hostname()
-	if err := w.DB.Ent.Worker.Create().
-		SetID(w.ID).SetHostname(host).SetStartedAt(now).SetLastHeartbeat(now).
-		OnConflictColumns(entworker.FieldID).
-		UpdateLastHeartbeat().
-		Exec(ctx); err != nil {
-		return err
-	}
-
-	live, err := w.DB.Ent.Worker.Query().
-		Where(entworker.LastHeartbeatGT(now.Add(-LiveTimeout))).
-		IDs(ctx)
+	share, err := Claim(ctx, w.DB, Member{ID: w.ID, Region: config.HomeRegion, Hostname: host})
 	if err != nil {
 		return err
 	}
-	liveWorkers.Set(float64(len(live)))
+	liveWorkers.Set(float64(share.LiveWorkers))
+	if share.Revision == w.revision {
+		return nil
+	}
 
-	eps, err := w.DB.Ent.Endpoint.Query().Where(endpoint.Enabled(true), endpoint.Paused(false)).All(ctx)
+	assignments, err := share.Load(ctx, w.DB)
 	if err != nil {
 		return err
 	}
-
-	// By ref, since keys are only unique within a site.
-	owned := map[string]*ent.Endpoint{}
-	for _, e := range eps {
-		ref := config.Ref(e.Site, e.Key)
-		if cluster.Owner(ref, live) == w.ID && checkedAtHome(e) {
-			owned[ref] = e
+	tasks := make(map[string]task, len(assignments))
+	for _, a := range assignments {
+		tasks[config.Ref(a.Row.Site, a.Row.Key)] = task{
+			hash: runHash(a.Row),
+			run:  func(ctx, stopping context.Context) { w.runEndpoint(ctx, stopping, a) },
 		}
 	}
-	w.reconcile(ctx, owned)
+	w.reconcile(ctx, tasks)
+	w.revision = share.Revision
 	return nil
-}
-
-func checkedAtHome(e *ent.Endpoint) bool {
-	var spec config.Endpoint
-	if err := json.Unmarshal(e.Spec, &spec); err != nil {
-		return true // reconcile logs it
-	}
-	return slices.Contains(spec.CheckRegions(), config.HomeRegion)
-}
-
-func (w *Worker) reconcile(ctx context.Context, owned map[string]*ent.Endpoint) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	for key, r := range w.running {
-		e, ok := owned[key]
-		if ok && runHash(e) == r.hash {
-			continue
-		}
-		r.cancel()
-		<-r.done
-		delete(w.running, key)
-		if !ok {
-			site, k := config.ParseRef(key)
-			forgetMetrics(k, site)
-		}
-		if !ok {
-			log.Debug().Str("endpoint", key).Msg("released endpoint")
-		}
-	}
-	for key, e := range owned {
-		if _, ok := w.running[key]; ok {
-			continue
-		}
-		var spec config.Endpoint
-		if err := json.Unmarshal(e.Spec, &spec); err != nil {
-			log.Error().Err(err).Str("endpoint", key).Msg("bad endpoint spec")
-			continue
-		}
-		spec.Site = e.Site
-		scope := secrets.Scope(e.Source == endpoint.SourceAPI, e.Origin, e.Site)
-		guard := w.Guard
-		if e.Source == endpoint.SourceConfig && e.Origin == "" {
-			// From argus's config files, which the operator writes.
-			guard = nil
-		}
-		rctx, cancel := context.WithCancel(ctx)
-		r := &runner{cancel: cancel, done: make(chan struct{}), hash: runHash(e)}
-		w.running[key] = r
-		go func() {
-			defer close(r.done)
-			w.runEndpoint(rctx, e, &spec, scope, guard)
-		}()
-		log.Debug().Str("endpoint", key).Msg("acquired endpoint")
-	}
-	ownedEndpoints.Set(float64(len(w.running)))
 }
 
 // runHash changes when the runner must restart: a new spec, or a resume that
@@ -200,59 +118,33 @@ func runHash(e *ent.Endpoint) [32]byte {
 	return [32]byte(h.Sum(nil))
 }
 
-func (w *Worker) stopAll() {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	for key, r := range w.running {
-		r.cancel()
-		<-r.done
-		delete(w.running, key)
-	}
-}
-
-// runEndpoint checks once per slot. Slots are aligned to wall-clock time plus
-// a per-key offset, so whichever worker owns the endpoint checks at the same
-// moments and the (endpoint, slot, region) unique key catches overlap during handoff.
-// scope is whose secrets spec's references resolve against, and guard
-// limits the addresses its checks connect to.
-func (w *Worker) runEndpoint(ctx context.Context, e *ent.Endpoint, spec *config.Endpoint, scope string, guard *netguard.Guard) {
-	endpointID := e.ID
-	if spec.Type == "push" {
-		w.watchPush(ctx, endpointID, spec, e.ResumedAt)
+func (w *Worker) runEndpoint(ctx, stopping context.Context, a Assignment) {
+	if a.Spec.Type == "push" {
+		w.watchPush(ctx, stopping, a.Row.ID, &a.Spec, a.Row.ResumedAt)
 		return
 	}
-	interval := spec.Interval.D().Milliseconds()
-	offset := cluster.Offset(config.Ref(spec.Site, spec.Key), interval)
-	slotOf := func(t time.Time) int64 { return (t.UnixMilli() - offset) / interval }
-	slotStart := func(s int64) time.Time { return time.UnixMilli(s*interval + offset) }
+	guard := w.Guard
+	if a.FromConfigFiles() {
+		guard = nil
+	}
+	check := func(slot int64) { w.check(ctx, a.Row.ID, &a.Spec, a.SecretScope(), guard, slot) }
 
 	// Fill the current slot right away unless someone already did, so a new
 	// owner (or a fresh endpoint with a long interval) doesn't wait a whole
 	// interval.
-	cur := slotOf(time.Now())
+	cur := SlotAt(&a.Spec, time.Now())
 	exists, err := w.DB.Ent.Result.Query().
-		Where(result.EndpointID(endpointID), result.Slot(cur), result.Region(config.HomeRegion)).Exist(ctx)
+		Where(result.EndpointID(a.Row.ID), result.Slot(cur), result.Region(config.HomeRegion)).Exist(ctx)
 	if err == nil && !exists {
-		w.check(ctx, endpointID, spec, scope, guard, cur)
+		check(cur)
 	}
-
-	for {
-		nextSlot := slotOf(time.Now()) + 1
-		timer := time.NewTimer(time.Until(slotStart(nextSlot)))
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return
-		case <-timer.C:
-		}
-		w.check(ctx, endpointID, spec, scope, guard, nextSlot)
-	}
+	scheduleOf(&a.Spec).run(stopping, check)
 }
 
 func (w *Worker) check(ctx context.Context, endpointID int, spec *config.Endpoint, scope string, guard *netguard.Guard, slot int64) {
 	out := w.run(ctx, spec, scope, guard)
 	if ctx.Err() != nil {
-		return // lost ownership mid-check; the new owner covers this slot
+		return // cut off, or lost ownership mid-check and the new owner covers this slot
 	}
 	stored, err := w.Recorder.Record(ctx, endpointID, spec, config.HomeRegion, slot, out)
 	if err != nil {

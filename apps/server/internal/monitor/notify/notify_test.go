@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/ArnoldVanN/argus/apps/server/ent/alerttarget"
+	"github.com/ArnoldVanN/argus/apps/server/ent/notification"
 	"github.com/ArnoldVanN/argus/apps/server/internal/config"
 	"github.com/ArnoldVanN/argus/apps/server/internal/netguard"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/testdb"
@@ -124,6 +125,68 @@ func TestTitleAndColor(t *testing.T) {
 	}
 }
 
+func TestRegionMessage(t *testing.T) {
+	lost := Event{Kind: Triggered, Region: "eu-west", Status: "down", Error: "no agent", At: ev.At}
+	if got := lost.Title(); got != "Region eu-west is down" {
+		t.Errorf("title %q", got)
+	}
+	if got := (Event{Kind: Resolved, Region: "eu-west", Status: "up", PreviousStatus: "down"}).Title(); got != "Region eu-west is back up" {
+		t.Errorf("title once it's resolved %q", got)
+	}
+	if msg := string(message("argus@test", []string{"ops@test"}, lost)); strings.Contains(msg, "Endpoint:") || !strings.Contains(msg, "Error: no agent") {
+		t.Errorf("email:\n%s", msg)
+	}
+	if b, _ := json.Marshal(lost); strings.Contains(string(b), "endpoint") || !strings.Contains(string(b), `"region":"eu-west"`) {
+		t.Errorf("webhook body %s", b)
+	}
+}
+
+// A region's events are sent in order for each target, and don't wait for
+// another region's.
+func TestDispatcherRegionOrder(t *testing.T) {
+	d := testdb.New(t)
+	ctx := context.Background()
+	enqueue := func(region, target string, kind Kind) {
+		t.Helper()
+		tx, err := d.Ent.Tx(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := EnqueueRegion(ctx, tx, region, []Event{{Kind: kind, Target: target, Region: region, At: ev.At}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var sent []string
+	disp := New(d, nil)
+	disp.Register("webhook", notifierFunc(func(e Event) error {
+		sent = append(sent, e.Region+" "+string(e.Kind))
+		if e.Region == "eu" {
+			return errors.New("refused")
+		}
+		return nil
+	}))
+	spec, _ := json.Marshal(config.AlertTarget{Type: "webhook", URL: "https://hook.test"})
+	d.Ent.AlertTarget.Create().SetKey("ops").SetSpec(spec).SetSource(alerttarget.SourceAPI).ExecX(ctx)
+	enqueue("eu", "ops", Triggered)
+	enqueue("eu", "ops", Resolved)
+	enqueue("us", "ops", Triggered)
+	enqueue("us", "ops", Resolved)
+	d.Ent.Notification.Update().Where(notification.Region("eu")).SetNextAttemptAt(time.Now().Add(-time.Second)).ExecX(ctx)
+	for range 4 {
+		if _, err := disp.sendNext(ctx); err != nil {
+			t.Fatal(err)
+		}
+		// The failed one is tried again in 10 seconds at the earliest.
+		d.Ent.Notification.Update().Where(notification.AttemptsGT(0)).SetNextAttemptAt(time.Now().Add(time.Hour)).ExecX(ctx)
+	}
+	if got := strings.Join(sent, ", "); got != "eu triggered, us triggered, us resolved" {
+		t.Errorf("sent %s", got)
+	}
+}
+
 func TestHTTPError(t *testing.T) {
 	url, _ := capture(t, http.StatusBadRequest)
 	err := (&slack{url: url, client: http.DefaultClient}).Notify(context.Background(), ev)
@@ -223,6 +286,46 @@ func (f *flaky) Notify(_ context.Context, ev Event) error {
 	return nil
 }
 
+func TestDispatcherStop(t *testing.T) {
+	d := testdb.New(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	defer func(old time.Duration) { stopTimeout = old }(stopTimeout)
+	var sent int
+	disp := New(d, nil)
+	disp.Register("test", notifierFunc(func(Event) error {
+		sent++
+		time.Sleep(50 * time.Millisecond)
+		return nil
+	}))
+	d.Ent.AlertTarget.Create().SetKey("x").SetSpec([]byte(`{"type":"test"}`)).ExecX(context.Background())
+	enqueue := func(n int) {
+		t.Helper()
+		tx, err := d.Ent.Tx(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range n {
+			if err := EnqueueRegion(context.Background(), tx, "eu", []Event{{Kind: Triggered, Target: "x", Region: "eu"}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	enqueue(2)
+	if disp.Run(ctx); sent != 2 {
+		t.Errorf("sent %d of the 2 queued events when stopping", sent)
+	}
+	sent, stopTimeout = 0, 120*time.Millisecond
+	enqueue(20)
+	if disp.Run(ctx); sent == 0 || sent > 3 {
+		t.Errorf("sent %d events when stopping, want only those that start within %s", sent, stopTimeout)
+	}
+}
+
 func TestDispatcherRetriesInOrder(t *testing.T) {
 	d := testdb.New(t)
 	ctx := context.Background()
@@ -272,6 +375,55 @@ func TestDispatcherRetriesInOrder(t *testing.T) {
 	}
 	if n := d.Ent.Notification.Query().CountX(ctx); n != 0 {
 		t.Errorf("%d notifications left in the queue, want 0", n)
+	}
+}
+
+type notifierFunc func(Event) error
+
+func (f notifierFunc) Notify(_ context.Context, ev Event) error { return f(ev) }
+
+// Postgres refuses some text a webhook can answer an error with. The failed
+// attempt has to be stored anyway, or the alert is resent forever and blocks
+// the ones queued after it.
+func TestDispatcherStoresAnyError(t *testing.T) {
+	d := testdb.New(t)
+	ctx := context.Background()
+	backoff := firstBackoff
+	firstBackoff = time.Hour
+	t.Cleanup(func() { firstBackoff = backoff })
+	ep := d.Ent.Endpoint.Create().SetKey("api").SetName("API").SetType("http").SetIntervalSeconds(60).SetSpec([]byte("{}")).SaveX(ctx)
+	var evs []Event
+	for _, target := range []string{"broken", "fine"} {
+		d.Ent.AlertTarget.Create().SetKey(target).SetSpec([]byte(`{"type":"` + target + `"}`)).ExecX(ctx)
+		e := ev
+		e.Target = target
+		evs = append(evs, e)
+	}
+	tx, err := d.Ent.Tx(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Enqueue(ctx, tx, ep.ID, evs); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+
+	disp := New(d, nil)
+	disp.Register("broken", notifierFunc(func(Event) error { return errors.New("500: \xff\x00") }))
+	delivered := 0
+	disp.Register("fine", notifierFunc(func(Event) error { delivered++; return nil }))
+	for range 2 {
+		if _, err := disp.sendNext(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if delivered != 1 {
+		t.Errorf("the alert to the working target was delivered %d times, want 1", delivered)
+	}
+	if n := d.Ent.Notification.Query().OnlyX(ctx); n.Target != "broken" || n.Attempts != 1 || n.LastError != "500: \uFFFD\uFFFD" {
+		t.Errorf("queued = %s with %d attempts and error %q, want broken with 1", n.Target, n.Attempts, n.LastError)
 	}
 }
 

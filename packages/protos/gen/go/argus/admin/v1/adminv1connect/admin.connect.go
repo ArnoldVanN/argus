@@ -120,10 +120,9 @@ type AdminServiceClient interface {
 	ListEndpoints(context.Context, *connect.Request[v1.ListEndpointsRequest]) (*connect.Response[v1.ListEndpointsResponse], error)
 	// The full definition, for config rows too. NOT_FOUND for an unknown key.
 	GetEndpoint(context.Context, *connect.Request[v1.GetEndpointRequest]) (*connect.Response[v1.GetEndpointResponse], error)
-	// Fails with FAILED_PRECONDITION when the new site would leave an
-	// endpoint of another site sending to the target.
 	PutAlertTarget(context.Context, *connect.Request[v1.PutAlertTargetRequest]) (*connect.Response[v1.PutAlertTargetResponse], error)
-	// Alerts that name a deleted target are dropped when they're sent.
+	// FAILED_PRECONDITION while an endpoint, check template or region uses the
+	// target. Alerts already queued for it are dropped.
 	DeleteAlertTarget(context.Context, *connect.Request[v1.DeleteAlertTargetRequest]) (*connect.Response[v1.DeleteAlertTargetResponse], error)
 	ListAlertTargets(context.Context, *connect.Request[v1.ListAlertTargetsRequest]) (*connect.Response[v1.ListAlertTargetsResponse], error)
 	// The target without its webhook URL and header values, which often hold
@@ -465,10 +464,9 @@ type AdminServiceHandler interface {
 	ListEndpoints(context.Context, *connect.Request[v1.ListEndpointsRequest]) (*connect.Response[v1.ListEndpointsResponse], error)
 	// The full definition, for config rows too. NOT_FOUND for an unknown key.
 	GetEndpoint(context.Context, *connect.Request[v1.GetEndpointRequest]) (*connect.Response[v1.GetEndpointResponse], error)
-	// Fails with FAILED_PRECONDITION when the new site would leave an
-	// endpoint of another site sending to the target.
 	PutAlertTarget(context.Context, *connect.Request[v1.PutAlertTargetRequest]) (*connect.Response[v1.PutAlertTargetResponse], error)
-	// Alerts that name a deleted target are dropped when they're sent.
+	// FAILED_PRECONDITION while an endpoint, check template or region uses the
+	// target. Alerts already queued for it are dropped.
 	DeleteAlertTarget(context.Context, *connect.Request[v1.DeleteAlertTargetRequest]) (*connect.Response[v1.DeleteAlertTargetResponse], error)
 	ListAlertTargets(context.Context, *connect.Request[v1.ListAlertTargetsRequest]) (*connect.Response[v1.ListAlertTargetsResponse], error)
 	// The target without its webhook URL and header values, which often hold

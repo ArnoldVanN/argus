@@ -144,9 +144,6 @@ export const AdminService: GenService<{
     output: typeof GetEndpointResponseSchema;
   },
   /**
-   * Fails with FAILED_PRECONDITION when the new site would leave an
-   * endpoint of another site sending to the target.
-   *
    * @generated from rpc argus.admin.v1.AdminService.PutAlertTarget
    */
   putAlertTarget: {
@@ -155,7 +152,8 @@ export const AdminService: GenService<{
     output: typeof PutAlertTargetResponseSchema;
   },
   /**
-   * Alerts that name a deleted target are dropped when they're sent.
+   * FAILED_PRECONDITION while an endpoint, check template or region uses the
+   * target. Alerts already queued for it are dropped.
    *
    * @generated from rpc argus.admin.v1.AdminService.DeleteAlertTarget
    */

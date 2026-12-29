@@ -10,6 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/ArnoldVanN/argus/apps/server/ent/endpoint"
 	"github.com/ArnoldVanN/argus/apps/server/ent/endpointstate"
@@ -148,6 +149,18 @@ func (_u *EndpointUpdate) ClearResumedAt() *EndpointUpdate {
 // SetSpec sets the "spec" field.
 func (_u *EndpointUpdate) SetSpec(v []byte) *EndpointUpdate {
 	_u.mutation.SetSpec(v)
+	return _u
+}
+
+// SetRegions sets the "regions" field.
+func (_u *EndpointUpdate) SetRegions(v []string) *EndpointUpdate {
+	_u.mutation.SetRegions(v)
+	return _u
+}
+
+// AppendRegions appends value to the "regions" field.
+func (_u *EndpointUpdate) AppendRegions(v []string) *EndpointUpdate {
+	_u.mutation.AppendRegions(v)
 	return _u
 }
 
@@ -476,6 +489,14 @@ func (_u *EndpointUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Spec(); ok {
 		_spec.SetField(endpoint.FieldSpec, field.TypeBytes, value)
+	}
+	if value, ok := _u.mutation.Regions(); ok {
+		_spec.SetField(endpoint.FieldRegions, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedRegions(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, endpoint.FieldRegions, value)
+		})
 	}
 	if value, ok := _u.mutation.Site(); ok {
 		_spec.SetField(endpoint.FieldSite, field.TypeString, value)
@@ -837,6 +858,18 @@ func (_u *EndpointUpdateOne) SetSpec(v []byte) *EndpointUpdateOne {
 	return _u
 }
 
+// SetRegions sets the "regions" field.
+func (_u *EndpointUpdateOne) SetRegions(v []string) *EndpointUpdateOne {
+	_u.mutation.SetRegions(v)
+	return _u
+}
+
+// AppendRegions appends value to the "regions" field.
+func (_u *EndpointUpdateOne) AppendRegions(v []string) *EndpointUpdateOne {
+	_u.mutation.AppendRegions(v)
+	return _u
+}
+
 // SetSite sets the "site" field.
 func (_u *EndpointUpdateOne) SetSite(v string) *EndpointUpdateOne {
 	_u.mutation.SetSite(v)
@@ -1192,6 +1225,14 @@ func (_u *EndpointUpdateOne) sqlSave(ctx context.Context) (_node *Endpoint, err 
 	}
 	if value, ok := _u.mutation.Spec(); ok {
 		_spec.SetField(endpoint.FieldSpec, field.TypeBytes, value)
+	}
+	if value, ok := _u.mutation.Regions(); ok {
+		_spec.SetField(endpoint.FieldRegions, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedRegions(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, endpoint.FieldRegions, value)
+		})
 	}
 	if value, ok := _u.mutation.Site(); ok {
 		_spec.SetField(endpoint.FieldSite, field.TypeString, value)

@@ -24,7 +24,10 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/ent/maintenancewindow"
 	"github.com/ArnoldVanN/argus/apps/server/ent/notification"
 	"github.com/ArnoldVanN/argus/apps/server/ent/predicate"
+	"github.com/ArnoldVanN/argus/apps/server/ent/region"
+	"github.com/ArnoldVanN/argus/apps/server/ent/regionconnection"
 	"github.com/ArnoldVanN/argus/apps/server/ent/regionstate"
+	"github.com/ArnoldVanN/argus/apps/server/ent/regiontoken"
 	"github.com/ArnoldVanN/argus/apps/server/ent/replica"
 	"github.com/ArnoldVanN/argus/apps/server/ent/result"
 	"github.com/ArnoldVanN/argus/apps/server/ent/rollup"
@@ -59,7 +62,10 @@ const (
 	TypeIncident          = "Incident"
 	TypeMaintenanceWindow = "MaintenanceWindow"
 	TypeNotification      = "Notification"
+	TypeRegion            = "Region"
+	TypeRegionConnection  = "RegionConnection"
 	TypeRegionState       = "RegionState"
+	TypeRegionToken       = "RegionToken"
 	TypeReplica           = "Replica"
 	TypeResult            = "Result"
 	TypeRollup            = "Rollup"
@@ -3794,6 +3800,8 @@ type EndpointMutation struct {
 	paused               *bool
 	resumed_at           *time.Time
 	spec                 *[]byte
+	regions              *[]string
+	appendregions        []string
 	site                 *string
 	source               *endpoint.Source
 	origin               *string
@@ -4237,6 +4245,57 @@ func (m *EndpointMutation) ResetSpec() {
 	m.spec = nil
 }
 
+// SetRegions sets the "regions" field.
+func (m *EndpointMutation) SetRegions(s []string) {
+	m.regions = &s
+	m.appendregions = nil
+}
+
+// Regions returns the value of the "regions" field in the mutation.
+func (m *EndpointMutation) Regions() (r []string, exists bool) {
+	v := m.regions
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRegions returns the old "regions" field's value of the Endpoint entity.
+// If the Endpoint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EndpointMutation) OldRegions(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRegions is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRegions requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRegions: %w", err)
+	}
+	return oldValue.Regions, nil
+}
+
+// AppendRegions adds s to the "regions" field.
+func (m *EndpointMutation) AppendRegions(s []string) {
+	m.appendregions = append(m.appendregions, s...)
+}
+
+// AppendedRegions returns the list of values that were appended to the "regions" field in this mutation.
+func (m *EndpointMutation) AppendedRegions() ([]string, bool) {
+	if len(m.appendregions) == 0 {
+		return nil, false
+	}
+	return m.appendregions, true
+}
+
+// ResetRegions resets all changes to the "regions" field.
+func (m *EndpointMutation) ResetRegions() {
+	m.regions = nil
+	m.appendregions = nil
+}
+
 // SetSite sets the "site" field.
 func (m *EndpointMutation) SetSite(s string) {
 	m.site = &s
@@ -4670,7 +4729,7 @@ func (m *EndpointMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *EndpointMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.key != nil {
 		fields = append(fields, endpoint.FieldKey)
 	}
@@ -4694,6 +4753,9 @@ func (m *EndpointMutation) Fields() []string {
 	}
 	if m.spec != nil {
 		fields = append(fields, endpoint.FieldSpec)
+	}
+	if m.regions != nil {
+		fields = append(fields, endpoint.FieldRegions)
 	}
 	if m.site != nil {
 		fields = append(fields, endpoint.FieldSite)
@@ -4731,6 +4793,8 @@ func (m *EndpointMutation) Field(name string) (ent.Value, bool) {
 		return m.ResumedAt()
 	case endpoint.FieldSpec:
 		return m.Spec()
+	case endpoint.FieldRegions:
+		return m.Regions()
 	case endpoint.FieldSite:
 		return m.Site()
 	case endpoint.FieldSource:
@@ -4764,6 +4828,8 @@ func (m *EndpointMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldResumedAt(ctx)
 	case endpoint.FieldSpec:
 		return m.OldSpec(ctx)
+	case endpoint.FieldRegions:
+		return m.OldRegions(ctx)
 	case endpoint.FieldSite:
 		return m.OldSite(ctx)
 	case endpoint.FieldSource:
@@ -4836,6 +4902,13 @@ func (m *EndpointMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSpec(v)
+		return nil
+	case endpoint.FieldRegions:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRegions(v)
 		return nil
 	case endpoint.FieldSite:
 		v, ok := value.(string)
@@ -4961,6 +5034,9 @@ func (m *EndpointMutation) ResetField(name string) error {
 		return nil
 	case endpoint.FieldSpec:
 		m.ResetSpec()
+		return nil
+	case endpoint.FieldRegions:
+		m.ResetRegions()
 		return nil
 	case endpoint.FieldSite:
 		m.ResetSite()
@@ -8538,6 +8614,7 @@ type NotificationMutation struct {
 	op              Op
 	typ             string
 	id              *int64
+	region          *string
 	target          *string
 	event           *jsontext.Value
 	appendevent     jsontext.Value
@@ -8675,7 +8752,7 @@ func (m *NotificationMutation) EndpointID() (r int, exists bool) {
 // OldEndpointID returns the old "endpoint_id" field's value of the Notification entity.
 // If the Notification object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *NotificationMutation) OldEndpointID(ctx context.Context) (v int, err error) {
+func (m *NotificationMutation) OldEndpointID(ctx context.Context) (v *int, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldEndpointID is only allowed on UpdateOne operations")
 	}
@@ -8689,9 +8766,71 @@ func (m *NotificationMutation) OldEndpointID(ctx context.Context) (v int, err er
 	return oldValue.EndpointID, nil
 }
 
+// ClearEndpointID clears the value of the "endpoint_id" field.
+func (m *NotificationMutation) ClearEndpointID() {
+	m.endpoint = nil
+	m.clearedFields[notification.FieldEndpointID] = struct{}{}
+}
+
+// EndpointIDCleared returns if the "endpoint_id" field was cleared in this mutation.
+func (m *NotificationMutation) EndpointIDCleared() bool {
+	_, ok := m.clearedFields[notification.FieldEndpointID]
+	return ok
+}
+
 // ResetEndpointID resets all changes to the "endpoint_id" field.
 func (m *NotificationMutation) ResetEndpointID() {
 	m.endpoint = nil
+	delete(m.clearedFields, notification.FieldEndpointID)
+}
+
+// SetRegion sets the "region" field.
+func (m *NotificationMutation) SetRegion(s string) {
+	m.region = &s
+}
+
+// Region returns the value of the "region" field in the mutation.
+func (m *NotificationMutation) Region() (r string, exists bool) {
+	v := m.region
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRegion returns the old "region" field's value of the Notification entity.
+// If the Notification object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotificationMutation) OldRegion(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRegion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRegion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRegion: %w", err)
+	}
+	return oldValue.Region, nil
+}
+
+// ClearRegion clears the value of the "region" field.
+func (m *NotificationMutation) ClearRegion() {
+	m.region = nil
+	m.clearedFields[notification.FieldRegion] = struct{}{}
+}
+
+// RegionCleared returns if the "region" field was cleared in this mutation.
+func (m *NotificationMutation) RegionCleared() bool {
+	_, ok := m.clearedFields[notification.FieldRegion]
+	return ok
+}
+
+// ResetRegion resets all changes to the "region" field.
+func (m *NotificationMutation) ResetRegion() {
+	m.region = nil
+	delete(m.clearedFields, notification.FieldRegion)
 }
 
 // SetTarget sets the "target" field.
@@ -8953,7 +9092,7 @@ func (m *NotificationMutation) ClearEndpoint() {
 
 // EndpointCleared reports if the "endpoint" edge to the Endpoint entity was cleared.
 func (m *NotificationMutation) EndpointCleared() bool {
-	return m.clearedendpoint
+	return m.EndpointIDCleared() || m.clearedendpoint
 }
 
 // EndpointIDs returns the "endpoint" edge IDs in the mutation.
@@ -9006,9 +9145,12 @@ func (m *NotificationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *NotificationMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 8)
 	if m.endpoint != nil {
 		fields = append(fields, notification.FieldEndpointID)
+	}
+	if m.region != nil {
+		fields = append(fields, notification.FieldRegion)
 	}
 	if m.target != nil {
 		fields = append(fields, notification.FieldTarget)
@@ -9038,6 +9180,8 @@ func (m *NotificationMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case notification.FieldEndpointID:
 		return m.EndpointID()
+	case notification.FieldRegion:
+		return m.Region()
 	case notification.FieldTarget:
 		return m.Target()
 	case notification.FieldEvent:
@@ -9061,6 +9205,8 @@ func (m *NotificationMutation) OldField(ctx context.Context, name string) (ent.V
 	switch name {
 	case notification.FieldEndpointID:
 		return m.OldEndpointID(ctx)
+	case notification.FieldRegion:
+		return m.OldRegion(ctx)
 	case notification.FieldTarget:
 		return m.OldTarget(ctx)
 	case notification.FieldEvent:
@@ -9088,6 +9234,13 @@ func (m *NotificationMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetEndpointID(v)
+		return nil
+	case notification.FieldRegion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRegion(v)
 		return nil
 	case notification.FieldTarget:
 		v, ok := value.(string)
@@ -9175,7 +9328,14 @@ func (m *NotificationMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *NotificationMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(notification.FieldEndpointID) {
+		fields = append(fields, notification.FieldEndpointID)
+	}
+	if m.FieldCleared(notification.FieldRegion) {
+		fields = append(fields, notification.FieldRegion)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -9188,6 +9348,14 @@ func (m *NotificationMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *NotificationMutation) ClearField(name string) error {
+	switch name {
+	case notification.FieldEndpointID:
+		m.ClearEndpointID()
+		return nil
+	case notification.FieldRegion:
+		m.ClearRegion()
+		return nil
+	}
 	return fmt.Errorf("unknown Notification nullable field %s", name)
 }
 
@@ -9197,6 +9365,9 @@ func (m *NotificationMutation) ResetField(name string) error {
 	switch name {
 	case notification.FieldEndpointID:
 		m.ResetEndpointID()
+		return nil
+	case notification.FieldRegion:
+		m.ResetRegion()
 		return nil
 	case notification.FieldTarget:
 		m.ResetTarget()
@@ -9292,6 +9463,1150 @@ func (m *NotificationMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Notification edge %s", name)
+}
+
+// RegionMutation represents an operation that mutates the Region nodes in the graph.
+type RegionMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *int
+	key                 *string
+	alert_targets       *[]string
+	appendalert_targets []string
+	created_at          *time.Time
+	clearedFields       map[string]struct{}
+	done                bool
+	oldValue            func(context.Context) (*Region, error)
+	predicates          []predicate.Region
+}
+
+var _ ent.Mutation = (*RegionMutation)(nil)
+
+// regionOption allows management of the mutation configuration using functional options.
+type regionOption func(*RegionMutation)
+
+// newRegionMutation creates new mutation for the Region entity.
+func newRegionMutation(c config, op Op, opts ...regionOption) *RegionMutation {
+	m := &RegionMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeRegion,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withRegionID sets the ID field of the mutation.
+func withRegionID(id int) regionOption {
+	return func(m *RegionMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Region
+		)
+		m.oldValue = func(ctx context.Context) (*Region, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Region.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withRegion sets the old Region of the mutation.
+func withRegion(node *Region) regionOption {
+	return func(m *RegionMutation) {
+		m.oldValue = func(context.Context) (*Region, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m RegionMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m RegionMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *RegionMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *RegionMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Region.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetKey sets the "key" field.
+func (m *RegionMutation) SetKey(s string) {
+	m.key = &s
+}
+
+// Key returns the value of the "key" field in the mutation.
+func (m *RegionMutation) Key() (r string, exists bool) {
+	v := m.key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKey returns the old "key" field's value of the Region entity.
+// If the Region object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionMutation) OldKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKey: %w", err)
+	}
+	return oldValue.Key, nil
+}
+
+// ResetKey resets all changes to the "key" field.
+func (m *RegionMutation) ResetKey() {
+	m.key = nil
+}
+
+// SetAlertTargets sets the "alert_targets" field.
+func (m *RegionMutation) SetAlertTargets(s []string) {
+	m.alert_targets = &s
+	m.appendalert_targets = nil
+}
+
+// AlertTargets returns the value of the "alert_targets" field in the mutation.
+func (m *RegionMutation) AlertTargets() (r []string, exists bool) {
+	v := m.alert_targets
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAlertTargets returns the old "alert_targets" field's value of the Region entity.
+// If the Region object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionMutation) OldAlertTargets(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAlertTargets is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAlertTargets requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAlertTargets: %w", err)
+	}
+	return oldValue.AlertTargets, nil
+}
+
+// AppendAlertTargets adds s to the "alert_targets" field.
+func (m *RegionMutation) AppendAlertTargets(s []string) {
+	m.appendalert_targets = append(m.appendalert_targets, s...)
+}
+
+// AppendedAlertTargets returns the list of values that were appended to the "alert_targets" field in this mutation.
+func (m *RegionMutation) AppendedAlertTargets() ([]string, bool) {
+	if len(m.appendalert_targets) == 0 {
+		return nil, false
+	}
+	return m.appendalert_targets, true
+}
+
+// ClearAlertTargets clears the value of the "alert_targets" field.
+func (m *RegionMutation) ClearAlertTargets() {
+	m.alert_targets = nil
+	m.appendalert_targets = nil
+	m.clearedFields[region.FieldAlertTargets] = struct{}{}
+}
+
+// AlertTargetsCleared returns if the "alert_targets" field was cleared in this mutation.
+func (m *RegionMutation) AlertTargetsCleared() bool {
+	_, ok := m.clearedFields[region.FieldAlertTargets]
+	return ok
+}
+
+// ResetAlertTargets resets all changes to the "alert_targets" field.
+func (m *RegionMutation) ResetAlertTargets() {
+	m.alert_targets = nil
+	m.appendalert_targets = nil
+	delete(m.clearedFields, region.FieldAlertTargets)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *RegionMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *RegionMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Region entity.
+// If the Region object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *RegionMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// Where appends a list predicates to the RegionMutation builder.
+func (m *RegionMutation) Where(ps ...predicate.Region) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the RegionMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *RegionMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Region, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *RegionMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *RegionMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Region).
+func (m *RegionMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *RegionMutation) Fields() []string {
+	fields := make([]string, 0, 3)
+	if m.key != nil {
+		fields = append(fields, region.FieldKey)
+	}
+	if m.alert_targets != nil {
+		fields = append(fields, region.FieldAlertTargets)
+	}
+	if m.created_at != nil {
+		fields = append(fields, region.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *RegionMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case region.FieldKey:
+		return m.Key()
+	case region.FieldAlertTargets:
+		return m.AlertTargets()
+	case region.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *RegionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case region.FieldKey:
+		return m.OldKey(ctx)
+	case region.FieldAlertTargets:
+		return m.OldAlertTargets(ctx)
+	case region.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown Region field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RegionMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case region.FieldKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKey(v)
+		return nil
+	case region.FieldAlertTargets:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAlertTargets(v)
+		return nil
+	case region.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Region field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *RegionMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *RegionMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RegionMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown Region numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *RegionMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(region.FieldAlertTargets) {
+		fields = append(fields, region.FieldAlertTargets)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *RegionMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *RegionMutation) ClearField(name string) error {
+	switch name {
+	case region.FieldAlertTargets:
+		m.ClearAlertTargets()
+		return nil
+	}
+	return fmt.Errorf("unknown Region nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *RegionMutation) ResetField(name string) error {
+	switch name {
+	case region.FieldKey:
+		m.ResetKey()
+		return nil
+	case region.FieldAlertTargets:
+		m.ResetAlertTargets()
+		return nil
+	case region.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Region field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *RegionMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *RegionMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *RegionMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *RegionMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *RegionMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *RegionMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *RegionMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown Region unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *RegionMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown Region edge %s", name)
+}
+
+// RegionConnectionMutation represents an operation that mutates the RegionConnection nodes in the graph.
+type RegionConnectionMutation struct {
+	config
+	op                     Op
+	typ                    string
+	id                     *int
+	region                 *string
+	last_seen_at           *time.Time
+	lost                   *bool
+	lost_targets           *[]string
+	appendlost_targets     []string
+	degraded               *bool
+	degraded_targets       *[]string
+	appenddegraded_targets []string
+	clearedFields          map[string]struct{}
+	done                   bool
+	oldValue               func(context.Context) (*RegionConnection, error)
+	predicates             []predicate.RegionConnection
+}
+
+var _ ent.Mutation = (*RegionConnectionMutation)(nil)
+
+// regionconnectionOption allows management of the mutation configuration using functional options.
+type regionconnectionOption func(*RegionConnectionMutation)
+
+// newRegionConnectionMutation creates new mutation for the RegionConnection entity.
+func newRegionConnectionMutation(c config, op Op, opts ...regionconnectionOption) *RegionConnectionMutation {
+	m := &RegionConnectionMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeRegionConnection,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withRegionConnectionID sets the ID field of the mutation.
+func withRegionConnectionID(id int) regionconnectionOption {
+	return func(m *RegionConnectionMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *RegionConnection
+		)
+		m.oldValue = func(ctx context.Context) (*RegionConnection, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().RegionConnection.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withRegionConnection sets the old RegionConnection of the mutation.
+func withRegionConnection(node *RegionConnection) regionconnectionOption {
+	return func(m *RegionConnectionMutation) {
+		m.oldValue = func(context.Context) (*RegionConnection, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m RegionConnectionMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m RegionConnectionMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *RegionConnectionMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *RegionConnectionMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().RegionConnection.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetRegion sets the "region" field.
+func (m *RegionConnectionMutation) SetRegion(s string) {
+	m.region = &s
+}
+
+// Region returns the value of the "region" field in the mutation.
+func (m *RegionConnectionMutation) Region() (r string, exists bool) {
+	v := m.region
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRegion returns the old "region" field's value of the RegionConnection entity.
+// If the RegionConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionConnectionMutation) OldRegion(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRegion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRegion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRegion: %w", err)
+	}
+	return oldValue.Region, nil
+}
+
+// ResetRegion resets all changes to the "region" field.
+func (m *RegionConnectionMutation) ResetRegion() {
+	m.region = nil
+}
+
+// SetLastSeenAt sets the "last_seen_at" field.
+func (m *RegionConnectionMutation) SetLastSeenAt(t time.Time) {
+	m.last_seen_at = &t
+}
+
+// LastSeenAt returns the value of the "last_seen_at" field in the mutation.
+func (m *RegionConnectionMutation) LastSeenAt() (r time.Time, exists bool) {
+	v := m.last_seen_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastSeenAt returns the old "last_seen_at" field's value of the RegionConnection entity.
+// If the RegionConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionConnectionMutation) OldLastSeenAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastSeenAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastSeenAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastSeenAt: %w", err)
+	}
+	return oldValue.LastSeenAt, nil
+}
+
+// ResetLastSeenAt resets all changes to the "last_seen_at" field.
+func (m *RegionConnectionMutation) ResetLastSeenAt() {
+	m.last_seen_at = nil
+}
+
+// SetLost sets the "lost" field.
+func (m *RegionConnectionMutation) SetLost(b bool) {
+	m.lost = &b
+}
+
+// Lost returns the value of the "lost" field in the mutation.
+func (m *RegionConnectionMutation) Lost() (r bool, exists bool) {
+	v := m.lost
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLost returns the old "lost" field's value of the RegionConnection entity.
+// If the RegionConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionConnectionMutation) OldLost(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLost is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLost requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLost: %w", err)
+	}
+	return oldValue.Lost, nil
+}
+
+// ResetLost resets all changes to the "lost" field.
+func (m *RegionConnectionMutation) ResetLost() {
+	m.lost = nil
+}
+
+// SetLostTargets sets the "lost_targets" field.
+func (m *RegionConnectionMutation) SetLostTargets(s []string) {
+	m.lost_targets = &s
+	m.appendlost_targets = nil
+}
+
+// LostTargets returns the value of the "lost_targets" field in the mutation.
+func (m *RegionConnectionMutation) LostTargets() (r []string, exists bool) {
+	v := m.lost_targets
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLostTargets returns the old "lost_targets" field's value of the RegionConnection entity.
+// If the RegionConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionConnectionMutation) OldLostTargets(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLostTargets is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLostTargets requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLostTargets: %w", err)
+	}
+	return oldValue.LostTargets, nil
+}
+
+// AppendLostTargets adds s to the "lost_targets" field.
+func (m *RegionConnectionMutation) AppendLostTargets(s []string) {
+	m.appendlost_targets = append(m.appendlost_targets, s...)
+}
+
+// AppendedLostTargets returns the list of values that were appended to the "lost_targets" field in this mutation.
+func (m *RegionConnectionMutation) AppendedLostTargets() ([]string, bool) {
+	if len(m.appendlost_targets) == 0 {
+		return nil, false
+	}
+	return m.appendlost_targets, true
+}
+
+// ClearLostTargets clears the value of the "lost_targets" field.
+func (m *RegionConnectionMutation) ClearLostTargets() {
+	m.lost_targets = nil
+	m.appendlost_targets = nil
+	m.clearedFields[regionconnection.FieldLostTargets] = struct{}{}
+}
+
+// LostTargetsCleared returns if the "lost_targets" field was cleared in this mutation.
+func (m *RegionConnectionMutation) LostTargetsCleared() bool {
+	_, ok := m.clearedFields[regionconnection.FieldLostTargets]
+	return ok
+}
+
+// ResetLostTargets resets all changes to the "lost_targets" field.
+func (m *RegionConnectionMutation) ResetLostTargets() {
+	m.lost_targets = nil
+	m.appendlost_targets = nil
+	delete(m.clearedFields, regionconnection.FieldLostTargets)
+}
+
+// SetDegraded sets the "degraded" field.
+func (m *RegionConnectionMutation) SetDegraded(b bool) {
+	m.degraded = &b
+}
+
+// Degraded returns the value of the "degraded" field in the mutation.
+func (m *RegionConnectionMutation) Degraded() (r bool, exists bool) {
+	v := m.degraded
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDegraded returns the old "degraded" field's value of the RegionConnection entity.
+// If the RegionConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionConnectionMutation) OldDegraded(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDegraded is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDegraded requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDegraded: %w", err)
+	}
+	return oldValue.Degraded, nil
+}
+
+// ResetDegraded resets all changes to the "degraded" field.
+func (m *RegionConnectionMutation) ResetDegraded() {
+	m.degraded = nil
+}
+
+// SetDegradedTargets sets the "degraded_targets" field.
+func (m *RegionConnectionMutation) SetDegradedTargets(s []string) {
+	m.degraded_targets = &s
+	m.appenddegraded_targets = nil
+}
+
+// DegradedTargets returns the value of the "degraded_targets" field in the mutation.
+func (m *RegionConnectionMutation) DegradedTargets() (r []string, exists bool) {
+	v := m.degraded_targets
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDegradedTargets returns the old "degraded_targets" field's value of the RegionConnection entity.
+// If the RegionConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionConnectionMutation) OldDegradedTargets(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDegradedTargets is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDegradedTargets requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDegradedTargets: %w", err)
+	}
+	return oldValue.DegradedTargets, nil
+}
+
+// AppendDegradedTargets adds s to the "degraded_targets" field.
+func (m *RegionConnectionMutation) AppendDegradedTargets(s []string) {
+	m.appenddegraded_targets = append(m.appenddegraded_targets, s...)
+}
+
+// AppendedDegradedTargets returns the list of values that were appended to the "degraded_targets" field in this mutation.
+func (m *RegionConnectionMutation) AppendedDegradedTargets() ([]string, bool) {
+	if len(m.appenddegraded_targets) == 0 {
+		return nil, false
+	}
+	return m.appenddegraded_targets, true
+}
+
+// ClearDegradedTargets clears the value of the "degraded_targets" field.
+func (m *RegionConnectionMutation) ClearDegradedTargets() {
+	m.degraded_targets = nil
+	m.appenddegraded_targets = nil
+	m.clearedFields[regionconnection.FieldDegradedTargets] = struct{}{}
+}
+
+// DegradedTargetsCleared returns if the "degraded_targets" field was cleared in this mutation.
+func (m *RegionConnectionMutation) DegradedTargetsCleared() bool {
+	_, ok := m.clearedFields[regionconnection.FieldDegradedTargets]
+	return ok
+}
+
+// ResetDegradedTargets resets all changes to the "degraded_targets" field.
+func (m *RegionConnectionMutation) ResetDegradedTargets() {
+	m.degraded_targets = nil
+	m.appenddegraded_targets = nil
+	delete(m.clearedFields, regionconnection.FieldDegradedTargets)
+}
+
+// Where appends a list predicates to the RegionConnectionMutation builder.
+func (m *RegionConnectionMutation) Where(ps ...predicate.RegionConnection) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the RegionConnectionMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *RegionConnectionMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.RegionConnection, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *RegionConnectionMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *RegionConnectionMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (RegionConnection).
+func (m *RegionConnectionMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *RegionConnectionMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.region != nil {
+		fields = append(fields, regionconnection.FieldRegion)
+	}
+	if m.last_seen_at != nil {
+		fields = append(fields, regionconnection.FieldLastSeenAt)
+	}
+	if m.lost != nil {
+		fields = append(fields, regionconnection.FieldLost)
+	}
+	if m.lost_targets != nil {
+		fields = append(fields, regionconnection.FieldLostTargets)
+	}
+	if m.degraded != nil {
+		fields = append(fields, regionconnection.FieldDegraded)
+	}
+	if m.degraded_targets != nil {
+		fields = append(fields, regionconnection.FieldDegradedTargets)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *RegionConnectionMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case regionconnection.FieldRegion:
+		return m.Region()
+	case regionconnection.FieldLastSeenAt:
+		return m.LastSeenAt()
+	case regionconnection.FieldLost:
+		return m.Lost()
+	case regionconnection.FieldLostTargets:
+		return m.LostTargets()
+	case regionconnection.FieldDegraded:
+		return m.Degraded()
+	case regionconnection.FieldDegradedTargets:
+		return m.DegradedTargets()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *RegionConnectionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case regionconnection.FieldRegion:
+		return m.OldRegion(ctx)
+	case regionconnection.FieldLastSeenAt:
+		return m.OldLastSeenAt(ctx)
+	case regionconnection.FieldLost:
+		return m.OldLost(ctx)
+	case regionconnection.FieldLostTargets:
+		return m.OldLostTargets(ctx)
+	case regionconnection.FieldDegraded:
+		return m.OldDegraded(ctx)
+	case regionconnection.FieldDegradedTargets:
+		return m.OldDegradedTargets(ctx)
+	}
+	return nil, fmt.Errorf("unknown RegionConnection field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RegionConnectionMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case regionconnection.FieldRegion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRegion(v)
+		return nil
+	case regionconnection.FieldLastSeenAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastSeenAt(v)
+		return nil
+	case regionconnection.FieldLost:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLost(v)
+		return nil
+	case regionconnection.FieldLostTargets:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLostTargets(v)
+		return nil
+	case regionconnection.FieldDegraded:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDegraded(v)
+		return nil
+	case regionconnection.FieldDegradedTargets:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDegradedTargets(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RegionConnection field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *RegionConnectionMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *RegionConnectionMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RegionConnectionMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown RegionConnection numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *RegionConnectionMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(regionconnection.FieldLostTargets) {
+		fields = append(fields, regionconnection.FieldLostTargets)
+	}
+	if m.FieldCleared(regionconnection.FieldDegradedTargets) {
+		fields = append(fields, regionconnection.FieldDegradedTargets)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *RegionConnectionMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *RegionConnectionMutation) ClearField(name string) error {
+	switch name {
+	case regionconnection.FieldLostTargets:
+		m.ClearLostTargets()
+		return nil
+	case regionconnection.FieldDegradedTargets:
+		m.ClearDegradedTargets()
+		return nil
+	}
+	return fmt.Errorf("unknown RegionConnection nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *RegionConnectionMutation) ResetField(name string) error {
+	switch name {
+	case regionconnection.FieldRegion:
+		m.ResetRegion()
+		return nil
+	case regionconnection.FieldLastSeenAt:
+		m.ResetLastSeenAt()
+		return nil
+	case regionconnection.FieldLost:
+		m.ResetLost()
+		return nil
+	case regionconnection.FieldLostTargets:
+		m.ResetLostTargets()
+		return nil
+	case regionconnection.FieldDegraded:
+		m.ResetDegraded()
+		return nil
+	case regionconnection.FieldDegradedTargets:
+		m.ResetDegradedTargets()
+		return nil
+	}
+	return fmt.Errorf("unknown RegionConnection field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *RegionConnectionMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *RegionConnectionMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *RegionConnectionMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *RegionConnectionMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *RegionConnectionMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *RegionConnectionMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *RegionConnectionMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown RegionConnection unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *RegionConnectionMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown RegionConnection edge %s", name)
 }
 
 // RegionStateMutation represents an operation that mutates the RegionState nodes in the graph.
@@ -10563,6 +11878,624 @@ func (m *RegionStateMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown RegionState edge %s", name)
+}
+
+// RegionTokenMutation represents an operation that mutates the RegionToken nodes in the graph.
+type RegionTokenMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	region        *string
+	name          *string
+	prefix        *string
+	hash          *string
+	created_at    *time.Time
+	last_used_at  *time.Time
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*RegionToken, error)
+	predicates    []predicate.RegionToken
+}
+
+var _ ent.Mutation = (*RegionTokenMutation)(nil)
+
+// regiontokenOption allows management of the mutation configuration using functional options.
+type regiontokenOption func(*RegionTokenMutation)
+
+// newRegionTokenMutation creates new mutation for the RegionToken entity.
+func newRegionTokenMutation(c config, op Op, opts ...regiontokenOption) *RegionTokenMutation {
+	m := &RegionTokenMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeRegionToken,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withRegionTokenID sets the ID field of the mutation.
+func withRegionTokenID(id int) regiontokenOption {
+	return func(m *RegionTokenMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *RegionToken
+		)
+		m.oldValue = func(ctx context.Context) (*RegionToken, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().RegionToken.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withRegionToken sets the old RegionToken of the mutation.
+func withRegionToken(node *RegionToken) regiontokenOption {
+	return func(m *RegionTokenMutation) {
+		m.oldValue = func(context.Context) (*RegionToken, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m RegionTokenMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m RegionTokenMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *RegionTokenMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *RegionTokenMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().RegionToken.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetRegion sets the "region" field.
+func (m *RegionTokenMutation) SetRegion(s string) {
+	m.region = &s
+}
+
+// Region returns the value of the "region" field in the mutation.
+func (m *RegionTokenMutation) Region() (r string, exists bool) {
+	v := m.region
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRegion returns the old "region" field's value of the RegionToken entity.
+// If the RegionToken object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionTokenMutation) OldRegion(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRegion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRegion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRegion: %w", err)
+	}
+	return oldValue.Region, nil
+}
+
+// ResetRegion resets all changes to the "region" field.
+func (m *RegionTokenMutation) ResetRegion() {
+	m.region = nil
+}
+
+// SetName sets the "name" field.
+func (m *RegionTokenMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *RegionTokenMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the RegionToken entity.
+// If the RegionToken object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionTokenMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *RegionTokenMutation) ResetName() {
+	m.name = nil
+}
+
+// SetPrefix sets the "prefix" field.
+func (m *RegionTokenMutation) SetPrefix(s string) {
+	m.prefix = &s
+}
+
+// Prefix returns the value of the "prefix" field in the mutation.
+func (m *RegionTokenMutation) Prefix() (r string, exists bool) {
+	v := m.prefix
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPrefix returns the old "prefix" field's value of the RegionToken entity.
+// If the RegionToken object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionTokenMutation) OldPrefix(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPrefix is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPrefix requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPrefix: %w", err)
+	}
+	return oldValue.Prefix, nil
+}
+
+// ResetPrefix resets all changes to the "prefix" field.
+func (m *RegionTokenMutation) ResetPrefix() {
+	m.prefix = nil
+}
+
+// SetHash sets the "hash" field.
+func (m *RegionTokenMutation) SetHash(s string) {
+	m.hash = &s
+}
+
+// Hash returns the value of the "hash" field in the mutation.
+func (m *RegionTokenMutation) Hash() (r string, exists bool) {
+	v := m.hash
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHash returns the old "hash" field's value of the RegionToken entity.
+// If the RegionToken object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionTokenMutation) OldHash(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHash is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHash requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHash: %w", err)
+	}
+	return oldValue.Hash, nil
+}
+
+// ResetHash resets all changes to the "hash" field.
+func (m *RegionTokenMutation) ResetHash() {
+	m.hash = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *RegionTokenMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *RegionTokenMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the RegionToken entity.
+// If the RegionToken object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionTokenMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *RegionTokenMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetLastUsedAt sets the "last_used_at" field.
+func (m *RegionTokenMutation) SetLastUsedAt(t time.Time) {
+	m.last_used_at = &t
+}
+
+// LastUsedAt returns the value of the "last_used_at" field in the mutation.
+func (m *RegionTokenMutation) LastUsedAt() (r time.Time, exists bool) {
+	v := m.last_used_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastUsedAt returns the old "last_used_at" field's value of the RegionToken entity.
+// If the RegionToken object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RegionTokenMutation) OldLastUsedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastUsedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastUsedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastUsedAt: %w", err)
+	}
+	return oldValue.LastUsedAt, nil
+}
+
+// ClearLastUsedAt clears the value of the "last_used_at" field.
+func (m *RegionTokenMutation) ClearLastUsedAt() {
+	m.last_used_at = nil
+	m.clearedFields[regiontoken.FieldLastUsedAt] = struct{}{}
+}
+
+// LastUsedAtCleared returns if the "last_used_at" field was cleared in this mutation.
+func (m *RegionTokenMutation) LastUsedAtCleared() bool {
+	_, ok := m.clearedFields[regiontoken.FieldLastUsedAt]
+	return ok
+}
+
+// ResetLastUsedAt resets all changes to the "last_used_at" field.
+func (m *RegionTokenMutation) ResetLastUsedAt() {
+	m.last_used_at = nil
+	delete(m.clearedFields, regiontoken.FieldLastUsedAt)
+}
+
+// Where appends a list predicates to the RegionTokenMutation builder.
+func (m *RegionTokenMutation) Where(ps ...predicate.RegionToken) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the RegionTokenMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *RegionTokenMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.RegionToken, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *RegionTokenMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *RegionTokenMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (RegionToken).
+func (m *RegionTokenMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *RegionTokenMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.region != nil {
+		fields = append(fields, regiontoken.FieldRegion)
+	}
+	if m.name != nil {
+		fields = append(fields, regiontoken.FieldName)
+	}
+	if m.prefix != nil {
+		fields = append(fields, regiontoken.FieldPrefix)
+	}
+	if m.hash != nil {
+		fields = append(fields, regiontoken.FieldHash)
+	}
+	if m.created_at != nil {
+		fields = append(fields, regiontoken.FieldCreatedAt)
+	}
+	if m.last_used_at != nil {
+		fields = append(fields, regiontoken.FieldLastUsedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *RegionTokenMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case regiontoken.FieldRegion:
+		return m.Region()
+	case regiontoken.FieldName:
+		return m.Name()
+	case regiontoken.FieldPrefix:
+		return m.Prefix()
+	case regiontoken.FieldHash:
+		return m.Hash()
+	case regiontoken.FieldCreatedAt:
+		return m.CreatedAt()
+	case regiontoken.FieldLastUsedAt:
+		return m.LastUsedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *RegionTokenMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case regiontoken.FieldRegion:
+		return m.OldRegion(ctx)
+	case regiontoken.FieldName:
+		return m.OldName(ctx)
+	case regiontoken.FieldPrefix:
+		return m.OldPrefix(ctx)
+	case regiontoken.FieldHash:
+		return m.OldHash(ctx)
+	case regiontoken.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case regiontoken.FieldLastUsedAt:
+		return m.OldLastUsedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown RegionToken field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RegionTokenMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case regiontoken.FieldRegion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRegion(v)
+		return nil
+	case regiontoken.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case regiontoken.FieldPrefix:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPrefix(v)
+		return nil
+	case regiontoken.FieldHash:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHash(v)
+		return nil
+	case regiontoken.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case regiontoken.FieldLastUsedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastUsedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RegionToken field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *RegionTokenMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *RegionTokenMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RegionTokenMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown RegionToken numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *RegionTokenMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(regiontoken.FieldLastUsedAt) {
+		fields = append(fields, regiontoken.FieldLastUsedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *RegionTokenMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *RegionTokenMutation) ClearField(name string) error {
+	switch name {
+	case regiontoken.FieldLastUsedAt:
+		m.ClearLastUsedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown RegionToken nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *RegionTokenMutation) ResetField(name string) error {
+	switch name {
+	case regiontoken.FieldRegion:
+		m.ResetRegion()
+		return nil
+	case regiontoken.FieldName:
+		m.ResetName()
+		return nil
+	case regiontoken.FieldPrefix:
+		m.ResetPrefix()
+		return nil
+	case regiontoken.FieldHash:
+		m.ResetHash()
+		return nil
+	case regiontoken.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case regiontoken.FieldLastUsedAt:
+		m.ResetLastUsedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown RegionToken field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *RegionTokenMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *RegionTokenMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *RegionTokenMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *RegionTokenMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *RegionTokenMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *RegionTokenMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *RegionTokenMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown RegionToken unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *RegionTokenMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown RegionToken edge %s", name)
 }
 
 // ReplicaMutation represents an operation that mutates the Replica nodes in the graph.
@@ -18667,6 +20600,10 @@ type WorkerMutation struct {
 	typ            string
 	id             *string
 	hostname       *string
+	region         *string
+	version        *string
+	skipped        *[]schema.SkippedEndpoint
+	appendskipped  []schema.SkippedEndpoint
 	started_at     *time.Time
 	last_heartbeat *time.Time
 	clearedFields  map[string]struct{}
@@ -18815,6 +20752,143 @@ func (m *WorkerMutation) ResetHostname() {
 	m.hostname = nil
 }
 
+// SetRegion sets the "region" field.
+func (m *WorkerMutation) SetRegion(s string) {
+	m.region = &s
+}
+
+// Region returns the value of the "region" field in the mutation.
+func (m *WorkerMutation) Region() (r string, exists bool) {
+	v := m.region
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRegion returns the old "region" field's value of the Worker entity.
+// If the Worker object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkerMutation) OldRegion(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRegion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRegion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRegion: %w", err)
+	}
+	return oldValue.Region, nil
+}
+
+// ResetRegion resets all changes to the "region" field.
+func (m *WorkerMutation) ResetRegion() {
+	m.region = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *WorkerMutation) SetVersion(s string) {
+	m.version = &s
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *WorkerMutation) Version() (r string, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the Worker entity.
+// If the Worker object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkerMutation) OldVersion(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *WorkerMutation) ResetVersion() {
+	m.version = nil
+}
+
+// SetSkipped sets the "skipped" field.
+func (m *WorkerMutation) SetSkipped(se []schema.SkippedEndpoint) {
+	m.skipped = &se
+	m.appendskipped = nil
+}
+
+// Skipped returns the value of the "skipped" field in the mutation.
+func (m *WorkerMutation) Skipped() (r []schema.SkippedEndpoint, exists bool) {
+	v := m.skipped
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSkipped returns the old "skipped" field's value of the Worker entity.
+// If the Worker object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkerMutation) OldSkipped(ctx context.Context) (v []schema.SkippedEndpoint, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSkipped is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSkipped requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSkipped: %w", err)
+	}
+	return oldValue.Skipped, nil
+}
+
+// AppendSkipped adds se to the "skipped" field.
+func (m *WorkerMutation) AppendSkipped(se []schema.SkippedEndpoint) {
+	m.appendskipped = append(m.appendskipped, se...)
+}
+
+// AppendedSkipped returns the list of values that were appended to the "skipped" field in this mutation.
+func (m *WorkerMutation) AppendedSkipped() ([]schema.SkippedEndpoint, bool) {
+	if len(m.appendskipped) == 0 {
+		return nil, false
+	}
+	return m.appendskipped, true
+}
+
+// ClearSkipped clears the value of the "skipped" field.
+func (m *WorkerMutation) ClearSkipped() {
+	m.skipped = nil
+	m.appendskipped = nil
+	m.clearedFields[worker.FieldSkipped] = struct{}{}
+}
+
+// SkippedCleared returns if the "skipped" field was cleared in this mutation.
+func (m *WorkerMutation) SkippedCleared() bool {
+	_, ok := m.clearedFields[worker.FieldSkipped]
+	return ok
+}
+
+// ResetSkipped resets all changes to the "skipped" field.
+func (m *WorkerMutation) ResetSkipped() {
+	m.skipped = nil
+	m.appendskipped = nil
+	delete(m.clearedFields, worker.FieldSkipped)
+}
+
 // SetStartedAt sets the "started_at" field.
 func (m *WorkerMutation) SetStartedAt(t time.Time) {
 	m.started_at = &t
@@ -18921,9 +20995,18 @@ func (m *WorkerMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *WorkerMutation) Fields() []string {
-	fields := make([]string, 0, 3)
+	fields := make([]string, 0, 6)
 	if m.hostname != nil {
 		fields = append(fields, worker.FieldHostname)
+	}
+	if m.region != nil {
+		fields = append(fields, worker.FieldRegion)
+	}
+	if m.version != nil {
+		fields = append(fields, worker.FieldVersion)
+	}
+	if m.skipped != nil {
+		fields = append(fields, worker.FieldSkipped)
 	}
 	if m.started_at != nil {
 		fields = append(fields, worker.FieldStartedAt)
@@ -18941,6 +21024,12 @@ func (m *WorkerMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case worker.FieldHostname:
 		return m.Hostname()
+	case worker.FieldRegion:
+		return m.Region()
+	case worker.FieldVersion:
+		return m.Version()
+	case worker.FieldSkipped:
+		return m.Skipped()
 	case worker.FieldStartedAt:
 		return m.StartedAt()
 	case worker.FieldLastHeartbeat:
@@ -18956,6 +21045,12 @@ func (m *WorkerMutation) OldField(ctx context.Context, name string) (ent.Value, 
 	switch name {
 	case worker.FieldHostname:
 		return m.OldHostname(ctx)
+	case worker.FieldRegion:
+		return m.OldRegion(ctx)
+	case worker.FieldVersion:
+		return m.OldVersion(ctx)
+	case worker.FieldSkipped:
+		return m.OldSkipped(ctx)
 	case worker.FieldStartedAt:
 		return m.OldStartedAt(ctx)
 	case worker.FieldLastHeartbeat:
@@ -18975,6 +21070,27 @@ func (m *WorkerMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetHostname(v)
+		return nil
+	case worker.FieldRegion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRegion(v)
+		return nil
+	case worker.FieldVersion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	case worker.FieldSkipped:
+		v, ok := value.([]schema.SkippedEndpoint)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSkipped(v)
 		return nil
 	case worker.FieldStartedAt:
 		v, ok := value.(time.Time)
@@ -19019,7 +21135,11 @@ func (m *WorkerMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *WorkerMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(worker.FieldSkipped) {
+		fields = append(fields, worker.FieldSkipped)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -19032,6 +21152,11 @@ func (m *WorkerMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *WorkerMutation) ClearField(name string) error {
+	switch name {
+	case worker.FieldSkipped:
+		m.ClearSkipped()
+		return nil
+	}
 	return fmt.Errorf("unknown Worker nullable field %s", name)
 }
 
@@ -19041,6 +21166,15 @@ func (m *WorkerMutation) ResetField(name string) error {
 	switch name {
 	case worker.FieldHostname:
 		m.ResetHostname()
+		return nil
+	case worker.FieldRegion:
+		m.ResetRegion()
+		return nil
+	case worker.FieldVersion:
+		m.ResetVersion()
+		return nil
+	case worker.FieldSkipped:
+		m.ResetSkipped()
 		return nil
 	case worker.FieldStartedAt:
 		m.ResetStartedAt()

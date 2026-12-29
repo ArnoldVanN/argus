@@ -17,6 +17,7 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/internal/audit"
 	"github.com/ArnoldVanN/argus/apps/server/internal/config"
 	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/jobs"
+	"github.com/ArnoldVanN/argus/apps/server/internal/store/regions"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/session"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/sites"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/testdb"
@@ -53,7 +54,7 @@ sites:
 	audited := admin.AuditInterceptor(d.Ent)
 	mux := http.NewServeMux()
 	mux.Handle(adminv1connect.NewAdminServiceHandler(
-		&admin.Service{DB: d, SMTP: cfg.SMTP, Sites: sites.New(d, cfg.UI)},
+		&admin.Service{DB: d, SMTP: cfg.SMTP, Sites: sites.New(d, cfg.UI), Regions: regions.New(d, nil)},
 		connect.WithInterceptors(auth.NewAdminInterceptor([]string{key}, signed, users.Editor), audited),
 	))
 	mux.Handle(adminv1connect.NewUserServiceHandler(

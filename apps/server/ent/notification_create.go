@@ -30,6 +30,28 @@ func (_c *NotificationCreate) SetEndpointID(v int) *NotificationCreate {
 	return _c
 }
 
+// SetNillableEndpointID sets the "endpoint_id" field if the given value is not nil.
+func (_c *NotificationCreate) SetNillableEndpointID(v *int) *NotificationCreate {
+	if v != nil {
+		_c.SetEndpointID(*v)
+	}
+	return _c
+}
+
+// SetRegion sets the "region" field.
+func (_c *NotificationCreate) SetRegion(v string) *NotificationCreate {
+	_c.mutation.SetRegion(v)
+	return _c
+}
+
+// SetNillableRegion sets the "region" field if the given value is not nil.
+func (_c *NotificationCreate) SetNillableRegion(v *string) *NotificationCreate {
+	if v != nil {
+		_c.SetRegion(*v)
+	}
+	return _c
+}
+
 // SetTarget sets the "target" field.
 func (_c *NotificationCreate) SetTarget(v string) *NotificationCreate {
 	_c.mutation.SetTarget(v)
@@ -164,9 +186,6 @@ func (_c *NotificationCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *NotificationCreate) check() error {
-	if _, ok := _c.mutation.EndpointID(); !ok {
-		return &ValidationError{Name: "endpoint_id", err: errors.New(`ent: missing required field "Notification.endpoint_id"`)}
-	}
 	if _, ok := _c.mutation.Target(); !ok {
 		return &ValidationError{Name: "target", err: errors.New(`ent: missing required field "Notification.target"`)}
 	}
@@ -184,9 +203,6 @@ func (_c *NotificationCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Notification.created_at"`)}
-	}
-	if len(_c.mutation.EndpointIDs()) == 0 {
-		return &ValidationError{Name: "endpoint", err: errors.New(`ent: missing required edge "Notification.endpoint"`)}
 	}
 	return nil
 }
@@ -220,6 +236,10 @@ func (_c *NotificationCreate) createSpec() (*Notification, *sqlgraph.CreateSpec)
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
+	}
+	if value, ok := _c.mutation.Region(); ok {
+		_spec.SetField(notification.FieldRegion, field.TypeString, value)
+		_node.Region = &value
 	}
 	if value, ok := _c.mutation.Target(); ok {
 		_spec.SetField(notification.FieldTarget, field.TypeString, value)
@@ -259,7 +279,7 @@ func (_c *NotificationCreate) createSpec() (*Notification, *sqlgraph.CreateSpec)
 		for _, k := range nodes {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
-		_node.EndpointID = nodes[0]
+		_node.EndpointID = &nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
@@ -323,6 +343,30 @@ func (u *NotificationUpsert) SetEndpointID(v int) *NotificationUpsert {
 // UpdateEndpointID sets the "endpoint_id" field to the value that was provided on create.
 func (u *NotificationUpsert) UpdateEndpointID() *NotificationUpsert {
 	u.SetExcluded(notification.FieldEndpointID)
+	return u
+}
+
+// ClearEndpointID clears the value of the "endpoint_id" field.
+func (u *NotificationUpsert) ClearEndpointID() *NotificationUpsert {
+	u.SetNull(notification.FieldEndpointID)
+	return u
+}
+
+// SetRegion sets the "region" field.
+func (u *NotificationUpsert) SetRegion(v string) *NotificationUpsert {
+	u.Set(notification.FieldRegion, v)
+	return u
+}
+
+// UpdateRegion sets the "region" field to the value that was provided on create.
+func (u *NotificationUpsert) UpdateRegion() *NotificationUpsert {
+	u.SetExcluded(notification.FieldRegion)
+	return u
+}
+
+// ClearRegion clears the value of the "region" field.
+func (u *NotificationUpsert) ClearRegion() *NotificationUpsert {
+	u.SetNull(notification.FieldRegion)
 	return u
 }
 
@@ -454,6 +498,34 @@ func (u *NotificationUpsertOne) SetEndpointID(v int) *NotificationUpsertOne {
 func (u *NotificationUpsertOne) UpdateEndpointID() *NotificationUpsertOne {
 	return u.Update(func(s *NotificationUpsert) {
 		s.UpdateEndpointID()
+	})
+}
+
+// ClearEndpointID clears the value of the "endpoint_id" field.
+func (u *NotificationUpsertOne) ClearEndpointID() *NotificationUpsertOne {
+	return u.Update(func(s *NotificationUpsert) {
+		s.ClearEndpointID()
+	})
+}
+
+// SetRegion sets the "region" field.
+func (u *NotificationUpsertOne) SetRegion(v string) *NotificationUpsertOne {
+	return u.Update(func(s *NotificationUpsert) {
+		s.SetRegion(v)
+	})
+}
+
+// UpdateRegion sets the "region" field to the value that was provided on create.
+func (u *NotificationUpsertOne) UpdateRegion() *NotificationUpsertOne {
+	return u.Update(func(s *NotificationUpsert) {
+		s.UpdateRegion()
+	})
+}
+
+// ClearRegion clears the value of the "region" field.
+func (u *NotificationUpsertOne) ClearRegion() *NotificationUpsertOne {
+	return u.Update(func(s *NotificationUpsert) {
+		s.ClearRegion()
 	})
 }
 
@@ -762,6 +834,34 @@ func (u *NotificationUpsertBulk) SetEndpointID(v int) *NotificationUpsertBulk {
 func (u *NotificationUpsertBulk) UpdateEndpointID() *NotificationUpsertBulk {
 	return u.Update(func(s *NotificationUpsert) {
 		s.UpdateEndpointID()
+	})
+}
+
+// ClearEndpointID clears the value of the "endpoint_id" field.
+func (u *NotificationUpsertBulk) ClearEndpointID() *NotificationUpsertBulk {
+	return u.Update(func(s *NotificationUpsert) {
+		s.ClearEndpointID()
+	})
+}
+
+// SetRegion sets the "region" field.
+func (u *NotificationUpsertBulk) SetRegion(v string) *NotificationUpsertBulk {
+	return u.Update(func(s *NotificationUpsert) {
+		s.SetRegion(v)
+	})
+}
+
+// UpdateRegion sets the "region" field to the value that was provided on create.
+func (u *NotificationUpsertBulk) UpdateRegion() *NotificationUpsertBulk {
+	return u.Update(func(s *NotificationUpsert) {
+		s.UpdateRegion()
+	})
+}
+
+// ClearRegion clears the value of the "region" field.
+func (u *NotificationUpsertBulk) ClearRegion() *NotificationUpsertBulk {
+	return u.Update(func(s *NotificationUpsert) {
+		s.ClearRegion()
 	})
 }
 

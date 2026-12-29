@@ -3,12 +3,14 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/ArnoldVanN/argus/apps/server/ent/schema"
 	"github.com/ArnoldVanN/argus/apps/server/ent/worker"
 )
 
@@ -19,6 +21,12 @@ type Worker struct {
 	ID string `json:"id,omitempty"`
 	// Hostname holds the value of the "hostname" field.
 	Hostname string `json:"hostname,omitempty"`
+	// Region holds the value of the "region" field.
+	Region string `json:"region,omitempty"`
+	// Version holds the value of the "version" field.
+	Version string `json:"version,omitempty"`
+	// Agents only: the endpoints of its share that it can't check.
+	Skipped []schema.SkippedEndpoint `json:"skipped,omitempty"`
 	// StartedAt holds the value of the "started_at" field.
 	StartedAt time.Time `json:"started_at,omitempty"`
 	// LastHeartbeat holds the value of the "last_heartbeat" field.
@@ -31,7 +39,9 @@ func (*Worker) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case worker.FieldID, worker.FieldHostname:
+		case worker.FieldSkipped:
+			values[i] = new([]byte)
+		case worker.FieldID, worker.FieldHostname, worker.FieldRegion, worker.FieldVersion:
 			values[i] = new(sql.NullString)
 		case worker.FieldStartedAt, worker.FieldLastHeartbeat:
 			values[i] = new(sql.NullTime)
@@ -61,6 +71,26 @@ func (_m *Worker) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field hostname", values[i])
 			} else if value.Valid {
 				_m.Hostname = value.String
+			}
+		case worker.FieldRegion:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field region", values[i])
+			} else if value.Valid {
+				_m.Region = value.String
+			}
+		case worker.FieldVersion:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field version", values[i])
+			} else if value.Valid {
+				_m.Version = value.String
+			}
+		case worker.FieldSkipped:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field skipped", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Skipped); err != nil {
+					return fmt.Errorf("unmarshal field skipped: %w", err)
+				}
 			}
 		case worker.FieldStartedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -112,6 +142,15 @@ func (_m *Worker) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("hostname=")
 	builder.WriteString(_m.Hostname)
+	builder.WriteString(", ")
+	builder.WriteString("region=")
+	builder.WriteString(_m.Region)
+	builder.WriteString(", ")
+	builder.WriteString("version=")
+	builder.WriteString(_m.Version)
+	builder.WriteString(", ")
+	builder.WriteString("skipped=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Skipped))
 	builder.WriteString(", ")
 	builder.WriteString("started_at=")
 	builder.WriteString(_m.StartedAt.Format(time.ANSIC))

@@ -59,6 +59,9 @@ key. A target that doesn't exist, or belongs to another site, is a config
 error. Target keys are unique within a site, and a site's target can't reuse
 a global target's key.
 
+A [region](/docs/configuration/regions#alerts) can name global targets too, which
+get an alert when the region is down or degraded.
+
 Targets can also be created in the [config editor](/docs/admin-api#config-editor) and
 through the [admin API](/docs/admin-api#alert-targets). Those are kept in the
 database, and endpoints created the same way can name them alongside the
@@ -71,7 +74,14 @@ them, and any worker sends them, so a worker dying doesn't lose one. Each
 endpoint's alerts reach a target in order. A failed send is retried with
 backoff (10s, doubling up to 10m) for about 40 minutes. Alerts are sent to
 the target as it is when they go out, so a changed URL applies to alerts
-already queued, and alerts for a deleted target are dropped.
+already queued. Argus refuses to delete a target in the editor while an endpoint,
+check template or region uses it. Alerts already queued for a deleted target are
+dropped.
+
+A target removed from the config file or a GitOps repository can still be used
+by endpoints created in the editor. Alerts for that target are dropped. The editor
+marks the target on the endpoint's page, and argus logs a warning for each of
+those endpoints when it starts.
 
 If you remove an alert or change its target during an outage, the old target
 isn't sent the recovery. The new target is sent its own alert if the endpoint
@@ -138,6 +148,10 @@ usually `up`. It's something else when the endpoint only got better, such as fro
 the endpoint's `successThreshold` is higher than the alert's. After going from
 `down` to `degraded`, a second resolved event follows once the endpoint is no
 longer degraded.
+
+An event about a [region](/docs/configuration/regions#alerts) has `region`, its
+key, instead of the fields that describe an endpoint. Its `status` is `down`,
+`degraded` or `up`, and `downtimeMs` is how long the region had no agent.
 
 Slack, Discord and email show the same details as fields. Their titles start
 with the site when there is one, as in `acme / API is down`, so endpoints

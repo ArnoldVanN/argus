@@ -5,6 +5,7 @@ import { AdminService } from "@argus/protos/admin"
 import { AuditService } from "@argus/protos/audit"
 import { GitOpsService } from "@argus/protos/gitops"
 import { IncidentService } from "@argus/protos/incidents"
+import { RegionService } from "@argus/protos/regions"
 import { SecretService } from "@argus/protos/secrets"
 import { SubscriberService } from "@argus/protos/subscribers"
 import { UserService } from "@argus/protos/users"
@@ -103,6 +104,8 @@ export const incidentClient = (viewer: Viewer) => createClient(IncidentService, 
 export const subscriberClient = (viewer: Viewer) => createClient(SubscriberService, viewerTransport(viewer))
 
 export const secretClient = (viewer: Viewer) => createClient(SecretService, viewerTransport(viewer))
+
+export const regionClient = (viewer: Viewer) => createClient(RegionService, viewerTransport(viewer))
 
 export const gitOpsClient = (viewer: Viewer) => createClient(GitOpsService, viewerTransport(viewer))
 

@@ -157,7 +157,7 @@ tags `vX.Y.Z` and publishes the images, the Helm chart
 ## To do
 
 - [ ] Webhook subscribers: visitors of a status page subscribe a webhook URL to its incident updates, sent through netguard
-- [ ] Worker regions: label replicas with a region, pin endpoints to regions or check them from each, and show results per region
+- [ ] Worker regions: pick regions and the quorum in the config editor, show results per region, and show regions that stopped reporting
 - [ ] TimescaleDB mode
 - [ ] MySQL support
 - [ ] Sync config with a GitOps repo (open PRs from the editor, transfer endpoints between the editor and the repo)
@@ -165,6 +165,9 @@ tags `vX.Y.Z` and publishes the images, the Helm chart
 - [ ] Keep session groups current: refresh them with the provider's refresh token, and end sessions on OIDC back-channel logout
 - [ ] Site-scoped editors: give a user editor rights on specific sites only, next to the global editor role. API calls check the site of what they change, and lists only show rows on those sites. Their editors then see their sites' audit log
 - [ ] Audit log in the write's transaction: the admin API's entries are diffed from reads before and after the call, outside its transaction, so two writes to the same item at once can each list the other's changes. Take the reads and write the entry inside each handler's transaction
+- [ ] Clear error when an unreadable GitOps file blocks deleting a site: a site from the admin API can't be deleted while the stored file of the deployment's repository can't be parsed, which an upgrade can cause. Name the file and the reason in the error. Don't skip the file, because config sync rejects all of it if it still has items on the deleted site once it's readable again
+- [ ] Webhook event ID: give each alert an ID, so a receiver can ignore one that is sent again after an interrupted or failed attempt. It's a new field in the webhook payload, so document it there
+- [ ] Mark missing alert targets in the endpoint list: when a target is removed from the config file or a GitOps repository, endpoints from the editor that still use it are only marked on their own page, and argus logs a warning for them when it starts. Add a badge to the list, which needs each endpoint's alert targets in the list's API response
 - [ ] Tests: OIDC against a real provider, Gateway API on kind, Playwright, scale
 
 ## License

@@ -43,6 +43,7 @@ type Config struct {
 	// Planned windows during which endpoints don't count downtime or alert.
 	Maintenance []Maintenance `yaml:"maintenance,omitempty"`
 	GitOps      *GitOps       `yaml:"gitops,omitempty"`
+	Regions     []Region      `yaml:"regions,omitempty"`
 
 	// The files the config was parsed from, before env expansion.
 	Files []File `yaml:"-"`
@@ -435,6 +436,8 @@ func Parse(raw []byte) (*Config, error) { return ParseFiles(File{Data: raw}) }
 type implicit struct {
 	site, dashboard bool
 	apiSites        []string
+	// Whether some files are from repositories.
+	repos bool
 }
 
 // parse takes the config after env expansion and any merge.
@@ -451,7 +454,7 @@ func parse(expanded []byte, keep implicit) (*Config, error) {
 		return nil, errors.Join(errs...)
 	}
 	c.applyDefaults(keep)
-	if err := c.validate(keep.apiSites); err != nil {
+	if err := c.validate(keep); err != nil {
 		return nil, err
 	}
 	if err := c.loadSiteCSS(); err != nil {
@@ -626,7 +629,7 @@ func inferType(url string) string {
 	}
 }
 
-func (c *Config) validate(apiSites []string) error {
+func (c *Config) validate(keep implicit) error {
 	var errs []error
 	if c.Storage.Type != "postgres" {
 		errs = append(errs, fmt.Errorf("storage.type %q is not supported (only postgres)", c.Storage.Type))
@@ -639,7 +642,11 @@ func (c *Config) validate(apiSites []string) error {
 		}
 		keys[Ref(e.Site, e.Key)] = true
 		errs = append(errs, e.Validate(where)...)
+		if !keep.repos {
+			errs = append(errs, e.UnknownRegions(where, c.regionKeys())...)
+		}
 	}
+	errs = append(errs, c.validateRegions()...)
 	for i, k := range c.Server.AdminAPIKeys {
 		if len(k) < MinAdminKey {
 			errs = append(errs, fmt.Errorf("server.adminApiKeys[%d]: shorter than %d characters; generate one with `openssl rand -hex 32`", i, MinAdminKey))
@@ -677,7 +684,7 @@ func (c *Config) validate(apiSites []string) error {
 	}
 	errs = append(errs, c.reserved()...)
 	errs = append(errs, c.resolveRefs()...)
-	errs = append(errs, c.validateSites(apiSites)...)
+	errs = append(errs, c.validateSites(keep.apiSites)...)
 	return errors.Join(errs...)
 }
 
@@ -685,7 +692,7 @@ func (c *Config) validate(apiSites []string) error {
 func ValidKey(k string) bool { return keyPattern.MatchString(k) }
 
 // Validate checks an endpoint on its own, after ApplyDefaults. Whether its
-// alert targets exist is checked by the caller.
+// alert targets and regions exist is checked by the caller.
 func (e Endpoint) Validate(where string) []error {
 	var errs []error
 	if !ValidKey(e.Key) {

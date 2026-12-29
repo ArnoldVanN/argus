@@ -27,6 +27,7 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/jobs"
 	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/scheduler"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/events"
+	"github.com/ArnoldVanN/argus/apps/server/internal/store/regions"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/session"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/sites"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/testdb"
@@ -87,7 +88,7 @@ maintenance:
 	st := sites.New(d, cfg.UI)
 	mux := http.NewServeMux()
 	mux.Handle(adminv1connect.NewAdminServiceHandler(
-		&admin.Service{DB: d, SMTP: cfg.SMTP, Sites: st},
+		&admin.Service{DB: d, SMTP: cfg.SMTP, Sites: st, Regions: regions.New(d, nil)},
 		connect.WithInterceptors(auth.NewAdminInterceptor([]string{key}, nil, users.Editor)),
 	))
 	pub := http.NewServeMux()

@@ -8,11 +8,13 @@ import (
 
 	"connectrpc.com/connect"
 	connectcors "connectrpc.com/cors"
+	"connectrpc.com/validate"
 	"github.com/rs/cors"
 	"github.com/rs/zerolog/log"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/ArnoldVanN/argus/apps/server/internal/api/admin"
+	"github.com/ArnoldVanN/argus/apps/server/internal/api/agent"
 	"github.com/ArnoldVanN/argus/apps/server/internal/api/auth"
 	"github.com/ArnoldVanN/argus/apps/server/internal/api/push"
 	"github.com/ArnoldVanN/argus/apps/server/internal/api/sessions"
@@ -25,17 +27,21 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/internal/secrets"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/db"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/events"
+	"github.com/ArnoldVanN/argus/apps/server/internal/store/regions"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/session"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/sites"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/users"
 	"github.com/ArnoldVanN/argus/packages/protos/gen/go/argus/admin/v1/adminv1connect"
+	"github.com/ArnoldVanN/argus/packages/protos/gen/go/argus/agent/v1/agentv1connect"
 	"github.com/ArnoldVanN/argus/packages/protos/gen/go/argus/private/v1/privatev1connect"
 	"github.com/ArnoldVanN/argus/packages/protos/gen/go/argus/public/v1/publicv1connect"
 )
 
+const maxAgentRequest = 1 << 20
+
 // startAPI serves the public port, and the private port when anything is
 // enabled on it. disp and mail are nil on an API-only replica.
-func startAPI(ctx context.Context, g *errgroup.Group, d *db.DB, cfg *config.Config, siteStore *sites.Store, disp *notify.Dispatcher, mail *subscribers.Sender, sec *secrets.Store) error {
+func startAPI(ctx context.Context, g *errgroup.Group, d *db.DB, cfg *config.Config, siteStore *sites.Store, regionStore *regions.Store, disp *notify.Dispatcher, mail *subscribers.Sender, sec *secrets.Store) error {
 	bus := events.NewBus(d.DSN)
 	g.Go(func() error { bus.Run(ctx); return nil })
 
@@ -43,12 +49,22 @@ func startAPI(ctx context.Context, g *errgroup.Group, d *db.DB, cfg *config.Conf
 	pub := status.NewPublic(d, bus, siteStore)
 	pub.Wake = mail.Wake
 	public.Handle(publicv1connect.NewStatusServiceHandler(pub))
-	ping := push.New(d, &scheduler.Recorder{DB: d, Notify: disp})
+	rec := &scheduler.Recorder{DB: d, Notify: disp}
+	ping := push.New(d, rec)
 	ping.Secrets = sec
 	public.Handle(push.Path, ping)
-	serve(ctx, g, "public", cfg.Server.PublicPort, withCORS(status.WithSite(siteStore, public), cfg.Server.CORSOrigins))
 
-	private, err := privateHandler(d, cfg, bus, siteStore, sec, mail)
+	// Agents aren't scoped to a site, so they skip WithSite.
+	root := http.NewServeMux()
+	root.Handle("/", withCORS(status.WithSite(siteStore, public), cfg.Server.CORSOrigins))
+	root.Handle(agentv1connect.NewAgentServiceHandler(
+		&agent.Service{DB: d, Recorder: rec, Secrets: sec, Network: cfg.Server.Network, Version: version},
+		connect.WithInterceptors(auth.NewRegionInterceptor(regionStore), validate.NewInterceptor()),
+		connect.WithReadMaxBytes(maxAgentRequest),
+	))
+	serve(ctx, g, "public", cfg.Server.PublicPort, root)
+
+	private, err := privateHandler(d, cfg, bus, siteStore, regionStore, sec, mail)
 	if err != nil {
 		return err
 	}
@@ -60,7 +76,7 @@ func startAPI(ctx context.Context, g *errgroup.Group, d *db.DB, cfg *config.Conf
 
 // privateHandler returns nil when neither server.internalJwtSecret nor
 // server.adminApiKeys is set.
-func privateHandler(d *db.DB, cfg *config.Config, bus *events.Bus, siteStore *sites.Store, sec *secrets.Store, mail *subscribers.Sender) (http.Handler, error) {
+func privateHandler(d *db.DB, cfg *config.Config, bus *events.Bus, siteStore *sites.Store, regionStore *regions.Store, sec *secrets.Store, mail *subscribers.Sender) (http.Handler, error) {
 	secret, keys := cfg.Server.InternalJWTSecret, cfg.Server.AdminAPIKeys
 	sessionStore, people := session.New(d), users.New(d)
 	sessionStore.TTL = cfg.Server.SessionTTL.D()
@@ -89,11 +105,21 @@ func privateHandler(d *db.DB, cfg *config.Config, bus *events.Bus, siteStore *si
 	// The admin API isn't scoped to a site, so it skips WithSite.
 	root := http.NewServeMux()
 	root.Handle("/", status.WithSite(siteStore, private))
-	svc := &admin.Service{DB: d, SMTP: cfg.SMTP, GitOps: gitops.New(d, cfg, sec), Secrets: sec, Sites: siteStore, Restricted: cfg.Server.Network.Restricted, Wake: mail.Wake}
+	svc := &admin.Service{DB: d, SMTP: cfg.SMTP, GitOps: gitops.New(d, cfg, sec), Secrets: sec, Sites: siteStore, Restricted: cfg.Server.Network.Restricted, Regions: regionStore, Wake: mail.Wake}
 	audited := admin.AuditInterceptor(d.Ent)
 	editors := connect.WithInterceptors(auth.NewAdminInterceptor(keys, signed, users.Editor), audited)
+	admins := connect.WithInterceptors(auth.NewAdminInterceptor(keys, signed, users.Admin), audited)
 	root.Handle(adminv1connect.NewAdminServiceHandler(svc, editors))
 	root.Handle(adminv1connect.NewSecretServiceHandler(admin.SecretService{Service: svc}, editors))
+	root.Handle(adminv1connect.NewRegionServiceHandler(admin.RegionService{Service: svc},
+		connect.WithConditionalHandlerOptions(func(call connect.Spec) []connect.HandlerOption {
+			// A token gives access to the secrets of the region's endpoints.
+			if call.Procedure == adminv1connect.RegionServiceCreateRegionTokenProcedure {
+				return []connect.HandlerOption{admins}
+			}
+			return []connect.HandlerOption{editors}
+		}),
+	))
 	root.Handle(adminv1connect.NewIncidentServiceHandler(admin.IncidentService{Service: svc}, editors))
 	root.Handle(adminv1connect.NewSubscriberServiceHandler(admin.SubscriberService{Service: svc}, editors))
 	// RequireSite runs after the admin check, so unauthenticated callers
@@ -104,8 +130,7 @@ func privateHandler(d *db.DB, cfg *config.Config, bus *events.Bus, siteStore *si
 	))
 	root.Handle(adminv1connect.NewGitOpsServiceHandler(admin.GitOpsService{Service: svc}, editors))
 	root.Handle(adminv1connect.NewUserServiceHandler(
-		&admin.UserService{Users: people, Sessions: sessionStore},
-		connect.WithInterceptors(auth.NewAdminInterceptor(keys, signed, users.Admin), audited),
+		&admin.UserService{Users: people, Sessions: sessionStore}, admins,
 	))
 	root.Handle(adminv1connect.NewAuditServiceHandler(
 		admin.AuditService{Ent: d.Ent},

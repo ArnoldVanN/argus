@@ -26,7 +26,10 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/ent/incident"
 	"github.com/ArnoldVanN/argus/apps/server/ent/maintenancewindow"
 	"github.com/ArnoldVanN/argus/apps/server/ent/notification"
+	"github.com/ArnoldVanN/argus/apps/server/ent/region"
+	"github.com/ArnoldVanN/argus/apps/server/ent/regionconnection"
 	"github.com/ArnoldVanN/argus/apps/server/ent/regionstate"
+	"github.com/ArnoldVanN/argus/apps/server/ent/regiontoken"
 	"github.com/ArnoldVanN/argus/apps/server/ent/replica"
 	"github.com/ArnoldVanN/argus/apps/server/ent/result"
 	"github.com/ArnoldVanN/argus/apps/server/ent/rollup"
@@ -69,8 +72,14 @@ type Client struct {
 	MaintenanceWindow *MaintenanceWindowClient
 	// Notification is the client for interacting with the Notification builders.
 	Notification *NotificationClient
+	// Region is the client for interacting with the Region builders.
+	Region *RegionClient
+	// RegionConnection is the client for interacting with the RegionConnection builders.
+	RegionConnection *RegionConnectionClient
 	// RegionState is the client for interacting with the RegionState builders.
 	RegionState *RegionStateClient
+	// RegionToken is the client for interacting with the RegionToken builders.
+	RegionToken *RegionTokenClient
 	// Replica is the client for interacting with the Replica builders.
 	Replica *ReplicaClient
 	// Result is the client for interacting with the Result builders.
@@ -115,7 +124,10 @@ func (c *Client) init() {
 	c.Incident = NewIncidentClient(c.config)
 	c.MaintenanceWindow = NewMaintenanceWindowClient(c.config)
 	c.Notification = NewNotificationClient(c.config)
+	c.Region = NewRegionClient(c.config)
+	c.RegionConnection = NewRegionConnectionClient(c.config)
 	c.RegionState = NewRegionStateClient(c.config)
+	c.RegionToken = NewRegionTokenClient(c.config)
 	c.Replica = NewReplicaClient(c.config)
 	c.Result = NewResultClient(c.config)
 	c.Rollup = NewRollupClient(c.config)
@@ -230,7 +242,10 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Incident:          NewIncidentClient(cfg),
 		MaintenanceWindow: NewMaintenanceWindowClient(cfg),
 		Notification:      NewNotificationClient(cfg),
+		Region:            NewRegionClient(cfg),
+		RegionConnection:  NewRegionConnectionClient(cfg),
 		RegionState:       NewRegionStateClient(cfg),
+		RegionToken:       NewRegionTokenClient(cfg),
 		Replica:           NewReplicaClient(cfg),
 		Result:            NewResultClient(cfg),
 		Rollup:            NewRollupClient(cfg),
@@ -272,7 +287,10 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Incident:          NewIncidentClient(cfg),
 		MaintenanceWindow: NewMaintenanceWindowClient(cfg),
 		Notification:      NewNotificationClient(cfg),
+		Region:            NewRegionClient(cfg),
+		RegionConnection:  NewRegionConnectionClient(cfg),
 		RegionState:       NewRegionStateClient(cfg),
+		RegionToken:       NewRegionTokenClient(cfg),
 		Replica:           NewReplicaClient(cfg),
 		Result:            NewResultClient(cfg),
 		Rollup:            NewRollupClient(cfg),
@@ -315,9 +333,9 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.AlertTarget, c.AuditEntry, c.CheckTemplate, c.ConfigVersion, c.Dashboard,
 		c.Endpoint, c.EndpointState, c.GitSource, c.Incident, c.MaintenanceWindow,
-		c.Notification, c.RegionState, c.Replica, c.Result, c.Rollup, c.Secret,
-		c.Session, c.Site, c.StatusUpdate, c.Subscriber, c.SubscriberMessage, c.User,
-		c.Worker,
+		c.Notification, c.Region, c.RegionConnection, c.RegionState, c.RegionToken,
+		c.Replica, c.Result, c.Rollup, c.Secret, c.Session, c.Site, c.StatusUpdate,
+		c.Subscriber, c.SubscriberMessage, c.User, c.Worker,
 	} {
 		n.Use(hooks...)
 	}
@@ -329,9 +347,9 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.AlertTarget, c.AuditEntry, c.CheckTemplate, c.ConfigVersion, c.Dashboard,
 		c.Endpoint, c.EndpointState, c.GitSource, c.Incident, c.MaintenanceWindow,
-		c.Notification, c.RegionState, c.Replica, c.Result, c.Rollup, c.Secret,
-		c.Session, c.Site, c.StatusUpdate, c.Subscriber, c.SubscriberMessage, c.User,
-		c.Worker,
+		c.Notification, c.Region, c.RegionConnection, c.RegionState, c.RegionToken,
+		c.Replica, c.Result, c.Rollup, c.Secret, c.Session, c.Site, c.StatusUpdate,
+		c.Subscriber, c.SubscriberMessage, c.User, c.Worker,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -362,8 +380,14 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.MaintenanceWindow.mutate(ctx, m)
 	case *NotificationMutation:
 		return c.Notification.mutate(ctx, m)
+	case *RegionMutation:
+		return c.Region.mutate(ctx, m)
+	case *RegionConnectionMutation:
+		return c.RegionConnection.mutate(ctx, m)
 	case *RegionStateMutation:
 		return c.RegionState.mutate(ctx, m)
+	case *RegionTokenMutation:
+		return c.RegionToken.mutate(ctx, m)
 	case *ReplicaMutation:
 		return c.Replica.mutate(ctx, m)
 	case *ResultMutation:
@@ -1982,6 +2006,272 @@ func (c *NotificationClient) mutate(ctx context.Context, m *NotificationMutation
 	}
 }
 
+// RegionClient is a client for the Region schema.
+type RegionClient struct {
+	config
+}
+
+// NewRegionClient returns a client for the Region from the given config.
+func NewRegionClient(c config) *RegionClient {
+	return &RegionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `region.Hooks(f(g(h())))`.
+func (c *RegionClient) Use(hooks ...Hook) {
+	c.hooks.Region = append(c.hooks.Region, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `region.Intercept(f(g(h())))`.
+func (c *RegionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Region = append(c.inters.Region, interceptors...)
+}
+
+// Create returns a builder for creating a Region entity.
+func (c *RegionClient) Create() *RegionCreate {
+	mutation := newRegionMutation(c.config, OpCreate)
+	return &RegionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Region entities.
+func (c *RegionClient) CreateBulk(builders ...*RegionCreate) *RegionCreateBulk {
+	return &RegionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *RegionClient) MapCreateBulk(slice any, setFunc func(*RegionCreate, int)) *RegionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &RegionCreateBulk{err: fmt.Errorf("calling to RegionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*RegionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &RegionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Region.
+func (c *RegionClient) Update() *RegionUpdate {
+	mutation := newRegionMutation(c.config, OpUpdate)
+	return &RegionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *RegionClient) UpdateOne(_m *Region) *RegionUpdateOne {
+	mutation := newRegionMutation(c.config, OpUpdateOne, withRegion(_m))
+	return &RegionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *RegionClient) UpdateOneID(id int) *RegionUpdateOne {
+	mutation := newRegionMutation(c.config, OpUpdateOne, withRegionID(id))
+	return &RegionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Region.
+func (c *RegionClient) Delete() *RegionDelete {
+	mutation := newRegionMutation(c.config, OpDelete)
+	return &RegionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *RegionClient) DeleteOne(_m *Region) *RegionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *RegionClient) DeleteOneID(id int) *RegionDeleteOne {
+	builder := c.Delete().Where(region.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &RegionDeleteOne{builder}
+}
+
+// Query returns a query builder for Region.
+func (c *RegionClient) Query() *RegionQuery {
+	return &RegionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeRegion},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Region entity by its id.
+func (c *RegionClient) Get(ctx context.Context, id int) (*Region, error) {
+	return c.Query().Where(region.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *RegionClient) GetX(ctx context.Context, id int) *Region {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *RegionClient) Hooks() []Hook {
+	return c.hooks.Region
+}
+
+// Interceptors returns the client interceptors.
+func (c *RegionClient) Interceptors() []Interceptor {
+	return c.inters.Region
+}
+
+func (c *RegionClient) mutate(ctx context.Context, m *RegionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&RegionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&RegionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&RegionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&RegionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Region mutation op: %q", m.Op())
+	}
+}
+
+// RegionConnectionClient is a client for the RegionConnection schema.
+type RegionConnectionClient struct {
+	config
+}
+
+// NewRegionConnectionClient returns a client for the RegionConnection from the given config.
+func NewRegionConnectionClient(c config) *RegionConnectionClient {
+	return &RegionConnectionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `regionconnection.Hooks(f(g(h())))`.
+func (c *RegionConnectionClient) Use(hooks ...Hook) {
+	c.hooks.RegionConnection = append(c.hooks.RegionConnection, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `regionconnection.Intercept(f(g(h())))`.
+func (c *RegionConnectionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.RegionConnection = append(c.inters.RegionConnection, interceptors...)
+}
+
+// Create returns a builder for creating a RegionConnection entity.
+func (c *RegionConnectionClient) Create() *RegionConnectionCreate {
+	mutation := newRegionConnectionMutation(c.config, OpCreate)
+	return &RegionConnectionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of RegionConnection entities.
+func (c *RegionConnectionClient) CreateBulk(builders ...*RegionConnectionCreate) *RegionConnectionCreateBulk {
+	return &RegionConnectionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *RegionConnectionClient) MapCreateBulk(slice any, setFunc func(*RegionConnectionCreate, int)) *RegionConnectionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &RegionConnectionCreateBulk{err: fmt.Errorf("calling to RegionConnectionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*RegionConnectionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &RegionConnectionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for RegionConnection.
+func (c *RegionConnectionClient) Update() *RegionConnectionUpdate {
+	mutation := newRegionConnectionMutation(c.config, OpUpdate)
+	return &RegionConnectionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *RegionConnectionClient) UpdateOne(_m *RegionConnection) *RegionConnectionUpdateOne {
+	mutation := newRegionConnectionMutation(c.config, OpUpdateOne, withRegionConnection(_m))
+	return &RegionConnectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *RegionConnectionClient) UpdateOneID(id int) *RegionConnectionUpdateOne {
+	mutation := newRegionConnectionMutation(c.config, OpUpdateOne, withRegionConnectionID(id))
+	return &RegionConnectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for RegionConnection.
+func (c *RegionConnectionClient) Delete() *RegionConnectionDelete {
+	mutation := newRegionConnectionMutation(c.config, OpDelete)
+	return &RegionConnectionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *RegionConnectionClient) DeleteOne(_m *RegionConnection) *RegionConnectionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *RegionConnectionClient) DeleteOneID(id int) *RegionConnectionDeleteOne {
+	builder := c.Delete().Where(regionconnection.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &RegionConnectionDeleteOne{builder}
+}
+
+// Query returns a query builder for RegionConnection.
+func (c *RegionConnectionClient) Query() *RegionConnectionQuery {
+	return &RegionConnectionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeRegionConnection},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a RegionConnection entity by its id.
+func (c *RegionConnectionClient) Get(ctx context.Context, id int) (*RegionConnection, error) {
+	return c.Query().Where(regionconnection.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *RegionConnectionClient) GetX(ctx context.Context, id int) *RegionConnection {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *RegionConnectionClient) Hooks() []Hook {
+	return c.hooks.RegionConnection
+}
+
+// Interceptors returns the client interceptors.
+func (c *RegionConnectionClient) Interceptors() []Interceptor {
+	return c.inters.RegionConnection
+}
+
+func (c *RegionConnectionClient) mutate(ctx context.Context, m *RegionConnectionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&RegionConnectionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&RegionConnectionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&RegionConnectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&RegionConnectionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown RegionConnection mutation op: %q", m.Op())
+	}
+}
+
 // RegionStateClient is a client for the RegionState schema.
 type RegionStateClient struct {
 	config
@@ -2128,6 +2418,139 @@ func (c *RegionStateClient) mutate(ctx context.Context, m *RegionStateMutation) 
 		return (&RegionStateDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown RegionState mutation op: %q", m.Op())
+	}
+}
+
+// RegionTokenClient is a client for the RegionToken schema.
+type RegionTokenClient struct {
+	config
+}
+
+// NewRegionTokenClient returns a client for the RegionToken from the given config.
+func NewRegionTokenClient(c config) *RegionTokenClient {
+	return &RegionTokenClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `regiontoken.Hooks(f(g(h())))`.
+func (c *RegionTokenClient) Use(hooks ...Hook) {
+	c.hooks.RegionToken = append(c.hooks.RegionToken, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `regiontoken.Intercept(f(g(h())))`.
+func (c *RegionTokenClient) Intercept(interceptors ...Interceptor) {
+	c.inters.RegionToken = append(c.inters.RegionToken, interceptors...)
+}
+
+// Create returns a builder for creating a RegionToken entity.
+func (c *RegionTokenClient) Create() *RegionTokenCreate {
+	mutation := newRegionTokenMutation(c.config, OpCreate)
+	return &RegionTokenCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of RegionToken entities.
+func (c *RegionTokenClient) CreateBulk(builders ...*RegionTokenCreate) *RegionTokenCreateBulk {
+	return &RegionTokenCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *RegionTokenClient) MapCreateBulk(slice any, setFunc func(*RegionTokenCreate, int)) *RegionTokenCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &RegionTokenCreateBulk{err: fmt.Errorf("calling to RegionTokenClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*RegionTokenCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &RegionTokenCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for RegionToken.
+func (c *RegionTokenClient) Update() *RegionTokenUpdate {
+	mutation := newRegionTokenMutation(c.config, OpUpdate)
+	return &RegionTokenUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *RegionTokenClient) UpdateOne(_m *RegionToken) *RegionTokenUpdateOne {
+	mutation := newRegionTokenMutation(c.config, OpUpdateOne, withRegionToken(_m))
+	return &RegionTokenUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *RegionTokenClient) UpdateOneID(id int) *RegionTokenUpdateOne {
+	mutation := newRegionTokenMutation(c.config, OpUpdateOne, withRegionTokenID(id))
+	return &RegionTokenUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for RegionToken.
+func (c *RegionTokenClient) Delete() *RegionTokenDelete {
+	mutation := newRegionTokenMutation(c.config, OpDelete)
+	return &RegionTokenDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *RegionTokenClient) DeleteOne(_m *RegionToken) *RegionTokenDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *RegionTokenClient) DeleteOneID(id int) *RegionTokenDeleteOne {
+	builder := c.Delete().Where(regiontoken.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &RegionTokenDeleteOne{builder}
+}
+
+// Query returns a query builder for RegionToken.
+func (c *RegionTokenClient) Query() *RegionTokenQuery {
+	return &RegionTokenQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeRegionToken},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a RegionToken entity by its id.
+func (c *RegionTokenClient) Get(ctx context.Context, id int) (*RegionToken, error) {
+	return c.Query().Where(regiontoken.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *RegionTokenClient) GetX(ctx context.Context, id int) *RegionToken {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *RegionTokenClient) Hooks() []Hook {
+	return c.hooks.RegionToken
+}
+
+// Interceptors returns the client interceptors.
+func (c *RegionTokenClient) Interceptors() []Interceptor {
+	return c.inters.RegionToken
+}
+
+func (c *RegionTokenClient) mutate(ctx context.Context, m *RegionTokenMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&RegionTokenCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&RegionTokenUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&RegionTokenUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&RegionTokenDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown RegionToken mutation op: %q", m.Op())
 	}
 }
 
@@ -3710,15 +4133,17 @@ func (c *WorkerClient) mutate(ctx context.Context, m *WorkerMutation) (Value, er
 type (
 	hooks struct {
 		AlertTarget, AuditEntry, CheckTemplate, ConfigVersion, Dashboard, Endpoint,
-		EndpointState, GitSource, Incident, MaintenanceWindow, Notification,
-		RegionState, Replica, Result, Rollup, Secret, Session, Site, StatusUpdate,
-		Subscriber, SubscriberMessage, User, Worker []ent.Hook
+		EndpointState, GitSource, Incident, MaintenanceWindow, Notification, Region,
+		RegionConnection, RegionState, RegionToken, Replica, Result, Rollup, Secret,
+		Session, Site, StatusUpdate, Subscriber, SubscriberMessage, User,
+		Worker []ent.Hook
 	}
 	inters struct {
 		AlertTarget, AuditEntry, CheckTemplate, ConfigVersion, Dashboard, Endpoint,
-		EndpointState, GitSource, Incident, MaintenanceWindow, Notification,
-		RegionState, Replica, Result, Rollup, Secret, Session, Site, StatusUpdate,
-		Subscriber, SubscriberMessage, User, Worker []ent.Interceptor
+		EndpointState, GitSource, Incident, MaintenanceWindow, Notification, Region,
+		RegionConnection, RegionState, RegionToken, Replica, Result, Rollup, Secret,
+		Session, Site, StatusUpdate, Subscriber, SubscriberMessage, User,
+		Worker []ent.Interceptor
 	}
 )
 

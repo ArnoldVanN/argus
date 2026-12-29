@@ -30,6 +30,7 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/internal/gitops"
 	"github.com/ArnoldVanN/argus/apps/server/internal/secrets"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/db"
+	"github.com/ArnoldVanN/argus/apps/server/internal/store/regions"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/sites"
 	adminv1 "github.com/ArnoldVanN/argus/packages/protos/gen/go/argus/admin/v1"
 	"github.com/ArnoldVanN/argus/packages/protos/gen/go/argus/admin/v1/adminv1connect"
@@ -52,6 +53,7 @@ type Service struct {
 	// Restricted network mode, in which endpoints can't set the client
 	// options that reach past its guard.
 	Restricted bool
+	Regions    *regions.Store
 	// Invalidated after site writes, so this replica serves them at once.
 	// Others pick them up within sites.DefaultTTL.
 	Sites *sites.Store
@@ -786,11 +788,15 @@ func (s *Service) PutEndpoint(ctx context.Context, req *connect.Request[adminv1.
 	e.ApplyDefaults()
 	check.ApplyDefaults()
 	errs = append(errs, check.Validate("endpoint")...)
+	unknown, err := s.unknownRegions(ctx, "endpoint", &check)
+	if err != nil {
+		return nil, err
+	}
 	missing, err := s.checkTargets(ctx, &e)
 	if err != nil {
 		return nil, err
 	}
-	if errs = append(errs, missing...); len(errs) > 0 {
+	if errs = slices.Concat(errs, unknown, missing); len(errs) > 0 {
 		return nil, invalid(errs)
 	}
 	if err := s.checkReserved(ctx, config.KindEndpoint, e.Site, e.Key); err != nil {
@@ -805,22 +811,24 @@ func (s *Service) PutEndpoint(ctx context.Context, req *connect.Request[adminv1.
 	if err != nil {
 		return nil, err
 	}
-	create := s.DB.Ent.Endpoint.Create().
-		SetKey(e.Key).
-		SetName(e.Name).
-		SetType(e.Type).
-		SetIntervalSeconds(max(1, int(e.Interval.D().Seconds()))).
-		SetEnabled(e.IsEnabled()).
-		SetPaused(e.Paused).
-		SetSpec(spec).
-		SetSite(e.Site).
-		SetSource(endpoint.SourceAPI)
-	ref := config.Ref(e.Site, e.Key)
-	if req.Msg.CreateOnly {
-		err = created(create.Exec(ctx), "an endpoint", ref)
-	} else {
-		err = guarded(create.OnConflict(sql.ConflictColumns(endpoint.FieldSite, endpoint.FieldKey), sql.ResolveWithNewValues(), db.StampResume(), onlyAPI(endpoint.FieldSource)).Exec(ctx), "endpoint", ref)
-	}
+	err = s.saveEndpoint(ctx, &e, func(tx *ent.Tx) error {
+		create := tx.Endpoint.Create().
+			SetKey(e.Key).
+			SetName(e.Name).
+			SetType(e.Type).
+			SetIntervalSeconds(max(1, int(e.Interval.D().Seconds()))).
+			SetEnabled(e.IsEnabled()).
+			SetPaused(e.Paused).
+			SetSpec(spec).
+			SetRegions(e.CheckRegions()).
+			SetSite(e.Site).
+			SetSource(endpoint.SourceAPI)
+		ref := config.Ref(e.Site, e.Key)
+		if req.Msg.CreateOnly {
+			return created(create.Exec(ctx), "an endpoint", ref)
+		}
+		return guarded(create.OnConflict(sql.ConflictColumns(endpoint.FieldSite, endpoint.FieldKey), sql.ResolveWithNewValues(), db.StampResume(), onlyAPI(endpoint.FieldSource)).Exec(ctx), "endpoint", ref)
+	})
 	if err != nil {
 		undo()
 		return nil, err

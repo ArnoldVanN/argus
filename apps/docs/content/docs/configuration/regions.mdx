@@ -1,0 +1,156 @@
+---
+title: Regions
+description: Check endpoints from several places, with an agent in each region.
+---
+
+Argus's own workers check from the region `home`. To check from another
+place too, create a region and run `argus agent` there. An agent needs no
+database and no config file. It connects to argus, receives the endpoints it
+has to check, and reports each result.
+
+## Create a region
+
+In the [config editor](/docs/admin-api#config-editor), open **Regions**, create
+a region and then a token for it. Argus shows the token once and only stores its
+hash. The page also shows which agents are connected. Creating a token needs the
+admin [role](/docs/authentication#roles-and-users). A new region has no tokens,
+even if the config file declared a region with the same key before.
+
+Another service can do the same through the
+[admin API](/docs/admin-api#regions). Both apply immediately, without a restart.
+
+A region can have several tokens. To replace one, create a new token, restart
+the agents with it, and revoke the old token once its last use is no longer
+recent. Agents with a revoked token exit within 5 seconds.
+
+Endpoints name the regions they're checked from:
+
+```yaml
+endpoints:
+  - key: website
+    url: https://example.com
+    conditions: ["[STATUS] == 200"]
+    regions: [home, eu-west]
+```
+
+An endpoint without `regions` is only checked from `home`, and one with
+`regions: [eu-west]` is only checked from there. Push endpoints can only use
+`home`, since their pings are sent to argus itself. So can endpoints with
+[`client.tls`](/docs/configuration/endpoints#client-options), which names files
+on argus's disk.
+
+An endpoint is down when `quorum` of its regions are, by default 2, or 1 for an
+endpoint with a single region. While fewer are down it's `disrupted`, which
+only sends alerts with [`sendOnDisrupted`](/docs/configuration/alerting).
+
+### Alerts
+
+Give a region [alert targets](/docs/configuration/alerting) to send alerts about
+it to. Each is sent one alert when the region is:
+
+- **Down:** no agent has been connected for 2 minutes, so argus receives no
+  results from it. A region where no agent has ever connected sends none.
+- **Degraded:** its agents have been unable to check some of its endpoints for 5
+  minutes, usually because they run an [older version](#upgrades).
+
+Another follows when that's over, which for a degraded region is once its agents
+have checked everything for 5 minutes. The number of alerts doesn't depend on how
+many endpoints are affected.
+
+A region can only use targets without a site. If you remove a target from the
+config file or a GitOps repository, change the regions that use it too. The
+Regions page marks a target that no longer exists, and argus logs a warning for
+it when it starts.
+
+### In the config file
+
+Endpoints in argus's config files can only use regions declared there:
+
+```yaml title="argus.yaml"
+regions:
+  - key: eu-west
+    token: ${ARGUS_REGION_EU_WEST_TOKEN}
+    alertTargets: [ops-slack]
+```
+
+| Key            |                                                                                                                                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `key`          | Stable id (`[a-z0-9_-]`). `home` is reserved for the workers.                                                                                                                                                            |
+| `token`        | Optional. A token that you generate yourself with `openssl rand -hex 32`, at least 32 characters and different for each region. Pass it as an env var. Argus can also issue tokens for the region, with or without this. |
+| `alertTargets` | Optional. Keys of the alert targets to send its [alerts](#alerts) to.                                                                                                                                                    |
+
+Endpoints from the editor, the admin API and [GitOps](/docs/configuration/gitops)
+repositories can use every region.
+
+<Callout type="warn">
+  Before you remove a region from the config file, remove it from the endpoints of the admin API and of GitOps
+  repositories. Otherwise they keep a region that nothing checks them from, and argus logs a warning for each of them
+  when it starts. It also refuses new versions of a GitOps file that still names the region. Argus refuses to delete a
+  region in the editor while an endpoint or check template uses it, or a file from a GitOps repository.
+</Callout>
+
+## Run an agent
+
+```sh
+docker run -d \
+  -e ARGUS_AGENT_URL=https://status.example.com/rpc \
+  -e ARGUS_AGENT_TOKEN=... \
+  ghcr.io/arnoldvann/argus-server agent
+```
+
+| Variable            | Default  |                                                                        |
+| ------------------- | -------- | ---------------------------------------------------------------------- |
+| `ARGUS_AGENT_URL`   | required | A URL of argus's public API that the agent can reach.                  |
+| `ARGUS_AGENT_TOKEN` | required | The region's token. It also decides which region the agent belongs to. |
+| `ARGUS_OPS_PORT`    | `9090`   | `/healthz`, `/readyz` and `/metrics`.                                  |
+
+The public API is available at two places:
+
+- **Over the internet:** `/rpc` on any hostname that argus's web app is served
+  on, such as `https://status.example.com/rpc`.
+- **On a private network:** the server's public port without a path, such as
+  `http://argus-public:8080`. Argus then doesn't have to be exposed to the
+  internet for its agents.
+
+Use https unless the network encrypts its traffic, as Tailscale and WireGuard do.
+Argus sends the agent the values of the [secrets](/docs/configuration/secrets)
+its endpoints reference. The agent logs a warning for every http URL.
+
+Agents only make outgoing connections. Several agents in one region divide its
+endpoints and replace each other, like [workers](/docs/architecture#how-workers-share-checks) do.
+
+## Upgrades
+
+Upgrade argus first, then its agents. Until an agent is upgraded, it keeps
+checking and reporting as before, and argus logs a warning that the versions
+differ.
+
+The exception is an endpoint that uses a setting the agent's version doesn't
+have. The agent stops checking that endpoint and reports it to argus, which
+shows it under **Regions**. Upgrade the agents before you use new settings.
+
+## What to know
+
+- **Trust.** With a region's token, anyone can read the endpoints checked from
+  that region and the secrets they reference, and report results for them. It
+  gives no access to other endpoints. If one leaks, revoke it. A token from the
+  config file is replaced there, with a restart of argus.
+- **Clock.** Synchronize the agent's clock with NTP. While it's more than 10
+  seconds off, argus refuses the agent, which then doesn't count as connected.
+  The agent keeps its results and tries again. Once its clock is corrected,
+  results it stamped with the wrong time are stored at that time, or dropped if
+  that time is still ahead.
+- **Restricted network.** An agent applies the same
+  [network rules](/docs/configuration/network) as the workers.
+- **Outages.** An agent that can't reach argus keeps checking, and reports the
+  results once it can. It keeps those of the last hour, at most 50,000, in
+  memory, so restarting the agent before argus is back loses them. An endpoint
+  that's checked once a day has no result for that day if the agent can't report
+  it within the hour. Results that arrive after the endpoint's next check was due
+  complete the history and uptime, but don't change the status or send alerts.
+  Argus drops those from before the endpoint was paused or its interval or
+  conditions changed.
+- **Silence.** A region that misses two checks no longer counts toward the quorum
+  until it reports again. When all of an endpoint's regions stop reporting, its
+  status becomes unknown shortly after. The endpoint's own alerts aren't sent for
+  that, only the [region's](#alerts).

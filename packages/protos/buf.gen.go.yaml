@@ -9,6 +9,9 @@ plugins:
     opt: paths=source_relative
 managed:
   enabled: true
+  disable:
+    - file_option: go_package
+      module: buf.build/bufbuild/protovalidate
   override:
     - file_option: go_package_prefix
       value: github.com/ArnoldVanN/argus/packages/protos/gen/go

@@ -83,6 +83,8 @@ type SelectFieldProps<T extends FieldValues> = {
   name: FieldPath<T>
   label: string
   options: Option[]
+  // The error for a value that isn't one of the options.
+  missing?: string
   onValueChange?: (v: string) => void
 }
 
@@ -209,41 +211,45 @@ function TextField({
   )
 }
 
-function SelectField({ name, label, options, onValueChange }: SelectFieldProps<FieldValues>) {
+function SelectField({ name, label, options, missing, onValueChange }: SelectFieldProps<FieldValues>) {
   const { control } = useFormContext()
   const id = useId()
   return (
     <Controller
       control={control}
       name={name}
-      render={({ field, fieldState }) => (
-        <Field data-invalid={fieldState.invalid}>
-          <FieldLabel htmlFor={id}>{label}</FieldLabel>
-          <Select
-            value={field.value}
-            onValueChange={(v) => {
-              field.onChange(v)
-              onValueChange?.(v)
-            }}
-          >
-            <SelectTrigger id={id} className="w-full" aria-invalid={fieldState.invalid}>
-              {/* Only the label in the trigger, not the description. */}
-              <SelectValue>{options.find((o) => o.value === field.value)?.label ?? field.value}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {options.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  <div className="grid">
-                    <span>{o.label}</span>
-                    {o.description && <span className="text-xs text-muted-foreground">{o.description}</span>}
-                  </div>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FieldError errors={[fieldState.error]} />
-        </Field>
-      )}
+      render={({ field, fieldState }) => {
+        const picked = options.find((o) => o.value === field.value)
+        const error = missing && field.value && !picked ? { message: missing } : fieldState.error
+        return (
+          <Field data-invalid={Boolean(error)}>
+            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <Select
+              value={field.value}
+              onValueChange={(v) => {
+                field.onChange(v)
+                onValueChange?.(v)
+              }}
+            >
+              <SelectTrigger id={id} className="w-full" aria-invalid={Boolean(error)}>
+                {/* Only the label in the trigger, not the description. */}
+                <SelectValue>{picked?.label ?? field.value}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {options.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    <div className="grid">
+                      <span>{o.label}</span>
+                      {o.description && <span className="text-xs text-muted-foreground">{o.description}</span>}
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FieldError errors={[error]} />
+          </Field>
+        )
+      }}
     />
   )
 }
@@ -396,7 +402,12 @@ function KeyListField({
               autoHighlight
             >
               <ComboboxInput id={id} placeholder={placeholder} aria-invalid={fieldState.invalid} className="w-full" />
-              <ComboboxContent>
+              {/* In a dialog, Radix blocks clicks and scrolling outside its content, where the options are rendered. */}
+              <ComboboxContent
+                className="pointer-events-auto"
+                onWheel={(e) => e.stopPropagation()}
+                onTouchMove={(e) => e.stopPropagation()}
+              >
                 <ComboboxEmpty>No {noun} matches.</ComboboxEmpty>
                 <ComboboxList>
                   {(o: KeyOption) =>

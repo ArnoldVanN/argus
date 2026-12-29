@@ -14,7 +14,8 @@ import (
 
 var auditKinds = map[string]bool{
 	audit.KindSite: true, audit.KindDashboard: true, audit.KindEndpoint: true, audit.KindAlertTarget: true,
-	audit.KindMaintenanceWindow: true, audit.KindCheckTemplate: true, audit.KindSecret: true, audit.KindIncident: true,
+	audit.KindMaintenanceWindow: true, audit.KindCheckTemplate: true, audit.KindSecret: true, audit.KindRegion: true,
+	audit.KindRegionToken: true, audit.KindIncident: true,
 	audit.KindStatusUpdate: true, audit.KindSubscriber: true, audit.KindUser: true,
 }
 

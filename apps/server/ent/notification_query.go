@@ -410,7 +410,10 @@ func (_q *NotificationQuery) loadEndpoint(ctx context.Context, query *EndpointQu
 	ids := make([]int, 0, len(nodes))
 	nodeids := make(map[int][]*Notification)
 	for i := range nodes {
-		fk := nodes[i].EndpointID
+		if nodes[i].EndpointID == nil {
+			continue
+		}
+		fk := *nodes[i].EndpointID
 		if _, ok := nodeids[fk]; !ok {
 			ids = append(ids, fk)
 		}

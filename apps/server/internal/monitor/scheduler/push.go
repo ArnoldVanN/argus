@@ -23,7 +23,7 @@ const pushPoll = 30 * time.Second
 // only fills the silence. Until the first ping the endpoint stays unknown.
 // resumedAt, when set, counts as a ping, so an endpoint that was paused or
 // disabled gets a full period before its first miss.
-func (w *Worker) watchPush(ctx context.Context, endpointID int, spec *config.Endpoint, resumedAt *time.Time) {
+func (w *Worker) watchPush(ctx, stopping context.Context, endpointID int, spec *config.Endpoint, resumedAt *time.Time) {
 	period := spec.Interval.D() + spec.Grace.D()
 	for {
 		wait := min(pushPoll, period)
@@ -58,7 +58,7 @@ func (w *Worker) watchPush(ctx context.Context, endpointID int, spec *config.End
 
 		timer := time.NewTimer(wait)
 		select {
-		case <-ctx.Done():
+		case <-stopping.Done():
 			timer.Stop()
 			return
 		case <-timer.C:

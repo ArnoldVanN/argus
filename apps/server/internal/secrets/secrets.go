@@ -42,7 +42,8 @@ type Store struct {
 	aead  cipher.AEAD
 	keyID string
 	// Decrypt values that Rotate hasn't sealed with the current key yet.
-	previous []cipher.AEAD
+	previous    []cipher.AEAD
+	previousIDs []string
 }
 
 // New returns nil for an empty key. previous are keys the store used
@@ -55,11 +56,11 @@ func New(d *db.DB, key string, previous ...string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	id, err := hkdf.Key(sha256.New, []byte(key), nil, "argus secrets key id", 8)
+	id, err := fingerprint(key)
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{db: d, aead: aead, keyID: hex.EncodeToString(id)}
+	s := &Store{db: d, aead: aead, keyID: id}
 	for _, p := range previous {
 		if p == "" || p == key {
 			continue
@@ -68,9 +69,18 @@ func New(d *db.DB, key string, previous ...string) (*Store, error) {
 		if err != nil {
 			return nil, err
 		}
-		s.previous = append(s.previous, a)
+		id, err := fingerprint(p)
+		if err != nil {
+			return nil, err
+		}
+		s.previous, s.previousIDs = append(s.previous, a), append(s.previousIDs, id)
 	}
 	return s, nil
+}
+
+func fingerprint(key string) (string, error) {
+	id, err := hkdf.Key(sha256.New, []byte(key), nil, "argus secrets key id", 8)
+	return hex.EncodeToString(id), err
 }
 
 func newAEAD(key string) (cipher.AEAD, error) {
@@ -258,19 +268,91 @@ func (s *Store) values(ctx context.Context, site string, texts ...string) (map[s
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]string, len(rows))
+	sealed := make(map[string][]byte, len(rows))
 	for _, r := range rows {
-		if out[r.Name], err = s.open(site, r.Name, r.Value); err != nil {
-			return nil, err
-		}
+		sealed[r.Name] = r.Value
 	}
+	return s.decrypt(site, names, sealed)
+}
+
+// decrypt returns the values of site's secrets called names. sealed holds the
+// encrypted ones by name.
+func (s *Store) decrypt(site string, names []string, sealed map[string][]byte) (map[string]string, error) {
+	out := make(map[string]string, len(names))
 	var errs []error
 	for _, n := range names {
-		if _, ok := out[n]; !ok {
+		data, ok := sealed[n]
+		if !ok {
 			errs = append(errs, missing(site, n))
+			continue
 		}
+		v, err := s.open(site, n, data)
+		if err != nil {
+			return nil, err
+		}
+		out[n] = v
 	}
 	return out, errors.Join(errs...)
+}
+
+// Loaded holds the encrypted secrets of some sites, to resolve many endpoints
+// with one query.
+type Loaded struct {
+	store  *Store
+	sealed map[string]map[string][]byte // by site, then name
+}
+
+// Revision changes when the values of sites' secrets do, or whether they can be
+// decrypted.
+func (s *Store) Revision(ctx context.Context, sites []string) (string, error) {
+	if s == nil {
+		return "", nil
+	}
+	rows, err := s.db.Ent.Secret.Query().
+		Where(secret.SiteIn(sites...)).
+		Order(secret.ByID()).
+		Select(secret.FieldUpdatedAt).
+		All(ctx)
+	if err != nil {
+		return "", err
+	}
+	h := sha256.New()
+	h.Write(fmt.Appendln(nil, s.keyID, s.previousIDs))
+	for _, r := range rows {
+		h.Write(fmt.Appendln(nil, r.ID, r.UpdatedAt.UnixMicro()))
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func (s *Store) Load(ctx context.Context, sites []string) (*Loaded, error) {
+	l := &Loaded{store: s, sealed: map[string]map[string][]byte{}}
+	if s == nil {
+		return l, nil
+	}
+	rows, err := s.db.Ent.Secret.Query().Where(secret.SiteIn(sites...)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if l.sealed[r.Site] == nil {
+			l.sealed[r.Site] = map[string][]byte{}
+		}
+		l.sealed[r.Site][r.Name] = r.Value
+	}
+	return l, nil
+}
+
+// EndpointValues returns the values of site's secrets that e references, by
+// name.
+func (l *Loaded) EndpointValues(site string, e *config.Endpoint) (map[string]string, error) {
+	names := refs(endpointTexts(e))
+	if len(names) == 0 {
+		return nil, nil
+	}
+	if l.store == nil {
+		return nil, ErrNoKey
+	}
+	return l.store.decrypt(site, names, l.sealed[site])
 }
 
 func missing(site, name string) error {
@@ -347,31 +429,44 @@ const minRedact = 6
 // ResolveEndpoint resolves the references in e's URL, body, token and
 // header values. Its conditions keep theirs, which fill resolves.
 func (s *Store) ResolveEndpoint(ctx context.Context, site string, e *config.Endpoint) (fill func(string) string, redact Redact, err error) {
+	v, err := s.values(ctx, site, endpointTexts(e)...)
+	if err != nil {
+		return keep, keep, err
+	}
+	fill, redact = FillEndpoint(e, v)
+	return fill, redact, nil
+}
+
+// FillEndpoint is ResolveEndpoint with the values of the secrets e references,
+// by name.
+func FillEndpoint(e *config.Endpoint, values map[string]string) (fill func(string) string, redact Redact) {
 	e.Headers = maps.Clone(e.Headers)
-	return s.resolve(ctx, site, e.Conditions, e.Headers, &e.URL, &e.Body, &e.Token)
+	return replace(values, e.Headers, &e.URL, &e.Body, &e.Token)
+}
+
+// endpointTexts returns the fields of e that can reference secrets.
+func endpointTexts(e *config.Endpoint) []string {
+	texts := append([]string{e.URL, e.Body, e.Token}, e.Conditions...)
+	return slices.AppendSeq(texts, maps.Values(e.Headers))
 }
 
 // ResolveTarget resolves the references in t's URL and header values.
 func (s *Store) ResolveTarget(ctx context.Context, site string, t *config.AlertTarget) (Redact, error) {
 	t.Headers = maps.Clone(t.Headers)
-	_, redact, err := s.resolve(ctx, site, nil, t.Headers, &t.URL)
-	return redact, err
+	v, err := s.values(ctx, site, slices.AppendSeq([]string{t.URL}, maps.Values(t.Headers))...)
+	if err != nil {
+		return keep, err
+	}
+	_, redact := replace(v, t.Headers, &t.URL)
+	return redact, nil
 }
 
-// resolve replaces the references in headers and fields. fill does the same
-// for a text with references that are in one of those or in texts, but trims
-// the values, since a pasted secret can end in a line break.
-func (s *Store) resolve(ctx context.Context, site string, texts []string, headers map[string]string, fields ...*string) (fill func(string) string, redact Redact, err error) {
-	texts = slices.Clone(texts)
-	for _, f := range fields {
-		texts = append(texts, *f)
-	}
-	for _, h := range headers {
-		texts = append(texts, h)
-	}
-	v, err := s.values(ctx, site, texts...)
-	if err != nil || v == nil {
-		return keep, keep, err
+// replace replaces the references to v's secrets in headers and fields. fill
+// does the same for a text, but trims the values, since a pasted secret can
+// end in a line break.
+func replace(v map[string]string, headers map[string]string, fields ...*string) (fill func(string) string, redact Redact) {
+	if len(v) == 0 {
+		return keep, keep
 	}
 	for _, f := range fields {
 		*f = config.ReplaceSecretRefs(*f, func(n string) string { return v[n] })
@@ -407,7 +502,7 @@ func (s *Store) resolve(ctx context.Context, site string, texts []string, header
 		}
 		return mask(t)
 	}
-	return fill, redact, nil
+	return fill, redact
 }
 
 var jsonEscapes = regexp.MustCompile(`(\\u[0-9a-fA-F]{4})+|\\["\\/bfnrt]`)

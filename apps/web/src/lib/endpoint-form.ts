@@ -49,8 +49,8 @@ const alertSchema = z.object({
   successThreshold: requiredCount,
   sendOnResolved: z.boolean(),
   sendOnDegraded: z.boolean(),
-  // Has no checkbox while endpoints can only have one region. Saving replaces
-  // the whole endpoint, so omitting the field here would disable the setting.
+  // Has no checkbox while the form can't set regions. Saving replaces the
+  // whole endpoint, so omitting the field here would disable the setting.
   sendOnDisrupted: z.boolean(),
   description: z.string(),
 })

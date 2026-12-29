@@ -221,10 +221,11 @@ type AuditEntry struct {
 	// create, update, delete or propose, or revoke_sessions for a user.
 	Action string `protobuf:"bytes,4,opt,name=action,proto3" json:"action,omitempty"`
 	// site, dashboard, endpoint, alert_target, maintenance_window,
-	// check_template, secret, incident, status_update, subscriber or user.
+	// check_template, secret, region, region_token, incident, status_update,
+	// subscriber or user.
 	Kind string `protobuf:"bytes,5,opt,name=kind,proto3" json:"kind,omitempty"`
-	// The item's key, a secret's name, a user's subject, or the ID of an
-	// incident, status update or subscriber.
+	// The item's key, a secret's name, a user's subject, or the ID of a region
+	// token, incident, status update or subscriber.
 	Key string `protobuf:"bytes,6,opt,name=key,proto3" json:"key,omitempty"`
 	// The site the item belongs to, the site's own key for a site, and empty
 	// for deployment-wide items.

@@ -34,9 +34,11 @@ const (
 type Event struct {
 	Kind Kind `json:"kind"`
 	// Canonical ref of the alert target it's sent to.
-	Target       string `json:"target"`
-	EndpointKey  string `json:"endpointKey"`
-	EndpointName string `json:"endpointName"`
+	Target string `json:"target"`
+	// Set for an alert about a region's agents, which has no endpoint.
+	Region       string `json:"region,omitempty"`
+	EndpointKey  string `json:"endpointKey,omitempty"`
+	EndpointName string `json:"endpointName,omitempty"`
 	// Key of the site the endpoint belongs to, empty at the top level.
 	Site        string    `json:"site,omitempty"`
 	Description string    `json:"description,omitempty"`
@@ -57,7 +59,7 @@ type Event struct {
 	Failures         int      `json:"failures,omitempty"`
 	// Resolved only: how long the endpoint was down in total before the alert
 	// resolved, without maintenance and the time it was only degraded or
-	// disrupted.
+	// disrupted. For a region, how long it had no agent.
 	DowntimeMs int64 `json:"downtimeMs,omitempty"`
 }
 
@@ -65,7 +67,10 @@ type Event struct {
 // endpoints with the same name on different sites.
 func (ev Event) Title() string {
 	name := ev.EndpointName
-	if ev.Site != "" {
+	switch {
+	case ev.Region != "":
+		name = "Region " + ev.Region
+	case ev.Site != "":
 		name = ev.Site + " / " + name
 	}
 	switch {
@@ -97,26 +102,36 @@ const (
 	pollInterval = 5 * time.Second
 )
 
-// Backoff after a failed send: 10s, doubling up to 10m. Ten attempts span
-// about 40 minutes, enough to ride out a short outage of the receiver. A var so
-// tests can shorten it.
+// Vars so tests can shorten them.
 var (
+	// Backoff after a failed send: 10s, doubling up to 10m. Ten attempts span
+	// about 40 minutes, enough to ride out a short outage of the receiver.
 	firstBackoff = 10 * time.Second
 	maxBackoff   = 10 * time.Minute
+	// How long Run still starts sends once it stops. With the 5 seconds a
+	// stopping worker takes at most, that's within the 10 seconds after which
+	// Docker kills the container. The next worker repeats a send that's cut off.
+	stopTimeout = 3 * time.Second
 )
 
-// Enqueue queues evs in tx. The caller commits it with the state change.
+// Enqueue queues an endpoint's evs in tx. The caller commits it with the state
+// change.
 func Enqueue(ctx context.Context, tx *ent.Tx, endpointID int, evs []Event) error {
+	return enqueue(ctx, evs, func() *ent.NotificationCreate { return tx.Notification.Create().SetEndpointID(endpointID) })
+}
+
+// EnqueueRegion is Enqueue for a region's evs.
+func EnqueueRegion(ctx context.Context, tx *ent.Tx, region string, evs []Event) error {
+	return enqueue(ctx, evs, func() *ent.NotificationCreate { return tx.Notification.Create().SetRegion(region) })
+}
+
+func enqueue(ctx context.Context, evs []Event, create func() *ent.NotificationCreate) error {
 	for _, ev := range evs {
 		b, err := json.Marshal(ev)
 		if err != nil {
 			return err
 		}
-		if err := tx.Notification.Create().
-			SetEndpointID(endpointID).
-			SetTarget(ev.Target).
-			SetEvent(b).
-			Exec(ctx); err != nil {
+		if err := create().SetTarget(ev.Target).SetEvent(b).Exec(ctx); err != nil {
 			return fmt.Errorf("queue notification: %w", err)
 		}
 	}
@@ -160,39 +175,49 @@ func (d *Dispatcher) Wake() {
 	}
 }
 
-// Run sends queued events until ctx is done. A send in progress finishes
-// first.
+// Run sends queued events until ctx is done, and then the ones that are still
+// due, as long as they start within stopTimeout. A send in progress finishes.
 func (d *Dispatcher) Run(ctx context.Context) {
 	t := time.NewTicker(pollInterval)
 	defer t.Stop()
-	for {
-		for ctx.Err() == nil {
-			sent, err := d.sendNext(ctx)
-			if err != nil {
-				log.Error().Err(err).Msg("send notifications")
-			}
-			if !sent || err != nil {
-				break
-			}
-		}
+	for ctx.Err() == nil {
+		d.sendDue(ctx)
 		select {
 		case <-ctx.Done():
-			return
 		case <-t.C:
 		case <-d.wake:
+		}
+	}
+	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopTimeout)
+	defer cancel()
+	d.sendDue(sctx)
+}
+
+// sendDue sends queued events until none are due or ctx is done.
+func (d *Dispatcher) sendDue(ctx context.Context) {
+	for ctx.Err() == nil {
+		sent, err := d.sendNext(ctx)
+		if err != nil {
+			log.Error().Err(err).Msg("send notifications")
+		}
+		if !sent || err != nil {
+			return
 		}
 	}
 }
 
 // claimQuery locks the oldest due event. Only the first queued event per
-// endpoint and target qualifies, so a resolve can't overtake its trigger
-// while that's being retried or sent by another worker.
+// endpoint or region and target qualifies, so a resolve can't overtake its
+// trigger while that's being retried or sent by another worker.
 const claimQuery = `
 SELECT id, target, event, attempts FROM notifications n
 WHERE next_attempt_at <= $1
   AND NOT EXISTS (
     SELECT 1 FROM notifications o
     WHERE o.endpoint_id = n.endpoint_id AND o.target = n.target AND o.id < n.id)
+  AND (n.region IS NULL OR NOT EXISTS (
+    SELECT 1 FROM notifications o
+    WHERE o.region = n.region AND o.target = n.target AND o.id < n.id))
 ORDER BY id LIMIT 1
 FOR UPDATE SKIP LOCKED`
 
@@ -231,7 +256,7 @@ func (d *Dispatcher) sendNext(ctx context.Context) (bool, error) {
 		return true, tx.Commit()
 	}
 
-	l := log.With().Str("target", key).Str("kind", string(ev.Kind)).Str("endpoint", ev.EndpointKey).Logger()
+	l := log.With().Str("target", key).Str("kind", string(ev.Kind)).Str("endpoint", ev.EndpointKey).Str("region", ev.Region).Logger()
 	t, scope, guard, err := d.target(ctx, key)
 	if err != nil {
 		return false, err
@@ -269,7 +294,7 @@ func (d *Dispatcher) sendNext(ctx context.Context) (bool, error) {
 		l.Warn().Err(sendErr).Int("attempt", attempts).Dur("retryIn", wait).Msg("notification failed")
 		_, err = tx.ExecContext(ctx,
 			`UPDATE notifications SET attempts = $2, next_attempt_at = $3, last_error = $4 WHERE id = $1`,
-			id, attempts, time.Now().Add(wait), truncate(sendErr.Error(), 1000))
+			id, attempts, time.Now().Add(wait), db.Text(sendErr.Error(), 1000))
 	}
 	if err != nil {
 		return false, err
@@ -331,11 +356,4 @@ func (d *Dispatcher) notifierFor(t config.AlertTarget, guard *netguard.Guard) (N
 		return &email{smtp: *d.smtp, to: t.To}, nil
 	}
 	return nil, fmt.Errorf("unknown alert target type %q", t.Type)
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }

@@ -6,12 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 
 	"connectrpc.com/connect"
 	"entgo.io/ent/dialect/sql"
 
 	"github.com/ArnoldVanN/argus/apps/server/ent"
 	"github.com/ArnoldVanN/argus/apps/server/ent/alerttarget"
+	"github.com/ArnoldVanN/argus/apps/server/ent/endpoint"
+	"github.com/ArnoldVanN/argus/apps/server/ent/predicate"
 	"github.com/ArnoldVanN/argus/apps/server/internal/config"
 	"github.com/ArnoldVanN/argus/apps/server/internal/gitops"
 	"github.com/ArnoldVanN/argus/apps/server/internal/secrets"
@@ -78,22 +81,75 @@ func (s *Service) DeleteAlertTarget(ctx context.Context, req *connect.Request[ad
 	on, key := req.Msg.Site, req.Msg.Key
 	ref := config.Ref(on, key)
 	if req.Msg.Propose {
+		// The repository's file is validated without what the admin API created.
+		uses, err := s.targetUses(ctx, s.DB.Ent, ref, endpoint.SourceEQ(endpoint.SourceAPI))
+		if err != nil {
+			return nil, err
+		}
+		if err := checkUnused("alert target", ref, uses); err != nil {
+			return nil, err
+		}
 		if pr, ok, err := s.proposeDelete(ctx, config.KindAlertTarget, ref); err != nil || ok {
 			return connect.NewResponse(&adminv1.DeleteAlertTargetResponse{ProposedIn: pr}), err
 		}
 	}
-	n, err := s.DB.Ent.AlertTarget.Delete().
-		Where(alerttarget.Site(on), alerttarget.Key(key), alerttarget.SourceEQ(alerttarget.SourceAPI)).
-		Exec(ctx)
+	err := s.tx(ctx, func(tx *ent.Tx) error {
+		// Before looking for uses, since it waits for the saves that are adding one.
+		n, err := tx.AlertTarget.Delete().
+			Where(alerttarget.Site(on), alerttarget.Key(key), alerttarget.SourceEQ(alerttarget.SourceAPI)).
+			Exec(ctx)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return s.checkNotConfig(ctx, s.DB.Ent.AlertTarget.Query().Where(alerttarget.Site(on), alerttarget.Key(key)).Exist, "alert target", ref)
+		}
+		uses, err := s.targetUses(ctx, tx.Client(), ref)
+		if err != nil {
+			return err
+		}
+		return checkUnused("alert target", ref, uses)
+	})
 	if err != nil {
 		return nil, err
 	}
-	if n == 0 {
-		if err := s.checkNotConfig(ctx, s.DB.Ent.AlertTarget.Query().Where(alerttarget.Site(on), alerttarget.Key(key)).Exist, "alert target", ref); err != nil {
-			return nil, err
+	return connect.NewResponse(&adminv1.DeleteAlertTargetResponse{}), nil
+}
+
+// targetUses names the endpoints that match, the check templates and the
+// regions that send alerts to the target.
+func (s *Service) targetUses(ctx context.Context, c *ent.Client, ref string, endpoints ...predicate.Endpoint) ([]string, error) {
+	uses, err := checkUses(ctx, c, func(e config.Endpoint) bool {
+		return slices.ContainsFunc(e.Alerts, func(a config.Alert) bool { return a.Target == ref })
+	}, endpoints...)
+	if err != nil {
+		return nil, err
+	}
+	all, err := s.Regions.All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range all {
+		if slices.Contains(r.AlertTargets, ref) {
+			uses = append(uses, "region "+r.Key)
 		}
 	}
-	return connect.NewResponse(&adminv1.DeleteAlertTargetResponse{}), nil
+	return uses, nil
+}
+
+// lockTargets keeps the alert targets from being deleted until tx ends.
+func lockTargets(ctx context.Context, tx *ent.Tx, refs []string) error {
+	for _, ref := range refs {
+		on, key := config.ParseRef(ref)
+		q := tx.AlertTarget.Query().Where(alerttarget.Site(on), alerttarget.Key(key))
+		q.Modify(func(sel *sql.Selector) { sel.ForShare() })
+		if _, err := q.Only(ctx); ent.IsNotFound(err) {
+			return invalid([]error{fmt.Errorf("unknown alert target %q", ref)})
+		} else if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Service) ListAlertTargets(ctx context.Context, _ *connect.Request[adminv1.ListAlertTargetsRequest]) (*connect.Response[adminv1.ListAlertTargetsResponse], error) {

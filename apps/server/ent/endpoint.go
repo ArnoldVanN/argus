@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -34,6 +35,8 @@ type Endpoint struct {
 	ResumedAt *time.Time `json:"resumed_at,omitempty"`
 	// JSON-encoded config.Endpoint
 	Spec []byte `json:"spec,omitempty"`
+	// The regions in spec that check it, so a region's workers can find their endpoints without reading every spec.
+	Regions []string `json:"regions,omitempty"`
 	// Key of the site that defines it, empty at the top level.
 	Site string `json:"site,omitempty"`
 	// What owns the row: config sync only touches config rows, the write API only api rows.
@@ -117,7 +120,7 @@ func (*Endpoint) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case endpoint.FieldSpec:
+		case endpoint.FieldSpec, endpoint.FieldRegions:
 			values[i] = new([]byte)
 		case endpoint.FieldEnabled, endpoint.FieldPaused:
 			values[i] = new(sql.NullBool)
@@ -196,6 +199,14 @@ func (_m *Endpoint) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field spec", values[i])
 			} else if value != nil {
 				_m.Spec = *value
+			}
+		case endpoint.FieldRegions:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field regions", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Regions); err != nil {
+					return fmt.Errorf("unmarshal field regions: %w", err)
+				}
 			}
 		case endpoint.FieldSite:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -307,6 +318,9 @@ func (_m *Endpoint) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("spec=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Spec))
+	builder.WriteString(", ")
+	builder.WriteString("regions=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Regions))
 	builder.WriteString(", ")
 	builder.WriteString("site=")
 	builder.WriteString(_m.Site)

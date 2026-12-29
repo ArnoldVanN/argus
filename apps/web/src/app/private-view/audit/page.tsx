@@ -34,6 +34,8 @@ const KIND_LABELS: Record<string, string> = {
   maintenance_window: "maintenance window",
   check_template: "check template",
   secret: "secret",
+  region: "region",
+  region_token: "region token",
   incident: "incident",
   status_update: "status update",
   subscriber: "subscriber",

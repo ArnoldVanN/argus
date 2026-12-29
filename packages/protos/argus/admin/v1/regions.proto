@@ -1,0 +1,133 @@
+syntax = "proto3";
+
+package argus.admin.v1;
+
+import "argus/admin/v1/items.proto";
+import "argus/admin/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+// Manages the regions that `argus agent` checks endpoints from, and the
+// tokens its agents authenticate with. Served on the private port next to
+// AdminService, with the same access, except that a signed-in user needs the
+// admin role to create a token.
+service RegionService {
+  // The regions besides home, by key.
+  rpc ListRegions(ListRegionsRequest) returns (ListRegionsResponse);
+  // Idempotent, and replaces the region's settings. FAILED_PRECONDITION for a
+  // region declared in the config file.
+  rpc PutRegion(PutRegionRequest) returns (PutRegionResponse) {
+    option (audit) = {
+      kind: "region"
+      key: "key"
+    };
+  }
+  // Also revokes the region's tokens. FAILED_PRECONDITION while an endpoint,
+  // check template or GitOps repository's file uses the region, and for one
+  // declared in the config file.
+  rpc DeleteRegion(DeleteRegionRequest) returns (DeleteRegionResponse) {
+    option (audit) = {
+      kind: "region"
+      key: "key"
+    };
+  }
+  // Issues a token for a region, also for one declared in the config file. A
+  // region can have several, so one can be replaced without downtime.
+  rpc CreateRegionToken(CreateRegionTokenRequest) returns (CreateRegionTokenResponse) {
+    option (audit) = {
+      kind: "region_token"
+      key_from_response: "token.id"
+    };
+  }
+  // Revokes a token. Agents that use it exit at their next sync, within 5
+  // seconds.
+  rpc DeleteRegionToken(DeleteRegionTokenRequest) returns (DeleteRegionTokenResponse) {
+    option (audit) = {
+      kind: "region_token"
+      key: "id"
+    };
+  }
+}
+
+message Region {
+  string key = 1;
+  Source source = 2;
+  // Whether the config file also has a token for the region.
+  bool config_token = 3;
+  // Oldest first.
+  repeated RegionToken tokens = 4;
+  // The agents that are checking from the region now. Without any, nothing
+  // checks its endpoints from there.
+  repeated RegionAgent agents = 5;
+  // Keys of the alert targets that get a message when the region has had no
+  // agent for 2 minutes or its agents couldn't check some of its endpoints for 5
+  // minutes, and when that's over.
+  repeated string alert_targets = 6;
+}
+
+message RegionToken {
+  int64 id = 1;
+  string name = 2;
+  // The start of the token, to recognize it by.
+  string prefix = 3;
+  google.protobuf.Timestamp created_at = 4;
+  // Accurate to a minute, unset for a token that was never used.
+  google.protobuf.Timestamp last_used_at = 5;
+}
+
+message RegionAgent {
+  string hostname = 1;
+  // The Argus version it runs.
+  string version = 2;
+  google.protobuf.Timestamp started_at = 3;
+  // The endpoints it was assigned but can't check, up to 100. Usually they use
+  // a setting that its version doesn't have.
+  repeated UncheckedEndpoint unchecked = 4;
+}
+
+message UncheckedEndpoint {
+  // The endpoint's ref: its key at the top level, site/key on a site.
+  string endpoint = 1;
+  string reason = 2;
+}
+
+message ListRegionsRequest {}
+
+message ListRegionsResponse {
+  repeated Region regions = 1;
+}
+
+message PutRegionRequest {
+  // Lowercase letters, digits, - and _. Endpoints name it in their regions.
+  string key = 1;
+  // Fail with ALREADY_EXISTS when the region exists.
+  bool create_only = 2;
+  // Keys of alert targets without a site.
+  repeated string alert_targets = 3;
+}
+
+message PutRegionResponse {}
+
+message DeleteRegionRequest {
+  string key = 1;
+}
+
+message DeleteRegionResponse {}
+
+message CreateRegionTokenRequest {
+  string region = 1;
+  // Tells the region's tokens apart, at most 80 characters.
+  string name = 2;
+}
+
+message CreateRegionTokenResponse {
+  RegionToken token = 1;
+  // The token itself, ARGUS_AGENT_TOKEN of the agents. Argus only stores its
+  // hash, so it can't be read back.
+  string secret = 2;
+}
+
+message DeleteRegionTokenRequest {
+  int64 id = 1;
+}
+
+message DeleteRegionTokenResponse {}

@@ -266,17 +266,10 @@ func (s *Sender) sendNext(ctx context.Context) (bool, error) {
 		l.Warn().Err(sendErr).Int("attempt", attempts).Dur("retryIn", wait).Msg("subscriber email failed")
 		_, err = tx.ExecContext(ctx,
 			`UPDATE subscriber_messages SET attempts = $2, next_attempt_at = $3, last_error = $4 WHERE id = $1`,
-			id, attempts, time.Now().Add(wait), truncate(sendErr.Error(), 1000))
+			id, attempts, time.Now().Add(wait), db.Text(sendErr.Error(), 1000))
 	}
 	if err != nil {
 		return false, err
 	}
 	return !unreachable, tx.Commit()
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }

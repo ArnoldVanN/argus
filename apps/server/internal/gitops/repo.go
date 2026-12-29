@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"entgo.io/ent/dialect/sql"
 	"github.com/rs/zerolog/log"
 
 	"github.com/ArnoldVanN/argus/apps/server/ent"
@@ -25,11 +26,15 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/internal/netguard"
 	"github.com/ArnoldVanN/argus/apps/server/internal/secrets"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/db"
+	"github.com/ArnoldVanN/argus/apps/server/internal/store/regions"
 )
 
 // Deployment is the source key of the repository under gitops in the config
 // file.
 const Deployment = config.SourceDeployment
+
+// maxError bounds the stored reason a file isn't applied, in bytes.
+const maxError = 10_000
 
 // Content is a source's file.
 type Content struct {
@@ -40,7 +45,8 @@ type Content struct {
 // Effective parses argus's config files together with the sources' files,
 // marking each definition from a source with its key. Items can be on
 // apiSites, the sites the admin API created, which a site's repository can
-// belong to.
+// belong to. The sources' endpoints can have regions that don't exist, since
+// removing a region from the config must not stop everything a source defines.
 func Effective(local []config.File, apiSites []string, sources ...Content) (*config.Config, error) {
 	files := append([]config.File(nil), local...)
 	origin := map[string]string{}
@@ -161,7 +167,7 @@ func Build(ctx context.Context, d *db.DB, cfg *config.Config) (*config.Config, e
 		eff, err := Effective(cfg.Files, apiKeys, append(slices.Clone(sources), Content{key, row.Content})...)
 		if err != nil {
 			log.Error().Err(err).Str("source", key).Msg("gitops file doesn't fit the config, syncing without it")
-			return d.Ent.GitSource.UpdateOne(row).SetError(err.Error()).Exec(ctx)
+			return d.Ent.GitSource.UpdateOne(row).SetError(db.Text(err.Error(), maxError)).Exec(ctx)
 		}
 		// An error from a change that has been undone since. While the
 		// head isn't the applied content, the error is the head's.
@@ -551,6 +557,14 @@ func (r *Repo) Pull(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	tx, err := r.rs.db.Ent.Tx(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	if err := lockRegions(ctx, tx); err != nil {
+		return false, err
+	}
 	var invalid string
 	if !found && row != nil && !moved && len(row.Content) > 0 {
 		// Applying a missing file would remove everything it defined, so a
@@ -560,9 +574,9 @@ func (r *Repo) Pull(ctx context.Context) (bool, error) {
 		invalid = err.Error()
 		log.Warn().Err(err).Str("commit", head).Msg("gitops file at the branch's head is invalid, keeping the last valid one")
 	}
-	up := r.rs.db.Ent.GitSource.Create().
+	up := tx.GitSource.Create().
 		SetKey(r.key).SetRepo(r.cfg.Repo).SetPath(r.cfg.Path).SetBranch(r.cfg.Branch).
-		SetCommit(head).SetError(invalid).SetCheckedAt(now)
+		SetCommit(head).SetError(db.Text(invalid, maxError)).SetCheckedAt(now)
 	changed := false
 	if invalid == "" {
 		var prev []byte
@@ -577,6 +591,9 @@ func (r *Repo) Pull(ctx context.Context) (bool, error) {
 		changed = true
 	}
 	if err := up.OnConflictColumns(gitsource.FieldKey).UpdateNewValues().Exec(ctx); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
 		return false, err
 	}
 	if changed {
@@ -689,7 +706,8 @@ func (r *Repo) Read(ctx context.Context) (*Doc, error) {
 // site's file is checked with the applied files of the deployment's
 // repository, which may define the site, and of the other sites. A key one
 // of those already defines would otherwise pass here and make config sync
-// leave out whichever of the two files comes later. ${VAR} isn't expanded in a repository's file,
+// leave out whichever of the two files comes later. The regions of the file's
+// endpoints must exist. ${VAR} isn't expanded in a repository's file,
 // since anyone who can write to it could send argus's environment out in a
 // URL.
 func (r *Repo) Validate(ctx context.Context, data []byte) error {
@@ -707,8 +725,18 @@ func (r *Repo) Validate(ctx context.Context, data []byte) error {
 			return err
 		}
 	}
-	if _, err := Effective(r.rs.local, apiKeys, append(sources, Content{r.key, data})...); err != nil {
+	if cfg, err := Effective(r.rs.local, apiKeys, append(sources, Content{r.key, data})...); err != nil {
 		errs = append(errs, err)
+	} else {
+		known, err := regions.New(r.rs.db, cfg.Regions).Keys(ctx)
+		if err != nil {
+			return err
+		}
+		for _, e := range cfg.Endpoints {
+			if ref := config.Ref(e.Site, e.Key); cfg.OriginOf(config.KindEndpoint, ref) == r.key {
+				errs = append(errs, e.UnknownRegions("endpoint "+ref, known)...)
+			}
+		}
 	}
 	if err := r.rs.secrets.Missing(ctx, r.site, string(data)); err != nil {
 		errs = append(errs, err)
@@ -808,6 +836,44 @@ func (rs *Repos) SiteUsed(ctx context.Context, site string) ([]string, error) {
 		add(config.KindSite, "", s.Key, refs...)
 	}
 	return out, nil
+}
+
+// RegionEndpoints returns the endpoints checked from the region in the files
+// that config sync applies, by ref.
+func (rs *Repos) RegionEndpoints(ctx context.Context, key string) ([]string, error) {
+	repos, err := rs.All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, r := range repos {
+		row, err := r.row(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if row == nil || !sameSource(row, &r.cfg) {
+			continue
+		}
+		doc, err := r.decode(row.Content)
+		if err != nil {
+			// Config sync omits the file too, and logs why.
+			continue
+		}
+		for _, ref := range doc.Refs()[config.KindEndpoint] {
+			if e := doc.Endpoint(ref); e != nil && slices.Contains(e.Regions, key) {
+				out = append(out, ref)
+			}
+		}
+	}
+	return out, nil
+}
+
+// lockRegions keeps the admin API's regions from being deleted until tx ends.
+func lockRegions(ctx context.Context, tx *ent.Tx) error {
+	q := tx.Region.Query()
+	q.Modify(func(s *sql.Selector) { s.ForShare() })
+	_, err := q.All(ctx)
+	return err
 }
 
 // Clash reports a repository other than site's that has g's file or pull

@@ -190,6 +190,7 @@
   .argus-overall[data-state="outage"] {
     @apply bg-down;
   }
+  .argus-overall[data-state="unknown"],
   .argus-overall[data-state="paused"] {
     @apply bg-unknown;
   }

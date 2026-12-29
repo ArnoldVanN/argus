@@ -293,3 +293,34 @@ func TestRecordRegions(t *testing.T) {
 		t.Errorf("rollups count %d checks in %d regions, want 18 in 3", checks, regions)
 	}
 }
+
+// A check's error and failed conditions can quote bytes from a response that
+// Postgres refuses to store.
+func TestRecordOutsideText(t *testing.T) {
+	d := testdb.New(t)
+	ctx := context.Background()
+	cfg, err := config.Parse([]byte(`
+alertTargets: [{ key: hook, type: webhook, url: "https://hook.test" }]
+endpoints: [{ key: a, url: "https://a.test", conditions: ["[STATUS] == 200"], alerts: [{ target: hook, failureThreshold: 1 }] }]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := jobs.SyncConfig(ctx, d, cfg, 0, "test"); err != nil {
+		t.Fatal(err)
+	}
+	id := d.Ent.Endpoint.Query().OnlyIDX(ctx)
+	out := checker.Outcome{CheckedAt: time.Now(), Error: "bad \xff\x00 bytes", Failed: []string{"[BODY] (\xff\x00) == ok"}}
+	if _, err := (&Recorder{DB: d}).Record(ctx, id, &cfg.Endpoints[0], config.HomeRegion, 1, out); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := d.Ent.Result.Query().OnlyX(ctx).Error, "bad \uFFFD\uFFFD bytes"; got != want {
+		t.Errorf("stored error = %q, want %q", got, want)
+	}
+	if n := d.Ent.Notification.Query().CountX(ctx); n != 1 {
+		t.Errorf("%d alerts are queued, want 1", n)
+	}
+	if out.Failed[0] != "[BODY] (\xff\x00) == ok" {
+		t.Error("recording changed the caller's outcome")
+	}
+}

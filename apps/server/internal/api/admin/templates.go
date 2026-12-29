@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -71,11 +72,15 @@ func (s *Service) PutCheckTemplate(ctx context.Context, req *connect.Request[adm
 			check.DNS = &q
 		}
 		errs = append(errs, check.Validate("template")...)
+		unknown, err := s.unknownRegions(ctx, "template", &check)
+		if err != nil {
+			return nil, err
+		}
 		missing, err := s.checkTargets(ctx, &e)
 		if err != nil {
 			return nil, err
 		}
-		errs = append(errs, missing...)
+		errs = slices.Concat(errs, unknown, missing)
 	}
 	if len(errs) > 0 {
 		return nil, invalid(errs)
@@ -85,16 +90,17 @@ func (s *Service) PutCheckTemplate(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, err
 	}
-	create := s.DB.Ent.CheckTemplate.Create().
-		SetKey(in.Key).
-		SetName(name).
-		SetDescription(strings.TrimSpace(in.Description)).
-		SetSpec(spec)
-	if req.Msg.CreateOnly {
-		err = created(create.Exec(ctx), "a template", in.Key)
-	} else {
-		err = create.OnConflict(sql.ConflictColumns(checktemplate.FieldKey), sql.ResolveWithNewValues()).Exec(ctx)
-	}
+	err = s.saveEndpoint(ctx, &e, func(tx *ent.Tx) error {
+		create := tx.CheckTemplate.Create().
+			SetKey(in.Key).
+			SetName(name).
+			SetDescription(strings.TrimSpace(in.Description)).
+			SetSpec(spec)
+		if req.Msg.CreateOnly {
+			return created(create.Exec(ctx), "a template", in.Key)
+		}
+		return create.OnConflict(sql.ConflictColumns(checktemplate.FieldKey), sql.ResolveWithNewValues()).Exec(ctx)
+	})
 	if err != nil {
 		return nil, err
 	}

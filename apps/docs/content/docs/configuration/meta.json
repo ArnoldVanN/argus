@@ -3,6 +3,7 @@
   "pages": [
     "index",
     "endpoints",
+    "regions",
     "dashboards",
     "alerting",
     "maintenance",

@@ -16,7 +16,10 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/ent/incident"
 	"github.com/ArnoldVanN/argus/apps/server/ent/maintenancewindow"
 	"github.com/ArnoldVanN/argus/apps/server/ent/notification"
+	"github.com/ArnoldVanN/argus/apps/server/ent/region"
+	"github.com/ArnoldVanN/argus/apps/server/ent/regionconnection"
 	"github.com/ArnoldVanN/argus/apps/server/ent/regionstate"
+	"github.com/ArnoldVanN/argus/apps/server/ent/regiontoken"
 	"github.com/ArnoldVanN/argus/apps/server/ent/replica"
 	"github.com/ArnoldVanN/argus/apps/server/ent/result"
 	"github.com/ArnoldVanN/argus/apps/server/ent/rollup"
@@ -28,6 +31,7 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/ent/subscriber"
 	"github.com/ArnoldVanN/argus/apps/server/ent/subscribermessage"
 	"github.com/ArnoldVanN/argus/apps/server/ent/user"
+	"github.com/ArnoldVanN/argus/apps/server/ent/worker"
 )
 
 // The init function reads all schema descriptors with runtime code
@@ -154,16 +158,20 @@ func init() {
 	endpointDescPaused := endpointFields[5].Descriptor()
 	// endpoint.DefaultPaused holds the default value on creation for the paused field.
 	endpoint.DefaultPaused = endpointDescPaused.Default.(bool)
+	// endpointDescRegions is the schema descriptor for regions field.
+	endpointDescRegions := endpointFields[8].Descriptor()
+	// endpoint.DefaultRegions holds the default value on creation for the regions field.
+	endpoint.DefaultRegions = endpointDescRegions.Default.([]string)
 	// endpointDescSite is the schema descriptor for site field.
-	endpointDescSite := endpointFields[8].Descriptor()
+	endpointDescSite := endpointFields[9].Descriptor()
 	// endpoint.DefaultSite holds the default value on creation for the site field.
 	endpoint.DefaultSite = endpointDescSite.Default.(string)
 	// endpointDescOrigin is the schema descriptor for origin field.
-	endpointDescOrigin := endpointFields[10].Descriptor()
+	endpointDescOrigin := endpointFields[11].Descriptor()
 	// endpoint.DefaultOrigin holds the default value on creation for the origin field.
 	endpoint.DefaultOrigin = endpointDescOrigin.Default.(string)
 	// endpointDescUpdatedAt is the schema descriptor for updated_at field.
-	endpointDescUpdatedAt := endpointFields[11].Descriptor()
+	endpointDescUpdatedAt := endpointFields[12].Descriptor()
 	// endpoint.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	endpoint.DefaultUpdatedAt = endpointDescUpdatedAt.Default.(func() time.Time)
 	// endpoint.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -249,21 +257,45 @@ func init() {
 	notificationFields := schema.Notification{}.Fields()
 	_ = notificationFields
 	// notificationDescAttempts is the schema descriptor for attempts field.
-	notificationDescAttempts := notificationFields[4].Descriptor()
+	notificationDescAttempts := notificationFields[5].Descriptor()
 	// notification.DefaultAttempts holds the default value on creation for the attempts field.
 	notification.DefaultAttempts = notificationDescAttempts.Default.(int)
 	// notificationDescNextAttemptAt is the schema descriptor for next_attempt_at field.
-	notificationDescNextAttemptAt := notificationFields[5].Descriptor()
+	notificationDescNextAttemptAt := notificationFields[6].Descriptor()
 	// notification.DefaultNextAttemptAt holds the default value on creation for the next_attempt_at field.
 	notification.DefaultNextAttemptAt = notificationDescNextAttemptAt.Default.(func() time.Time)
 	// notificationDescLastError is the schema descriptor for last_error field.
-	notificationDescLastError := notificationFields[6].Descriptor()
+	notificationDescLastError := notificationFields[7].Descriptor()
 	// notification.DefaultLastError holds the default value on creation for the last_error field.
 	notification.DefaultLastError = notificationDescLastError.Default.(string)
 	// notificationDescCreatedAt is the schema descriptor for created_at field.
-	notificationDescCreatedAt := notificationFields[7].Descriptor()
+	notificationDescCreatedAt := notificationFields[8].Descriptor()
 	// notification.DefaultCreatedAt holds the default value on creation for the created_at field.
 	notification.DefaultCreatedAt = notificationDescCreatedAt.Default.(func() time.Time)
+	regionFields := schema.Region{}.Fields()
+	_ = regionFields
+	// regionDescKey is the schema descriptor for key field.
+	regionDescKey := regionFields[0].Descriptor()
+	// region.KeyValidator is a validator for the "key" field. It is called by the builders before save.
+	region.KeyValidator = regionDescKey.Validators[0].(func(string) error)
+	// regionDescCreatedAt is the schema descriptor for created_at field.
+	regionDescCreatedAt := regionFields[2].Descriptor()
+	// region.DefaultCreatedAt holds the default value on creation for the created_at field.
+	region.DefaultCreatedAt = regionDescCreatedAt.Default.(func() time.Time)
+	regionconnectionFields := schema.RegionConnection{}.Fields()
+	_ = regionconnectionFields
+	// regionconnectionDescRegion is the schema descriptor for region field.
+	regionconnectionDescRegion := regionconnectionFields[0].Descriptor()
+	// regionconnection.RegionValidator is a validator for the "region" field. It is called by the builders before save.
+	regionconnection.RegionValidator = regionconnectionDescRegion.Validators[0].(func(string) error)
+	// regionconnectionDescLost is the schema descriptor for lost field.
+	regionconnectionDescLost := regionconnectionFields[2].Descriptor()
+	// regionconnection.DefaultLost holds the default value on creation for the lost field.
+	regionconnection.DefaultLost = regionconnectionDescLost.Default.(bool)
+	// regionconnectionDescDegraded is the schema descriptor for degraded field.
+	regionconnectionDescDegraded := regionconnectionFields[4].Descriptor()
+	// regionconnection.DefaultDegraded holds the default value on creation for the degraded field.
+	regionconnection.DefaultDegraded = regionconnectionDescDegraded.Default.(bool)
 	regionstateFields := schema.RegionState{}.Fields()
 	_ = regionstateFields
 	// regionstateDescRegion is the schema descriptor for region field.
@@ -298,6 +330,28 @@ func init() {
 	regionstateDescMaintenance := regionstateFields[12].Descriptor()
 	// regionstate.DefaultMaintenance holds the default value on creation for the maintenance field.
 	regionstate.DefaultMaintenance = regionstateDescMaintenance.Default.(bool)
+	regiontokenFields := schema.RegionToken{}.Fields()
+	_ = regiontokenFields
+	// regiontokenDescRegion is the schema descriptor for region field.
+	regiontokenDescRegion := regiontokenFields[0].Descriptor()
+	// regiontoken.RegionValidator is a validator for the "region" field. It is called by the builders before save.
+	regiontoken.RegionValidator = regiontokenDescRegion.Validators[0].(func(string) error)
+	// regiontokenDescName is the schema descriptor for name field.
+	regiontokenDescName := regiontokenFields[1].Descriptor()
+	// regiontoken.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	regiontoken.NameValidator = regiontokenDescName.Validators[0].(func(string) error)
+	// regiontokenDescPrefix is the schema descriptor for prefix field.
+	regiontokenDescPrefix := regiontokenFields[2].Descriptor()
+	// regiontoken.PrefixValidator is a validator for the "prefix" field. It is called by the builders before save.
+	regiontoken.PrefixValidator = regiontokenDescPrefix.Validators[0].(func(string) error)
+	// regiontokenDescHash is the schema descriptor for hash field.
+	regiontokenDescHash := regiontokenFields[3].Descriptor()
+	// regiontoken.HashValidator is a validator for the "hash" field. It is called by the builders before save.
+	regiontoken.HashValidator = regiontokenDescHash.Validators[0].(func(string) error)
+	// regiontokenDescCreatedAt is the schema descriptor for created_at field.
+	regiontokenDescCreatedAt := regiontokenFields[4].Descriptor()
+	// regiontoken.DefaultCreatedAt holds the default value on creation for the created_at field.
+	regiontoken.DefaultCreatedAt = regiontokenDescCreatedAt.Default.(func() time.Time)
 	replicaFields := schema.Replica{}.Fields()
 	_ = replicaFields
 	// replicaDescKeyID is the schema descriptor for key_id field.
@@ -484,4 +538,14 @@ func init() {
 	userDescID := userFields[0].Descriptor()
 	// user.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	user.IDValidator = userDescID.Validators[0].(func(string) error)
+	workerFields := schema.Worker{}.Fields()
+	_ = workerFields
+	// workerDescRegion is the schema descriptor for region field.
+	workerDescRegion := workerFields[2].Descriptor()
+	// worker.DefaultRegion holds the default value on creation for the region field.
+	worker.DefaultRegion = workerDescRegion.Default.(string)
+	// workerDescVersion is the schema descriptor for version field.
+	workerDescVersion := workerFields[3].Descriptor()
+	// worker.DefaultVersion holds the default value on creation for the version field.
+	worker.DefaultVersion = workerDescVersion.Default.(string)
 }

@@ -22,8 +22,8 @@ export function DeleteTarget({
       <input type="hidden" name="key" value={targetKey} />
       {propose && <input type="hidden" name="propose" value="true" />}
       <p className="text-sm text-muted-foreground">
-        Deleting drops the alerts of endpoints that name this target, including alerts already queued. Change their
-        alerts first to send them elsewhere.
+        Argus refuses while an endpoint, check template or region sends alerts to this target. Alerts already queued for
+        it are dropped.
       </p>
       {propose && (
         <p className="text-sm text-muted-foreground">

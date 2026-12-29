@@ -28,6 +28,9 @@ func (Endpoint) Fields() []ent.Field {
 		field.Time("resumed_at").Optional().Nillable().
 			Comment("When it was last unpaused or re-enabled. Push endpoints count missed pings from here."),
 		field.Bytes("spec").Comment("JSON-encoded config.Endpoint"),
+		field.Strings("regions").Default([]string{"home"}).
+			Annotations(entsql.Default(`["home"]`)).
+			Comment("The regions in spec that check it, so a region's workers can find their endpoints without reading every spec."),
 		field.String("site").Default("").
 			Comment("Key of the site that defines it, empty at the top level."),
 		field.Enum("source").Values("config", "api").Default("config").

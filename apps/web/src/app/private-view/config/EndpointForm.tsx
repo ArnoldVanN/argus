@@ -417,7 +417,12 @@ function Alerts({ targets }: { targets: TargetOption[] }) {
       </p>
       {fields.map((f, i) => (
         <div key={f.id} className="grid gap-4 rounded-lg border p-4 sm:col-span-2 sm:grid-cols-2">
-          <SelectField name={`alerts.${i}.target`} label="Send to" options={options} />
+          <SelectField
+            name={`alerts.${i}.target`}
+            label="Send to"
+            options={options}
+            missing="No alert is sent to this target. It was removed, or belongs to another site."
+          />
           <TextField name={`alerts.${i}.description`} label="Description" optional />
           <TextField
             name={`alerts.${i}.failureThreshold`}

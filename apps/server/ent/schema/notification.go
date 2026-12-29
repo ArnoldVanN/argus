@@ -20,7 +20,9 @@ type Notification struct {
 func (Notification) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int64("id"),
-		field.Int("endpoint_id"),
+		field.Int("endpoint_id").Optional().Nillable(),
+		field.String("region").Optional().Nillable().
+			Comment("Set instead of endpoint_id for an alert about a region."),
 		field.String("target").Comment("Canonical ref of the alert target to send to: its key, or site/key for a site's."),
 		field.JSON("event", json.RawMessage{}),
 		field.Int("attempts").Default(0),
@@ -32,7 +34,7 @@ func (Notification) Fields() []ent.Field {
 
 func (Notification) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.From("endpoint", Endpoint.Type).Ref("notifications").Field("endpoint_id").Unique().Required(),
+		edge.From("endpoint", Endpoint.Type).Ref("notifications").Field("endpoint_id").Unique(),
 	}
 }
 

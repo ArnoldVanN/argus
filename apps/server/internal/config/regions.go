@@ -12,11 +12,83 @@ const HomeRegion = "home"
 // AllRegions is the region of rollups that cover the endpoint as a whole.
 const AllRegions = ""
 
-// regions are those with a checker. An endpoint in any other region would
-// silently never be checked.
-var regions = []string{HomeRegion}
-
 const defaultQuorum = 2
+
+// MinRegionToken keeps region tokens out of guessing range.
+const MinRegionToken = 32
+
+// Region is a place other than HomeRegion that endpoints are checked from, by
+// agents that authenticate with Token or one that argus issued.
+type Region struct {
+	Key   string `yaml:"key,omitempty"`
+	Token string `yaml:"token,omitempty"`
+	// Keys of the alert targets that its alerts are sent to.
+	AlertTargets []string `yaml:"alertTargets,omitempty"`
+}
+
+func (c *Config) validateRegions() []error {
+	var errs []error
+	keys, tokens := map[string]bool{HomeRegion: true}, map[string]bool{}
+	for i, r := range c.Regions {
+		where := fmt.Sprintf("regions[%d]", i)
+		if !ValidKey(r.Key) {
+			errs = append(errs, fmt.Errorf("%s: key must match %s", where, keyPattern))
+		} else {
+			where += fmt.Sprintf(" (%s)", r.Key)
+		}
+		switch {
+		case r.Key == HomeRegion:
+			errs = append(errs, fmt.Errorf("%s: %q is the region of the argus workers", where, HomeRegion))
+		case keys[r.Key]:
+			errs = append(errs, fmt.Errorf("%s: duplicate key", where))
+		}
+		keys[r.Key] = true
+		for _, key := range r.AlertTargets {
+			if !slices.ContainsFunc(c.AlertTargets, func(t AlertTarget) bool { return t.Key == key && t.Site == "" }) {
+				errs = append(errs, fmt.Errorf("%s: %w", where, UnknownRegionTarget(key)))
+			}
+		}
+		switch {
+		case r.Token == "":
+			continue
+		case HasSecretRef(r.Token):
+			errs = append(errs, fmt.Errorf("%s: token can't reference a stored secret. Reference an environment variable as ${NAME} instead", where))
+		case len(r.Token) < MinRegionToken:
+			errs = append(errs, fmt.Errorf("%s: token must have at least %d characters. Generate one with `openssl rand -hex 32`", where, MinRegionToken))
+		case tokens[r.Token]:
+			errs = append(errs, fmt.Errorf("%s: token is also another region's", where))
+		}
+		tokens[r.Token] = true
+	}
+	return errs
+}
+
+// UnknownRegionTarget is the error for a region whose alert target key isn't
+// one it can use.
+func UnknownRegionTarget(key string) error {
+	return fmt.Errorf("unknown alert target %q. A region can only use targets without a site", key)
+}
+
+func (c *Config) regionKeys() []string {
+	var keys []string
+	for _, r := range c.Regions {
+		keys = append(keys, r.Key)
+	}
+	return keys
+}
+
+// UnknownRegions returns an error for each region of e that is neither
+// HomeRegion nor in regions. No agent checks e from there.
+func (e *Endpoint) UnknownRegions(where string, regions []string) []error {
+	known := append([]string{HomeRegion}, regions...)
+	var errs []error
+	for _, r := range e.Regions {
+		if !slices.Contains(known, r) {
+			errs = append(errs, fmt.Errorf("%s: unknown region %q, must be one of: %s", where, r, strings.Join(known, ", ")))
+		}
+	}
+	return errs
+}
 
 // CheckRegions returns the regions that check e.
 func (e *Endpoint) CheckRegions() []string {
@@ -41,9 +113,6 @@ func (e Endpoint) validateRegions(where string) []error {
 	var errs []error
 	seen := map[string]bool{}
 	for _, r := range e.Regions {
-		if !slices.Contains(regions, r) {
-			errs = append(errs, fmt.Errorf("%s: unknown region %q, must be one of: %s", where, r, strings.Join(regions, ", ")))
-		}
 		if seen[r] {
 			errs = append(errs, fmt.Errorf("%s: duplicate region %q", where, r))
 		}

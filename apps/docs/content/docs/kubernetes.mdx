@@ -111,6 +111,27 @@ They start on their own once it does.
   [backups](https://cloudnative-pg.io/documentation/current/backup/) before relying on it.
 </Callout>
 
+### Region tokens
+
+Regions created in the config editor or through the admin API need no chart
+values. The tokens of [regions in the config file](/docs/configuration/regions#in-the-config-file)
+are read from the environment. Add them with `server.extraEnv`:
+
+```yaml title="values.yaml"
+server:
+  extraEnv:
+    - name: ARGUS_REGION_EU_WEST_TOKEN
+      valueFrom:
+        secretKeyRef: { name: argus-regions, key: eu-west }
+
+config:
+  regions:
+    - key: eu-west
+      token: ${ARGUS_REGION_EU_WEST_TOKEN}
+```
+
+The chart doesn't deploy agents, since those run outside argus's cluster.
+
 ## Routing
 
 Only Gateway API is templated. With `httpRoute.directRpc` (the default) the

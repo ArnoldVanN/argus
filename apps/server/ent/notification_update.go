@@ -46,6 +46,32 @@ func (_u *NotificationUpdate) SetNillableEndpointID(v *int) *NotificationUpdate 
 	return _u
 }
 
+// ClearEndpointID clears the value of the "endpoint_id" field.
+func (_u *NotificationUpdate) ClearEndpointID() *NotificationUpdate {
+	_u.mutation.ClearEndpointID()
+	return _u
+}
+
+// SetRegion sets the "region" field.
+func (_u *NotificationUpdate) SetRegion(v string) *NotificationUpdate {
+	_u.mutation.SetRegion(v)
+	return _u
+}
+
+// SetNillableRegion sets the "region" field if the given value is not nil.
+func (_u *NotificationUpdate) SetNillableRegion(v *string) *NotificationUpdate {
+	if v != nil {
+		_u.SetRegion(*v)
+	}
+	return _u
+}
+
+// ClearRegion clears the value of the "region" field.
+func (_u *NotificationUpdate) ClearRegion() *NotificationUpdate {
+	_u.mutation.ClearRegion()
+	return _u
+}
+
 // SetTarget sets the "target" field.
 func (_u *NotificationUpdate) SetTarget(v string) *NotificationUpdate {
 	_u.mutation.SetTarget(v)
@@ -164,14 +190,6 @@ func (_u *NotificationUpdate) ExecX(ctx context.Context) {
 	}
 }
 
-// check runs all checks and user-defined validators on the builder.
-func (_u *NotificationUpdate) check() error {
-	if _u.mutation.EndpointCleared() && len(_u.mutation.EndpointIDs()) > 0 {
-		return errors.New(`ent: clearing a required unique edge "Notification.endpoint"`)
-	}
-	return nil
-}
-
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *NotificationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *NotificationUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -179,9 +197,6 @@ func (_u *NotificationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *N
 }
 
 func (_u *NotificationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
-	if err := _u.check(); err != nil {
-		return _node, err
-	}
 	_spec := sqlgraph.NewUpdateSpec(notification.Table, notification.Columns, sqlgraph.NewFieldSpec(notification.FieldID, field.TypeInt64))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -189,6 +204,12 @@ func (_u *NotificationUpdate) sqlSave(ctx context.Context) (_node int, err error
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.Region(); ok {
+		_spec.SetField(notification.FieldRegion, field.TypeString, value)
+	}
+	if _u.mutation.RegionCleared() {
+		_spec.ClearField(notification.FieldRegion, field.TypeString)
 	}
 	if value, ok := _u.mutation.Target(); ok {
 		_spec.SetField(notification.FieldTarget, field.TypeString, value)
@@ -275,6 +296,32 @@ func (_u *NotificationUpdateOne) SetNillableEndpointID(v *int) *NotificationUpda
 	if v != nil {
 		_u.SetEndpointID(*v)
 	}
+	return _u
+}
+
+// ClearEndpointID clears the value of the "endpoint_id" field.
+func (_u *NotificationUpdateOne) ClearEndpointID() *NotificationUpdateOne {
+	_u.mutation.ClearEndpointID()
+	return _u
+}
+
+// SetRegion sets the "region" field.
+func (_u *NotificationUpdateOne) SetRegion(v string) *NotificationUpdateOne {
+	_u.mutation.SetRegion(v)
+	return _u
+}
+
+// SetNillableRegion sets the "region" field if the given value is not nil.
+func (_u *NotificationUpdateOne) SetNillableRegion(v *string) *NotificationUpdateOne {
+	if v != nil {
+		_u.SetRegion(*v)
+	}
+	return _u
+}
+
+// ClearRegion clears the value of the "region" field.
+func (_u *NotificationUpdateOne) ClearRegion() *NotificationUpdateOne {
+	_u.mutation.ClearRegion()
 	return _u
 }
 
@@ -409,14 +456,6 @@ func (_u *NotificationUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
-// check runs all checks and user-defined validators on the builder.
-func (_u *NotificationUpdateOne) check() error {
-	if _u.mutation.EndpointCleared() && len(_u.mutation.EndpointIDs()) > 0 {
-		return errors.New(`ent: clearing a required unique edge "Notification.endpoint"`)
-	}
-	return nil
-}
-
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *NotificationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *NotificationUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -424,9 +463,6 @@ func (_u *NotificationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder))
 }
 
 func (_u *NotificationUpdateOne) sqlSave(ctx context.Context) (_node *Notification, err error) {
-	if err := _u.check(); err != nil {
-		return _node, err
-	}
 	_spec := sqlgraph.NewUpdateSpec(notification.Table, notification.Columns, sqlgraph.NewFieldSpec(notification.FieldID, field.TypeInt64))
 	id, ok := _u.mutation.ID()
 	if !ok {
@@ -451,6 +487,12 @@ func (_u *NotificationUpdateOne) sqlSave(ctx context.Context) (_node *Notificati
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.Region(); ok {
+		_spec.SetField(notification.FieldRegion, field.TypeString, value)
+	}
+	if _u.mutation.RegionCleared() {
+		_spec.ClearField(notification.FieldRegion, field.TypeString)
 	}
 	if value, ok := _u.mutation.Target(); ok {
 		_spec.SetField(notification.FieldTarget, field.TypeString, value)

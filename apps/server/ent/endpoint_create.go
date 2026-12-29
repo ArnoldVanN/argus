@@ -99,6 +99,12 @@ func (_c *EndpointCreate) SetSpec(v []byte) *EndpointCreate {
 	return _c
 }
 
+// SetRegions sets the "regions" field.
+func (_c *EndpointCreate) SetRegions(v []string) *EndpointCreate {
+	_c.mutation.SetRegions(v)
+	return _c
+}
+
 // SetSite sets the "site" field.
 func (_c *EndpointCreate) SetSite(v string) *EndpointCreate {
 	_c.mutation.SetSite(v)
@@ -277,6 +283,10 @@ func (_c *EndpointCreate) defaults() {
 		v := endpoint.DefaultPaused
 		_c.mutation.SetPaused(v)
 	}
+	if _, ok := _c.mutation.Regions(); !ok {
+		v := endpoint.DefaultRegions
+		_c.mutation.SetRegions(v)
+	}
 	if _, ok := _c.mutation.Site(); !ok {
 		v := endpoint.DefaultSite
 		_c.mutation.SetSite(v)
@@ -327,6 +337,9 @@ func (_c *EndpointCreate) check() error {
 	}
 	if _, ok := _c.mutation.Spec(); !ok {
 		return &ValidationError{Name: "spec", err: errors.New(`ent: missing required field "Endpoint.spec"`)}
+	}
+	if _, ok := _c.mutation.Regions(); !ok {
+		return &ValidationError{Name: "regions", err: errors.New(`ent: missing required field "Endpoint.regions"`)}
 	}
 	if _, ok := _c.mutation.Site(); !ok {
 		return &ValidationError{Name: "site", err: errors.New(`ent: missing required field "Endpoint.site"`)}
@@ -403,6 +416,10 @@ func (_c *EndpointCreate) createSpec() (*Endpoint, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Spec(); ok {
 		_spec.SetField(endpoint.FieldSpec, field.TypeBytes, value)
 		_node.Spec = value
+	}
+	if value, ok := _c.mutation.Regions(); ok {
+		_spec.SetField(endpoint.FieldRegions, field.TypeJSON, value)
+		_node.Regions = value
 	}
 	if value, ok := _c.mutation.Site(); ok {
 		_spec.SetField(endpoint.FieldSite, field.TypeString, value)
@@ -660,6 +677,18 @@ func (u *EndpointUpsert) UpdateSpec() *EndpointUpsert {
 	return u
 }
 
+// SetRegions sets the "regions" field.
+func (u *EndpointUpsert) SetRegions(v []string) *EndpointUpsert {
+	u.Set(endpoint.FieldRegions, v)
+	return u
+}
+
+// UpdateRegions sets the "regions" field to the value that was provided on create.
+func (u *EndpointUpsert) UpdateRegions() *EndpointUpsert {
+	u.SetExcluded(endpoint.FieldRegions)
+	return u
+}
+
 // SetSite sets the "site" field.
 func (u *EndpointUpsert) SetSite(v string) *EndpointUpsert {
 	u.Set(endpoint.FieldSite, v)
@@ -871,6 +900,20 @@ func (u *EndpointUpsertOne) SetSpec(v []byte) *EndpointUpsertOne {
 func (u *EndpointUpsertOne) UpdateSpec() *EndpointUpsertOne {
 	return u.Update(func(s *EndpointUpsert) {
 		s.UpdateSpec()
+	})
+}
+
+// SetRegions sets the "regions" field.
+func (u *EndpointUpsertOne) SetRegions(v []string) *EndpointUpsertOne {
+	return u.Update(func(s *EndpointUpsert) {
+		s.SetRegions(v)
+	})
+}
+
+// UpdateRegions sets the "regions" field to the value that was provided on create.
+func (u *EndpointUpsertOne) UpdateRegions() *EndpointUpsertOne {
+	return u.Update(func(s *EndpointUpsert) {
+		s.UpdateRegions()
 	})
 }
 
@@ -1257,6 +1300,20 @@ func (u *EndpointUpsertBulk) SetSpec(v []byte) *EndpointUpsertBulk {
 func (u *EndpointUpsertBulk) UpdateSpec() *EndpointUpsertBulk {
 	return u.Update(func(s *EndpointUpsert) {
 		s.UpdateSpec()
+	})
+}
+
+// SetRegions sets the "regions" field.
+func (u *EndpointUpsertBulk) SetRegions(v []string) *EndpointUpsertBulk {
+	return u.Update(func(s *EndpointUpsert) {
+		s.SetRegions(v)
+	})
+}
+
+// UpdateRegions sets the "regions" field to the value that was provided on create.
+func (u *EndpointUpsertBulk) UpdateRegions() *EndpointUpsertBulk {
+	return u.Update(func(s *EndpointUpsert) {
+		s.UpdateRegions()
 	})
 }
 

@@ -160,6 +160,7 @@ func apply(ctx context.Context, tx *ent.Tx, cfg *config.Config) error {
 			SetEnabled(e.IsEnabled()).
 			SetPaused(e.Paused).
 			SetSpec(spec).
+			SetRegions(e.CheckRegions()).
 			SetSite(e.Site).
 			SetOrigin(cfg.OriginOf(config.KindEndpoint, ref)).
 			SetSource(endpoint.SourceConfig).

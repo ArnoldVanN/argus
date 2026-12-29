@@ -13,6 +13,12 @@ const (
 	FieldID = "id"
 	// FieldHostname holds the string denoting the hostname field in the database.
 	FieldHostname = "hostname"
+	// FieldRegion holds the string denoting the region field in the database.
+	FieldRegion = "region"
+	// FieldVersion holds the string denoting the version field in the database.
+	FieldVersion = "version"
+	// FieldSkipped holds the string denoting the skipped field in the database.
+	FieldSkipped = "skipped"
 	// FieldStartedAt holds the string denoting the started_at field in the database.
 	FieldStartedAt = "started_at"
 	// FieldLastHeartbeat holds the string denoting the last_heartbeat field in the database.
@@ -25,6 +31,9 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldHostname,
+	FieldRegion,
+	FieldVersion,
+	FieldSkipped,
 	FieldStartedAt,
 	FieldLastHeartbeat,
 }
@@ -39,6 +48,13 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+var (
+	// DefaultRegion holds the default value on creation for the "region" field.
+	DefaultRegion string
+	// DefaultVersion holds the default value on creation for the "version" field.
+	DefaultVersion string
+)
+
 // OrderOption defines the ordering options for the Worker queries.
 type OrderOption func(*sql.Selector)
 
@@ -50,6 +66,16 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByHostname orders the results by the hostname field.
 func ByHostname(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldHostname, opts...).ToFunc()
+}
+
+// ByRegion orders the results by the region field.
+func ByRegion(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRegion, opts...).ToFunc()
+}
+
+// ByVersion orders the results by the version field.
+func ByVersion(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldVersion, opts...).ToFunc()
 }
 
 // ByStartedAt orders the results by the started_at field.

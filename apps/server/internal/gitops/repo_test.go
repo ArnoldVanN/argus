@@ -166,6 +166,76 @@ func TestValidateRefs(t *testing.T) {
 	if err := gitops.New(d, cfg, nil).Deployment().Validate(ctx, file("${secret:HOOK}")); err == nil || !strings.Contains(err.Error(), "ARGUS_SECRETS_KEY") {
 		t.Errorf("without a secrets key: %v", err)
 	}
+	endpoint := []byte("endpoints: [{ key: a, url: 'https://a.test', conditions: ['[STATUS] == 200'], regions: [eu] }]\n")
+	if err := repo.Validate(ctx, endpoint); err == nil || !strings.Contains(err.Error(), `unknown region "eu"`) {
+		t.Errorf("a region that doesn't exist: %v", err)
+	}
+	d.Ent.Region.Create().SetKey("eu").ExecX(ctx)
+	if err := repo.Validate(ctx, endpoint); err != nil {
+		t.Errorf("a region from the admin API: %v", err)
+	}
+}
+
+// TestRegionRemoved removes a region from the config file while the applied
+// file of a repository has an endpoint in it.
+func TestRegionRemoved(t *testing.T) {
+	d := testdb.New(t)
+	ctx := context.Background()
+	parse := func(regions string) *config.Config {
+		t.Helper()
+		cfg, err := config.Parse([]byte("regions: [" + regions + `]
+gitops: { repo: acme/ops, path: x.yaml, token: t }
+dashboards: [{ key: main, site: acme }]
+sites: [{ key: acme, gitops: { repo: acme/status, path: x.yaml, token: t } }]
+`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	store := func(key, repo, content string) {
+		d.Ent.GitSource.Create().SetKey(key).SetRepo(repo).SetPath("x.yaml").SetBranch("main").SetContent([]byte(content)).
+			OnConflictColumns(gitsource.FieldKey).UpdateContent().ExecX(ctx)
+	}
+	const (
+		web = "endpoints:\n  - { key: web, url: 'https://web.test', conditions: ['[STATUS] == 200'] }\n"
+		api = "  - { key: api, url: 'https://api.test', conditions: ['[STATUS] == 200'], regions: [home, eu] }\n"
+	)
+	store(gitops.Deployment, "acme/ops", web+api)
+	checked := func() string {
+		return strings.Join(d.Ent.Endpoint.Query().Where(endpoint.Enabled(true)).Order(endpoint.ByKey()).Select(endpoint.FieldKey).StringsX(ctx), " ")
+	}
+	if err := jobs.SyncConfig(ctx, d, parse("{ key: eu }"), 0, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if got := checked(); got != "api web" {
+		t.Fatalf("%q are checked, want api and web", got)
+	}
+	cfg := parse("")
+	if err := jobs.SyncConfig(ctx, d, cfg, 0, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if got := checked(); got != "api web" {
+		t.Errorf("%q are checked after the region was removed, want api and web", got)
+	}
+
+	repos := gitops.New(d, cfg, nil)
+	if err := repos.Deployment().Validate(ctx, []byte(web+api)); err == nil || !strings.Contains(err.Error(), `endpoint api: unknown region "eu"`) {
+		t.Errorf("a new file with the removed region: %v", err)
+	}
+	site, err := repos.Site(ctx, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := site.Validate(ctx, []byte(strings.ReplaceAll(web, "web", "shop"))); err != nil {
+		t.Errorf("another repository's file: %v", err)
+	}
+
+	store(gitops.Deployment, "acme/ops", "nope: true\n")
+	store(config.SiteSource("acme"), "acme/status", web+api)
+	if uses, err := repos.RegionEndpoints(ctx, "eu"); err != nil || len(uses) != 1 || uses[0] != "acme/api" {
+		t.Errorf("endpoints in the region with an unreadable file = %v, %v, want acme/api", uses, err)
+	}
 }
 
 func TestSiteRepo(t *testing.T) {
@@ -237,6 +307,9 @@ sites:
 		"sites: [{ key: beta, hosts: [beta.test] }]\n":                                          "can't define sites",
 		"endpoints: [{ key: x, site: beta, url: https://x.test }]\n":                            "only holds site acme's items",
 		"endpoints: [{ key: web, url: https://web.test, conditions: [\"[STATUS] == 200\"] }]\n": "can't reuse top-level keys",
+		// YAML errors quote values, cut after 7 bytes.
+		"endpoints: [{ key: x, quorum: \"\\0\" }]\n":    "cannot unmarshal",
+		"endpoints: [{ key: x, quorum: \"éééééé\" }]\n": "cannot unmarshal",
 	} {
 		gh.Push("main", "argus.yaml", file)
 		if changed, err := repo.Pull(ctx); err != nil || changed {
@@ -246,6 +319,16 @@ sites:
 		if !strings.Contains(row.Error, want) || !strings.Contains(string(row.Content), "key: api") {
 			t.Errorf("%q: error %q, content %s", file, row.Error, row.Content)
 		}
+	}
+
+	// Content that an older version accepted.
+	source := gitsource.Key(config.SiteSource("acme"))
+	d.Ent.GitSource.Update().Where(source).SetContent([]byte("endpoints: [{ key: x, quorum: \"\\0\" }]\n")).ExecX(ctx)
+	if _, err := gitops.Build(ctx, d, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if row := d.Ent.GitSource.Query().Where(source).OnlyX(ctx); !strings.Contains(row.Error, "cannot unmarshal") {
+		t.Errorf("error of content that no longer fits: %q", row.Error)
 	}
 }
 

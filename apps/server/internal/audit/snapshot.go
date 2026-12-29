@@ -15,6 +15,8 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/ent/endpoint"
 	"github.com/ArnoldVanN/argus/apps/server/ent/incident"
 	"github.com/ArnoldVanN/argus/apps/server/ent/maintenancewindow"
+	"github.com/ArnoldVanN/argus/apps/server/ent/region"
+	"github.com/ArnoldVanN/argus/apps/server/ent/regiontoken"
 	"github.com/ArnoldVanN/argus/apps/server/ent/secret"
 	"github.com/ArnoldVanN/argus/apps/server/ent/site"
 	"github.com/ArnoldVanN/argus/apps/server/ent/statusupdate"
@@ -32,6 +34,8 @@ const (
 	KindMaintenanceWindow = "maintenance_window"
 	KindCheckTemplate     = "check_template"
 	KindSecret            = "secret"
+	KindRegion            = "region"
+	KindRegionToken       = "region_token"
 	KindIncident          = "incident"
 	KindStatusUpdate      = "status_update"
 	KindSubscriber        = "subscriber"
@@ -117,8 +121,8 @@ type Item struct {
 }
 
 // Snapshot loads an item's definition, or nil when there's no such item.
-// Incidents, status updates and subscribers are keyed by their ID, users by
-// their subject, and secrets by name.
+// Region tokens, incidents, status updates and subscribers are keyed by their
+// ID, users by their subject, and secrets by name.
 func Snapshot(ctx context.Context, c *ent.Client, kind, on, key string) (*Item, error) {
 	it, err := snapshot(ctx, c, kind, on, key)
 	if ent.IsNotFound(err) {
@@ -233,6 +237,22 @@ func snapshot(ctx context.Context, c *ent.Client, kind, on, key string) (*Item, 
 		}
 		// Puts always replace the value, so its time stands in for it.
 		return &Item{Site: r.Site, Name: r.Name, Def: map[string]any{"value": r.UpdatedAt.Format(time.RFC3339Nano)}}, nil
+	case KindRegion:
+		r, err := c.Region.Query().Where(region.Key(key)).Only(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return &Item{Def: map[string]any{"alertTargets": r.AlertTargets}}, nil
+	case KindRegionToken:
+		id, err := intKey(key)
+		if err != nil {
+			return nil, err
+		}
+		r, err := c.RegionToken.Query().Where(regiontoken.ID(id)).Only(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return &Item{Name: r.Region + "/" + r.Name, Def: map[string]any{"region": r.Region, "name": r.Name, "prefix": r.Prefix}}, nil
 	case KindIncident:
 		id, err := intKey(key)
 		if err != nil {

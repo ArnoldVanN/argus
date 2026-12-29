@@ -31,6 +31,8 @@ const (
 	FieldResumedAt = "resumed_at"
 	// FieldSpec holds the string denoting the spec field in the database.
 	FieldSpec = "spec"
+	// FieldRegions holds the string denoting the regions field in the database.
+	FieldRegions = "regions"
 	// FieldSite holds the string denoting the site field in the database.
 	FieldSite = "site"
 	// FieldSource holds the string denoting the source field in the database.
@@ -99,6 +101,7 @@ var Columns = []string{
 	FieldPaused,
 	FieldResumedAt,
 	FieldSpec,
+	FieldRegions,
 	FieldSite,
 	FieldSource,
 	FieldOrigin,
@@ -124,6 +127,8 @@ var (
 	DefaultEnabled bool
 	// DefaultPaused holds the default value on creation for the "paused" field.
 	DefaultPaused bool
+	// DefaultRegions holds the default value on creation for the "regions" field.
+	DefaultRegions []string
 	// DefaultSite holds the default value on creation for the "site" field.
 	DefaultSite string
 	// DefaultOrigin holds the default value on creation for the "origin" field.

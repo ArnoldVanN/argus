@@ -171,9 +171,9 @@ export type Endpoint = Message<"argus.admin.v1.Endpoint"> & {
   client?: ClientOptions | undefined;
 
   /**
-   * Regions that check the endpoint. Empty is "home" alone, where the Argus
-   * workers run and the only region available for now. Push endpoints and
-   * client.tls only work in "home".
+   * Regions that check the endpoint: "home", where the Argus workers run, or
+   * keys of the regions in the config file. Empty is "home" alone. Push
+   * endpoints and client.tls only work in "home".
    *
    * @generated from field: repeated string regions = 24;
    */
@@ -339,9 +339,9 @@ export type EndpointJson = {
   client?: ClientOptionsJson;
 
   /**
-   * Regions that check the endpoint. Empty is "home" alone, where the Argus
-   * workers run and the only region available for now. Push endpoints and
-   * client.tls only work in "home".
+   * Regions that check the endpoint: "home", where the Argus workers run, or
+   * keys of the regions in the config file. Empty is "home" alone. Push
+   * endpoints and client.tls only work in "home".
    *
    * @generated from field: repeated string regions = 24;
    */

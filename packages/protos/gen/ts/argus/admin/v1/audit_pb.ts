@@ -172,15 +172,16 @@ export type AuditEntry = Message<"argus.admin.v1.AuditEntry"> & {
 
   /**
    * site, dashboard, endpoint, alert_target, maintenance_window,
-   * check_template, secret, incident, status_update, subscriber or user.
+   * check_template, secret, region, region_token, incident, status_update,
+   * subscriber or user.
    *
    * @generated from field: string kind = 5;
    */
   kind: string;
 
   /**
-   * The item's key, a secret's name, a user's subject, or the ID of an
-   * incident, status update or subscriber.
+   * The item's key, a secret's name, a user's subject, or the ID of a region
+   * token, incident, status update or subscriber.
    *
    * @generated from field: string key = 6;
    */
@@ -242,15 +243,16 @@ export type AuditEntryJson = {
 
   /**
    * site, dashboard, endpoint, alert_target, maintenance_window,
-   * check_template, secret, incident, status_update, subscriber or user.
+   * check_template, secret, region, region_token, incident, status_update,
+   * subscriber or user.
    *
    * @generated from field: string kind = 5;
    */
   kind?: string;
 
   /**
-   * The item's key, a secret's name, a user's subject, or the ID of an
-   * incident, status update or subscriber.
+   * The item's key, a secret's name, a user's subject, or the ID of a region
+   * token, incident, status update or subscriber.
    *
    * @generated from field: string key = 6;
    */

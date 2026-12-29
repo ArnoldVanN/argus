@@ -10,8 +10,10 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/ArnoldVanN/argus/apps/server/ent/predicate"
+	"github.com/ArnoldVanN/argus/apps/server/ent/schema"
 	"github.com/ArnoldVanN/argus/apps/server/ent/worker"
 )
 
@@ -40,6 +42,52 @@ func (_u *WorkerUpdate) SetNillableHostname(v *string) *WorkerUpdate {
 	if v != nil {
 		_u.SetHostname(*v)
 	}
+	return _u
+}
+
+// SetRegion sets the "region" field.
+func (_u *WorkerUpdate) SetRegion(v string) *WorkerUpdate {
+	_u.mutation.SetRegion(v)
+	return _u
+}
+
+// SetNillableRegion sets the "region" field if the given value is not nil.
+func (_u *WorkerUpdate) SetNillableRegion(v *string) *WorkerUpdate {
+	if v != nil {
+		_u.SetRegion(*v)
+	}
+	return _u
+}
+
+// SetVersion sets the "version" field.
+func (_u *WorkerUpdate) SetVersion(v string) *WorkerUpdate {
+	_u.mutation.SetVersion(v)
+	return _u
+}
+
+// SetNillableVersion sets the "version" field if the given value is not nil.
+func (_u *WorkerUpdate) SetNillableVersion(v *string) *WorkerUpdate {
+	if v != nil {
+		_u.SetVersion(*v)
+	}
+	return _u
+}
+
+// SetSkipped sets the "skipped" field.
+func (_u *WorkerUpdate) SetSkipped(v []schema.SkippedEndpoint) *WorkerUpdate {
+	_u.mutation.SetSkipped(v)
+	return _u
+}
+
+// AppendSkipped appends value to the "skipped" field.
+func (_u *WorkerUpdate) AppendSkipped(v []schema.SkippedEndpoint) *WorkerUpdate {
+	_u.mutation.AppendSkipped(v)
+	return _u
+}
+
+// ClearSkipped clears the value of the "skipped" field.
+func (_u *WorkerUpdate) ClearSkipped() *WorkerUpdate {
+	_u.mutation.ClearSkipped()
 	return _u
 }
 
@@ -121,6 +169,23 @@ func (_u *WorkerUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Hostname(); ok {
 		_spec.SetField(worker.FieldHostname, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.Region(); ok {
+		_spec.SetField(worker.FieldRegion, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Version(); ok {
+		_spec.SetField(worker.FieldVersion, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Skipped(); ok {
+		_spec.SetField(worker.FieldSkipped, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedSkipped(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, worker.FieldSkipped, value)
+		})
+	}
+	if _u.mutation.SkippedCleared() {
+		_spec.ClearField(worker.FieldSkipped, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.StartedAt(); ok {
 		_spec.SetField(worker.FieldStartedAt, field.TypeTime, value)
 	}
@@ -160,6 +225,52 @@ func (_u *WorkerUpdateOne) SetNillableHostname(v *string) *WorkerUpdateOne {
 	if v != nil {
 		_u.SetHostname(*v)
 	}
+	return _u
+}
+
+// SetRegion sets the "region" field.
+func (_u *WorkerUpdateOne) SetRegion(v string) *WorkerUpdateOne {
+	_u.mutation.SetRegion(v)
+	return _u
+}
+
+// SetNillableRegion sets the "region" field if the given value is not nil.
+func (_u *WorkerUpdateOne) SetNillableRegion(v *string) *WorkerUpdateOne {
+	if v != nil {
+		_u.SetRegion(*v)
+	}
+	return _u
+}
+
+// SetVersion sets the "version" field.
+func (_u *WorkerUpdateOne) SetVersion(v string) *WorkerUpdateOne {
+	_u.mutation.SetVersion(v)
+	return _u
+}
+
+// SetNillableVersion sets the "version" field if the given value is not nil.
+func (_u *WorkerUpdateOne) SetNillableVersion(v *string) *WorkerUpdateOne {
+	if v != nil {
+		_u.SetVersion(*v)
+	}
+	return _u
+}
+
+// SetSkipped sets the "skipped" field.
+func (_u *WorkerUpdateOne) SetSkipped(v []schema.SkippedEndpoint) *WorkerUpdateOne {
+	_u.mutation.SetSkipped(v)
+	return _u
+}
+
+// AppendSkipped appends value to the "skipped" field.
+func (_u *WorkerUpdateOne) AppendSkipped(v []schema.SkippedEndpoint) *WorkerUpdateOne {
+	_u.mutation.AppendSkipped(v)
+	return _u
+}
+
+// ClearSkipped clears the value of the "skipped" field.
+func (_u *WorkerUpdateOne) ClearSkipped() *WorkerUpdateOne {
+	_u.mutation.ClearSkipped()
 	return _u
 }
 
@@ -270,6 +381,23 @@ func (_u *WorkerUpdateOne) sqlSave(ctx context.Context) (_node *Worker, err erro
 	}
 	if value, ok := _u.mutation.Hostname(); ok {
 		_spec.SetField(worker.FieldHostname, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Region(); ok {
+		_spec.SetField(worker.FieldRegion, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Version(); ok {
+		_spec.SetField(worker.FieldVersion, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Skipped(); ok {
+		_spec.SetField(worker.FieldSkipped, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedSkipped(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, worker.FieldSkipped, value)
+		})
+	}
+	if _u.mutation.SkippedCleared() {
+		_spec.ClearField(worker.FieldSkipped, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.StartedAt(); ok {
 		_spec.SetField(worker.FieldStartedAt, field.TypeTime, value)

@@ -18,6 +18,7 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/internal/gitops/gitopstest"
 	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/jobs"
 	"github.com/ArnoldVanN/argus/apps/server/internal/secrets"
+	"github.com/ArnoldVanN/argus/apps/server/internal/store/regions"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/testdb"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/users"
 	adminv1 "github.com/ArnoldVanN/argus/packages/protos/gen/go/argus/admin/v1"
@@ -55,7 +56,7 @@ endpoints:
 	}
 	repo := gitops.New(d, cfg, sec)
 	mux := http.NewServeMux()
-	svc := &admin.Service{DB: d, GitOps: repo, Secrets: sec}
+	svc := &admin.Service{DB: d, GitOps: repo, Secrets: sec, Regions: regions.New(d, nil)}
 	editors := connect.WithInterceptors(auth.NewAdminInterceptor([]string{key}, nil, users.Editor))
 	mux.Handle(adminv1connect.NewAdminServiceHandler(svc, editors))
 	mux.Handle(adminv1connect.NewSecretServiceHandler(admin.SecretService{Service: svc}, editors))

@@ -68,9 +68,9 @@ type Endpoint struct {
 	Paused bool `protobuf:"varint,22,opt,name=paused,proto3" json:"paused,omitempty"`
 	// How the check connects. Each option applies only to some types.
 	Client *ClientOptions `protobuf:"bytes,23,opt,name=client,proto3" json:"client,omitempty"`
-	// Regions that check the endpoint. Empty is "home" alone, where the Argus
-	// workers run and the only region available for now. Push endpoints and
-	// client.tls only work in "home".
+	// Regions that check the endpoint: "home", where the Argus workers run, or
+	// keys of the regions in the config file. Empty is "home" alone. Push
+	// endpoints and client.tls only work in "home".
 	Regions []string `protobuf:"bytes,24,rep,name=regions,proto3" json:"regions,omitempty"`
 	// How many regions must be failing before the endpoint is down and its
 	// alerts trigger. Defaults to 2, and never more than the regions reporting.

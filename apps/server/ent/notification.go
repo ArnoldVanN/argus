@@ -21,7 +21,9 @@ type Notification struct {
 	// ID of the ent.
 	ID int64 `json:"id,omitempty"`
 	// EndpointID holds the value of the "endpoint_id" field.
-	EndpointID int `json:"endpoint_id,omitempty"`
+	EndpointID *int `json:"endpoint_id,omitempty"`
+	// Set instead of endpoint_id for an alert about a region.
+	Region *string `json:"region,omitempty"`
 	// Canonical ref of the alert target to send to: its key, or site/key for a site's.
 	Target string `json:"target,omitempty"`
 	// Event holds the value of the "event" field.
@@ -69,7 +71,7 @@ func (*Notification) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case notification.FieldID, notification.FieldEndpointID, notification.FieldAttempts:
 			values[i] = new(sql.NullInt64)
-		case notification.FieldTarget, notification.FieldLastError:
+		case notification.FieldRegion, notification.FieldTarget, notification.FieldLastError:
 			values[i] = new(sql.NullString)
 		case notification.FieldNextAttemptAt, notification.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -98,7 +100,15 @@ func (_m *Notification) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field endpoint_id", values[i])
 			} else if value.Valid {
-				_m.EndpointID = int(value.Int64)
+				_m.EndpointID = new(int)
+				*_m.EndpointID = int(value.Int64)
+			}
+		case notification.FieldRegion:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field region", values[i])
+			} else if value.Valid {
+				_m.Region = new(string)
+				*_m.Region = value.String
 			}
 		case notification.FieldTarget:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -179,8 +189,15 @@ func (_m *Notification) String() string {
 	var builder strings.Builder
 	builder.WriteString("Notification(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
-	builder.WriteString("endpoint_id=")
-	builder.WriteString(fmt.Sprintf("%v", _m.EndpointID))
+	if v := _m.EndpointID; v != nil {
+		builder.WriteString("endpoint_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.Region; v != nil {
+		builder.WriteString("region=")
+		builder.WriteString(*v)
+	}
 	builder.WriteString(", ")
 	builder.WriteString("target=")
 	builder.WriteString(_m.Target)
