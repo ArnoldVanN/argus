@@ -10,10 +10,15 @@ import { Button } from "@/components/ui/button"
 import { DialogClose, DialogFooter } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
+import { NO_ANSWER } from "@/lib/form-fields"
+import { catchLostRequest } from "@/lib/lost-request"
 import { type RegionTokenFields, regionTokenSchema } from "@/lib/region-form"
 import { createRegionToken } from "./actions"
 
 const { TextField } = formFields<RegionTokenFields>()
+
+const TOKEN_MAY_EXIST =
+  "Argus didn't answer, and the token may already be created. Reload the page. If the new token is listed, revoke it and create another token, because Argus can't show it again."
 
 export function NewTokenButton({ region }: { region: string }) {
   const [open, setOpen] = useState(false)
@@ -54,7 +59,10 @@ function TokenForm({ region, onCreated }: { region: string; onCreated: (secret: 
     <CreateForm
       form={form}
       save={async (fields) => {
-        const res = await createRegionToken(region, fields)
+        const res: Awaited<ReturnType<typeof createRegionToken>> = await catchLostRequest(
+          createRegionToken(region, fields),
+        )
+        if (res.error === NO_ANSWER) return { error: TOKEN_MAY_EXIST }
         if (res.secret) onCreated(res.secret)
         return res
       }}

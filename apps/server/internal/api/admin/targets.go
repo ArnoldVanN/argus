@@ -15,6 +15,7 @@ import (
 	"github.com/ArnoldVanN/argus/apps/server/ent/alerttarget"
 	"github.com/ArnoldVanN/argus/apps/server/ent/endpoint"
 	"github.com/ArnoldVanN/argus/apps/server/ent/predicate"
+	"github.com/ArnoldVanN/argus/apps/server/internal/audit"
 	"github.com/ArnoldVanN/argus/apps/server/internal/config"
 	"github.com/ArnoldVanN/argus/apps/server/internal/gitops"
 	"github.com/ArnoldVanN/argus/apps/server/internal/secrets"
@@ -80,6 +81,9 @@ func (s *Service) PutAlertTarget(ctx context.Context, req *connect.Request[admin
 func (s *Service) DeleteAlertTarget(ctx context.Context, req *connect.Request[adminv1.DeleteAlertTargetRequest]) (*connect.Response[adminv1.DeleteAlertTargetResponse], error) {
 	on, key := req.Msg.Site, req.Msg.Key
 	ref := config.Ref(on, key)
+	if req.Msg.Propose && req.Msg.RemoveFromEndpoints {
+		return nil, invalid([]error{errors.New("remove_from_endpoints can't be used with propose")})
+	}
 	if req.Msg.Propose {
 		// The repository's file is validated without what the admin API created.
 		uses, err := s.targetUses(ctx, s.DB.Ent, ref, endpoint.SourceEQ(endpoint.SourceAPI))
@@ -104,6 +108,11 @@ func (s *Service) DeleteAlertTarget(ctx context.Context, req *connect.Request[ad
 		if n == 0 {
 			return s.checkNotConfig(ctx, s.DB.Ent.AlertTarget.Query().Where(alerttarget.Site(on), alerttarget.Key(key)).Exist, "alert target", ref)
 		}
+		if req.Msg.RemoveFromEndpoints {
+			if err := removeFromEndpoints(ctx, tx, on, ref); err != nil {
+				return err
+			}
+		}
 		uses, err := s.targetUses(ctx, tx.Client(), ref)
 		if err != nil {
 			return err
@@ -114,6 +123,55 @@ func (s *Service) DeleteAlertTarget(ctx context.Context, req *connect.Request[ad
 		return nil, err
 	}
 	return connect.NewResponse(&adminv1.DeleteAlertTargetResponse{}), nil
+}
+
+// removeFromEndpoints removes the alerts to site on's target ref from the admin
+// API's endpoints, and records each changed endpoint in the audit log.
+func removeFromEndpoints(ctx context.Context, tx *ent.Tx, on, ref string) error {
+	q := tx.Endpoint.Query().Where(endpoint.SourceEQ(endpoint.SourceAPI)).Order(endpoint.ByID())
+	if on != "" {
+		q.Where(endpoint.Site(on))
+	}
+	// Saves of these endpoints wait. Results can still be stored, since their
+	// foreign key only conflicts with FOR UPDATE.
+	q.Modify(func(sel *sql.Selector) { sel.For("NO KEY UPDATE") })
+	rows, err := q.All(ctx)
+	if err != nil {
+		return err
+	}
+	var entries []audit.Entry
+	for _, r := range rows {
+		var e config.Endpoint
+		if err := json.Unmarshal(r.Spec, &e); err != nil {
+			return fmt.Errorf("endpoint %s: %w", config.Ref(r.Site, r.Key), err)
+		}
+		n := len(e.Alerts)
+		e.Alerts = slices.DeleteFunc(e.Alerts, func(a config.Alert) bool { return a.Target == ref })
+		if len(e.Alerts) == n {
+			continue
+		}
+		spec, err := json.Marshal(e)
+		if err != nil {
+			return err
+		}
+		before, err := audit.Snapshot(ctx, tx.Client(), audit.KindEndpoint, r.Site, r.Key)
+		if err != nil {
+			return err
+		}
+		if err := tx.Endpoint.UpdateOne(r).SetSpec(spec).Exec(ctx); err != nil {
+			return err
+		}
+		after, err := audit.Snapshot(ctx, tx.Client(), audit.KindEndpoint, r.Site, r.Key)
+		if err != nil {
+			return err
+		}
+		if actor, ok := audit.ActorFrom(ctx); ok {
+			if entry, changed := audit.Change(actor, audit.KindEndpoint, r.Key, before, after); changed {
+				entries = append(entries, entry)
+			}
+		}
+	}
+	return audit.Record(ctx, tx.Client(), entries...)
 }
 
 // targetUses names the endpoints that match, the check templates and the

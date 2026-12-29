@@ -63,6 +63,10 @@ message DeleteAlertTargetRequest {
   // The site the item belongs to, empty at the top level. Keys are unique
   // within a site.
   string site = 3;
+  // Also removes the target from the alerts of the admin API's endpoints. The
+  // target still can't be deleted while a check template, a region or an
+  // endpoint from a config file uses it. INVALID_ARGUMENT with propose.
+  bool remove_from_endpoints = 4;
 }
 
 message DeleteAlertTargetResponse {

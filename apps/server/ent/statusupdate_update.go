@@ -198,6 +198,9 @@ func (_u *StatusUpdateUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.Message(); ok {
 		_spec.SetField(statusupdate.FieldMessage, field.TypeString, value)
 	}
+	if _u.mutation.RequestIDCleared() {
+		_spec.ClearField(statusupdate.FieldRequestID, field.TypeString)
+	}
 	if value, ok := _u.mutation.PostedAt(); ok {
 		_spec.SetField(statusupdate.FieldPostedAt, field.TypeTime, value)
 	}
@@ -493,6 +496,9 @@ func (_u *StatusUpdateUpdateOne) sqlSave(ctx context.Context) (_node *StatusUpda
 	}
 	if value, ok := _u.mutation.Message(); ok {
 		_spec.SetField(statusupdate.FieldMessage, field.TypeString, value)
+	}
+	if _u.mutation.RequestIDCleared() {
+		_spec.ClearField(statusupdate.FieldRequestID, field.TypeString)
 	}
 	if value, ok := _u.mutation.PostedAt(); ok {
 		_spec.SetField(statusupdate.FieldPostedAt, field.TypeTime, value)

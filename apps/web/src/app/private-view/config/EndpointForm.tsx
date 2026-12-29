@@ -22,9 +22,10 @@ import {
   templateSchema,
 } from "@/lib/endpoint-form"
 import { secretHint } from "@/lib/form-fields"
+import { useCatchLostSave } from "@/lib/lost-request"
 import { applyTemplate, type TemplateOption, urlExample } from "@/lib/template-form"
 import { NewSiteDialog } from "./sites/NewSiteDialog"
-import { saveEndpoint } from "./actions"
+import { saveEndpoint, type SaveState } from "./actions"
 import { saveTemplate } from "./templates/actions"
 import { ProposeHint, useProposesNew } from "./git-mode"
 
@@ -83,6 +84,7 @@ export function EndpointForm({
   })
   const [pending, startTransition] = useTransition()
   const showFieldErrors = useFieldErrors(form, pending)
+  const catchLostSave = useCatchLostSave()
   const [error, setError] = useState<string>()
   // A new endpoint's key follows its name until the key is edited by hand.
   const [keyFollowsName, setKeyFollowsName] = useState(!existing)
@@ -102,7 +104,10 @@ export function EndpointForm({
   const submit = form.handleSubmit((fields) =>
     startTransition(async () => {
       setError(undefined)
-      const res = await (template ? saveTemplate : saveEndpoint)(fields, { create: !existing, propose })
+      const res: SaveState | undefined = await catchLostSave(
+        fields,
+        (template ? saveTemplate : saveEndpoint)(fields, { create: !existing, propose }),
+      )
       if (res?.error) setError(res.error)
       showFieldErrors(res?.fieldErrors)
     }),

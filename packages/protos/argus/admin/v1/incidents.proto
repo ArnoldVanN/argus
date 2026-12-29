@@ -133,10 +133,17 @@ message CreateIncidentRequest {
   google.protobuf.Timestamp ends_at = 8;
   // Doesn't email the first update to the site's subscribers.
   bool silent = 9;
+  // An ID the caller generates, such as a UUID, so the request can be
+  // repeated safely when its response is lost. A request with the ID of an
+  // incident on the same site returns that incident, and changes and emails
+  // nothing.
+  string request_id = 10;
 }
 
 message CreateIncidentResponse {
   Incident incident = 1;
+  // An earlier request with the same request_id created the incident.
+  bool already_posted = 2;
 }
 
 message EditIncidentRequest {
@@ -171,12 +178,17 @@ message PostStatusUpdateRequest {
   google.protobuf.Timestamp posted_at = 4;
   // Doesn't email the update to the site's subscribers.
   bool silent = 5;
+  // Like CreateIncidentRequest's request_id, for the updates of the same
+  // incident.
+  string request_id = 6;
 }
 
 message PostStatusUpdateResponse {
   Incident incident = 1;
   // The update posted.
   argus.common.v1.StatusUpdate update = 2;
+  // An earlier request with the same request_id posted the update.
+  bool already_posted = 3;
 }
 
 message EditStatusUpdateRequest {

@@ -24,6 +24,8 @@ type StatusUpdate struct {
 	Status string `json:"status,omitempty"`
 	// Message holds the value of the "message" field.
 	Message string `json:"message,omitempty"`
+	// The ID the caller gave the request that posted it.
+	RequestID string `json:"request_id,omitempty"`
 	// PostedAt holds the value of the "posted_at" field.
 	PostedAt time.Time `json:"posted_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -70,7 +72,7 @@ func (*StatusUpdate) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case statusupdate.FieldID, statusupdate.FieldIncidentID:
 			values[i] = new(sql.NullInt64)
-		case statusupdate.FieldStatus, statusupdate.FieldMessage:
+		case statusupdate.FieldStatus, statusupdate.FieldMessage, statusupdate.FieldRequestID:
 			values[i] = new(sql.NullString)
 		case statusupdate.FieldPostedAt:
 			values[i] = new(sql.NullTime)
@@ -112,6 +114,12 @@ func (_m *StatusUpdate) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field message", values[i])
 			} else if value.Valid {
 				_m.Message = value.String
+			}
+		case statusupdate.FieldRequestID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field request_id", values[i])
+			} else if value.Valid {
+				_m.RequestID = value.String
 			}
 		case statusupdate.FieldPostedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -173,6 +181,9 @@ func (_m *StatusUpdate) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("message=")
 	builder.WriteString(_m.Message)
+	builder.WriteString(", ")
+	builder.WriteString("request_id=")
+	builder.WriteString(_m.RequestID)
 	builder.WriteString(", ")
 	builder.WriteString("posted_at=")
 	builder.WriteString(_m.PostedAt.Format(time.ANSIC))

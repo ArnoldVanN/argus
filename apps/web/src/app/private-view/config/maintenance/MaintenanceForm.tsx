@@ -9,11 +9,12 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { keyFromName } from "@/lib/form-fields"
+import { useCatchLostSave } from "@/lib/lost-request"
 import { inZone, type MaintenanceFields, maintenanceSchema, WEEKDAYS } from "@/lib/maintenance-form"
 import type { TemplateOption } from "@/lib/template-form"
 import { NewEndpointDialog } from "../NewEndpointDialog"
 import { NewSiteDialog } from "../sites/NewSiteDialog"
-import { saveWindow } from "./actions"
+import { saveWindow, type SaveState } from "./actions"
 import { ProposeHint, useProposesNew } from "../git-mode"
 
 const { TextField, SelectField, KeyListField, SiteField } = formFields<MaintenanceFields>()
@@ -61,6 +62,7 @@ export function MaintenanceForm({
   })
   const [pending, startTransition] = useTransition()
   const showFieldErrors = useFieldErrors(form, pending)
+  const catchLostSave = useCatchLostSave()
   const [error, setError] = useState<string>()
   // A new window's key follows its title until the key is edited by hand.
   const [keyFollowsTitle, setKeyFollowsTitle] = useState(!existing)
@@ -82,7 +84,7 @@ export function MaintenanceForm({
   const submit = form.handleSubmit((fields) =>
     startTransition(async () => {
       setError(undefined)
-      const res = await saveWindow(fields, { create: !existing, propose })
+      const res: SaveState | undefined = await catchLostSave(fields, saveWindow(fields, { create: !existing, propose }))
       if (res?.error) setError(res.error)
       showFieldErrors(res?.fieldErrors)
     }),

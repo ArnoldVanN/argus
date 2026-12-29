@@ -7099,6 +7099,7 @@ type IncidentMutation struct {
 	started_at      *time.Time
 	resolved_at     *time.Time
 	ends_at         *time.Time
+	request_id      *string
 	updated_at      *time.Time
 	clearedFields   map[string]struct{}
 	updates         map[int]struct{}
@@ -7550,6 +7551,55 @@ func (m *IncidentMutation) ResetEndsAt() {
 	delete(m.clearedFields, incident.FieldEndsAt)
 }
 
+// SetRequestID sets the "request_id" field.
+func (m *IncidentMutation) SetRequestID(s string) {
+	m.request_id = &s
+}
+
+// RequestID returns the value of the "request_id" field in the mutation.
+func (m *IncidentMutation) RequestID() (r string, exists bool) {
+	v := m.request_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRequestID returns the old "request_id" field's value of the Incident entity.
+// If the Incident object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IncidentMutation) OldRequestID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRequestID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRequestID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRequestID: %w", err)
+	}
+	return oldValue.RequestID, nil
+}
+
+// ClearRequestID clears the value of the "request_id" field.
+func (m *IncidentMutation) ClearRequestID() {
+	m.request_id = nil
+	m.clearedFields[incident.FieldRequestID] = struct{}{}
+}
+
+// RequestIDCleared returns if the "request_id" field was cleared in this mutation.
+func (m *IncidentMutation) RequestIDCleared() bool {
+	_, ok := m.clearedFields[incident.FieldRequestID]
+	return ok
+}
+
+// ResetRequestID resets all changes to the "request_id" field.
+func (m *IncidentMutation) ResetRequestID() {
+	m.request_id = nil
+	delete(m.clearedFields, incident.FieldRequestID)
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (m *IncidentMutation) SetUpdatedAt(t time.Time) {
 	m.updated_at = &t
@@ -7674,7 +7724,7 @@ func (m *IncidentMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *IncidentMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 10)
 	if m.site != nil {
 		fields = append(fields, incident.FieldSite)
 	}
@@ -7698,6 +7748,9 @@ func (m *IncidentMutation) Fields() []string {
 	}
 	if m.ends_at != nil {
 		fields = append(fields, incident.FieldEndsAt)
+	}
+	if m.request_id != nil {
+		fields = append(fields, incident.FieldRequestID)
 	}
 	if m.updated_at != nil {
 		fields = append(fields, incident.FieldUpdatedAt)
@@ -7726,6 +7779,8 @@ func (m *IncidentMutation) Field(name string) (ent.Value, bool) {
 		return m.ResolvedAt()
 	case incident.FieldEndsAt:
 		return m.EndsAt()
+	case incident.FieldRequestID:
+		return m.RequestID()
 	case incident.FieldUpdatedAt:
 		return m.UpdatedAt()
 	}
@@ -7753,6 +7808,8 @@ func (m *IncidentMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldResolvedAt(ctx)
 	case incident.FieldEndsAt:
 		return m.OldEndsAt(ctx)
+	case incident.FieldRequestID:
+		return m.OldRequestID(ctx)
 	case incident.FieldUpdatedAt:
 		return m.OldUpdatedAt(ctx)
 	}
@@ -7820,6 +7877,13 @@ func (m *IncidentMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetEndsAt(v)
 		return nil
+	case incident.FieldRequestID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRequestID(v)
+		return nil
 	case incident.FieldUpdatedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -7866,6 +7930,9 @@ func (m *IncidentMutation) ClearedFields() []string {
 	if m.FieldCleared(incident.FieldEndsAt) {
 		fields = append(fields, incident.FieldEndsAt)
 	}
+	if m.FieldCleared(incident.FieldRequestID) {
+		fields = append(fields, incident.FieldRequestID)
+	}
 	return fields
 }
 
@@ -7888,6 +7955,9 @@ func (m *IncidentMutation) ClearField(name string) error {
 		return nil
 	case incident.FieldEndsAt:
 		m.ClearEndsAt()
+		return nil
+	case incident.FieldRequestID:
+		m.ClearRequestID()
 		return nil
 	}
 	return fmt.Errorf("unknown Incident nullable field %s", name)
@@ -7920,6 +7990,9 @@ func (m *IncidentMutation) ResetField(name string) error {
 		return nil
 	case incident.FieldEndsAt:
 		m.ResetEndsAt()
+		return nil
+	case incident.FieldRequestID:
+		m.ResetRequestID()
 		return nil
 	case incident.FieldUpdatedAt:
 		m.ResetUpdatedAt()
@@ -17771,6 +17844,7 @@ type StatusUpdateMutation struct {
 	id              *int
 	status          *string
 	message         *string
+	request_id      *string
 	posted_at       *time.Time
 	clearedFields   map[string]struct{}
 	incident        *int
@@ -17989,6 +18063,55 @@ func (m *StatusUpdateMutation) ResetMessage() {
 	m.message = nil
 }
 
+// SetRequestID sets the "request_id" field.
+func (m *StatusUpdateMutation) SetRequestID(s string) {
+	m.request_id = &s
+}
+
+// RequestID returns the value of the "request_id" field in the mutation.
+func (m *StatusUpdateMutation) RequestID() (r string, exists bool) {
+	v := m.request_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRequestID returns the old "request_id" field's value of the StatusUpdate entity.
+// If the StatusUpdate object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *StatusUpdateMutation) OldRequestID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRequestID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRequestID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRequestID: %w", err)
+	}
+	return oldValue.RequestID, nil
+}
+
+// ClearRequestID clears the value of the "request_id" field.
+func (m *StatusUpdateMutation) ClearRequestID() {
+	m.request_id = nil
+	m.clearedFields[statusupdate.FieldRequestID] = struct{}{}
+}
+
+// RequestIDCleared returns if the "request_id" field was cleared in this mutation.
+func (m *StatusUpdateMutation) RequestIDCleared() bool {
+	_, ok := m.clearedFields[statusupdate.FieldRequestID]
+	return ok
+}
+
+// ResetRequestID resets all changes to the "request_id" field.
+func (m *StatusUpdateMutation) ResetRequestID() {
+	m.request_id = nil
+	delete(m.clearedFields, statusupdate.FieldRequestID)
+}
+
 // SetPostedAt sets the "posted_at" field.
 func (m *StatusUpdateMutation) SetPostedAt(t time.Time) {
 	m.posted_at = &t
@@ -18140,7 +18263,7 @@ func (m *StatusUpdateMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *StatusUpdateMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 5)
 	if m.incident != nil {
 		fields = append(fields, statusupdate.FieldIncidentID)
 	}
@@ -18149,6 +18272,9 @@ func (m *StatusUpdateMutation) Fields() []string {
 	}
 	if m.message != nil {
 		fields = append(fields, statusupdate.FieldMessage)
+	}
+	if m.request_id != nil {
+		fields = append(fields, statusupdate.FieldRequestID)
 	}
 	if m.posted_at != nil {
 		fields = append(fields, statusupdate.FieldPostedAt)
@@ -18167,6 +18293,8 @@ func (m *StatusUpdateMutation) Field(name string) (ent.Value, bool) {
 		return m.Status()
 	case statusupdate.FieldMessage:
 		return m.Message()
+	case statusupdate.FieldRequestID:
+		return m.RequestID()
 	case statusupdate.FieldPostedAt:
 		return m.PostedAt()
 	}
@@ -18184,6 +18312,8 @@ func (m *StatusUpdateMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldStatus(ctx)
 	case statusupdate.FieldMessage:
 		return m.OldMessage(ctx)
+	case statusupdate.FieldRequestID:
+		return m.OldRequestID(ctx)
 	case statusupdate.FieldPostedAt:
 		return m.OldPostedAt(ctx)
 	}
@@ -18215,6 +18345,13 @@ func (m *StatusUpdateMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetMessage(v)
+		return nil
+	case statusupdate.FieldRequestID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRequestID(v)
 		return nil
 	case statusupdate.FieldPostedAt:
 		v, ok := value.(time.Time)
@@ -18255,7 +18392,11 @@ func (m *StatusUpdateMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *StatusUpdateMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(statusupdate.FieldRequestID) {
+		fields = append(fields, statusupdate.FieldRequestID)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -18268,6 +18409,11 @@ func (m *StatusUpdateMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *StatusUpdateMutation) ClearField(name string) error {
+	switch name {
+	case statusupdate.FieldRequestID:
+		m.ClearRequestID()
+		return nil
+	}
 	return fmt.Errorf("unknown StatusUpdate nullable field %s", name)
 }
 
@@ -18283,6 +18429,9 @@ func (m *StatusUpdateMutation) ResetField(name string) error {
 		return nil
 	case statusupdate.FieldMessage:
 		m.ResetMessage()
+		return nil
+	case statusupdate.FieldRequestID:
+		m.ResetRequestID()
 		return nil
 	case statusupdate.FieldPostedAt:
 		m.ResetPostedAt()

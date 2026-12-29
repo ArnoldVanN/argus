@@ -318,6 +318,9 @@ func (_u *IncidentUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.EndsAtCleared() {
 		_spec.ClearField(incident.FieldEndsAt, field.TypeTime)
 	}
+	if _u.mutation.RequestIDCleared() {
+		_spec.ClearField(incident.FieldRequestID, field.TypeString)
+	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(incident.FieldUpdatedAt, field.TypeTime, value)
 	}
@@ -704,6 +707,9 @@ func (_u *IncidentUpdateOne) sqlSave(ctx context.Context) (_node *Incident, err 
 	}
 	if _u.mutation.EndsAtCleared() {
 		_spec.ClearField(incident.FieldEndsAt, field.TypeTime)
+	}
+	if _u.mutation.RequestIDCleared() {
+		_spec.ClearField(incident.FieldRequestID, field.TypeString)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(incident.FieldUpdatedAt, field.TypeTime, value)

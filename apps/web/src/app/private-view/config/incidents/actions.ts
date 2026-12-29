@@ -47,7 +47,10 @@ function apiError<F>(err: unknown, fields: (keyof F & string)[]): ActionState<F>
   return { error: editorError(err) }
 }
 
-export async function createIncident(fields: NewIncidentFields): Promise<ActionState<NewIncidentFields>> {
+export async function createIncident(
+  fields: NewIncidentFields,
+  requestId: string,
+): Promise<ActionState<NewIncidentFields>> {
   const parsed = newIncidentSchema.safeParse(fields)
   if (!parsed.success) return invalid(parsed.error.issues)
   const f = parsed.data
@@ -65,6 +68,7 @@ export async function createIncident(fields: NewIncidentFields): Promise<ActionS
       startedAt: instant(f.start, f.timezone),
       endsAt: f.kind === "announcement" ? instant(f.end, f.timezone) : undefined,
       silent: !f.notify,
+      requestId,
     })
     id = String(incident!.id)
   } catch (err) {
@@ -95,7 +99,11 @@ export async function editIncident(id: string, fields: DetailsFields): Promise<A
   return { saved: true }
 }
 
-export async function postUpdate(incidentId: string, fields: UpdateFields): Promise<ActionState<UpdateFields>> {
+export async function postUpdate(
+  incidentId: string,
+  fields: UpdateFields,
+  requestId: string,
+): Promise<ActionState<UpdateFields>> {
   const parsed = updateSchema.safeParse(fields)
   if (!parsed.success) return invalid(parsed.error.issues)
   const f = parsed.data
@@ -108,6 +116,7 @@ export async function postUpdate(incidentId: string, fields: UpdateFields): Prom
       message: f.message,
       postedAt: instant(f.postedAt, f.timezone),
       silent: !f.notify,
+      requestId,
     })
   } catch (err) {
     return apiError(err, [])

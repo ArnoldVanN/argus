@@ -103,6 +103,20 @@ func (_c *IncidentCreate) SetNillableEndsAt(v *time.Time) *IncidentCreate {
 	return _c
 }
 
+// SetRequestID sets the "request_id" field.
+func (_c *IncidentCreate) SetRequestID(v string) *IncidentCreate {
+	_c.mutation.SetRequestID(v)
+	return _c
+}
+
+// SetNillableRequestID sets the "request_id" field if the given value is not nil.
+func (_c *IncidentCreate) SetNillableRequestID(v *string) *IncidentCreate {
+	if v != nil {
+		_c.SetRequestID(*v)
+	}
+	return _c
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_c *IncidentCreate) SetUpdatedAt(v time.Time) *IncidentCreate {
 	_c.mutation.SetUpdatedAt(v)
@@ -274,6 +288,10 @@ func (_c *IncidentCreate) createSpec() (*Incident, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.EndsAt(); ok {
 		_spec.SetField(incident.FieldEndsAt, field.TypeTime, value)
 		_node.EndsAt = &value
+	}
+	if value, ok := _c.mutation.RequestID(); ok {
+		_spec.SetField(incident.FieldRequestID, field.TypeString, value)
+		_node.RequestID = value
 	}
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(incident.FieldUpdatedAt, field.TypeTime, value)
@@ -483,6 +501,11 @@ func (u *IncidentUpsert) UpdateUpdatedAt() *IncidentUpsert {
 //		Exec(ctx)
 func (u *IncidentUpsertOne) UpdateNewValues() *IncidentUpsertOne {
 	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.RequestID(); exists {
+			s.SetIgnore(incident.FieldRequestID)
+		}
+	}))
 	return u
 }
 
@@ -834,6 +857,13 @@ type IncidentUpsertBulk struct {
 //		Exec(ctx)
 func (u *IncidentUpsertBulk) UpdateNewValues() *IncidentUpsertBulk {
 	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.RequestID(); exists {
+				s.SetIgnore(incident.FieldRequestID)
+			}
+		}
+	}))
 	return u
 }
 

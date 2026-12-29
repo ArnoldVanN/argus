@@ -4,6 +4,9 @@ import { z } from "zod"
 
 export const REQUIRED = "Required"
 
+export const NO_ANSWER =
+  "Argus didn't answer, and the change may already be saved. Try again before you change anything."
+
 const KEY = /^[a-z0-9][a-z0-9_-]*$/
 const KEY_MESSAGE = "Lowercase letters, digits, - and _ only, starting with a letter or digit"
 

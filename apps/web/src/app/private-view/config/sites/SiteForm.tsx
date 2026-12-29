@@ -6,9 +6,10 @@ import { FormProvider, useForm, useWatch } from "react-hook-form"
 import { formFields, type KeyOption, ReadOnly, Section, useFieldErrors } from "@/components/config-form"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { useCatchLostSave } from "@/lib/lost-request"
 import { POWERED_BY_OPTIONS, type SiteFields, siteSchemaFor } from "@/lib/site-form"
 import { NewDashboardDialog } from "../dashboards/NewDashboardDialog"
-import { saveSite } from "./actions"
+import { saveSite, type SaveState } from "./actions"
 import { ProposeHint, useProposesNew } from "../git-mode"
 
 const { TextField, SelectField, CheckField, KeyListField } = formFields<SiteFields>()
@@ -49,6 +50,7 @@ export function SiteForm({
   })
   const [pending, startTransition] = useTransition()
   const showFieldErrors = useFieldErrors(form, pending)
+  const catchLostSave = useCatchLostSave()
   const [error, setError] = useState<string>()
   const [key, allDashboards, isPrivate, publicOnly, emailSubscribers] = useWatch({
     control: form.control,
@@ -64,7 +66,7 @@ export function SiteForm({
   const submit = form.handleSubmit((fields) =>
     startTransition(async () => {
       setError(undefined)
-      const res = await saveSite(fields, { create: !existing, propose })
+      const res: SaveState | undefined = await catchLostSave(fields, saveSite(fields, { create: !existing, propose }))
       if (res?.error) setError(res.error)
       showFieldErrors(res?.fieldErrors)
     }),

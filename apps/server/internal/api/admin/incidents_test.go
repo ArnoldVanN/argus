@@ -2,19 +2,24 @@ package admin_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/ArnoldVanN/argus/apps/server/ent"
+	"github.com/ArnoldVanN/argus/apps/server/ent/auditentry"
 	"github.com/ArnoldVanN/argus/apps/server/ent/endpoint"
 	"github.com/ArnoldVanN/argus/apps/server/internal/api/admin"
 	"github.com/ArnoldVanN/argus/apps/server/internal/api/auth"
 	"github.com/ArnoldVanN/argus/apps/server/internal/api/status"
+	"github.com/ArnoldVanN/argus/apps/server/internal/audit"
 	"github.com/ArnoldVanN/argus/apps/server/internal/config"
 	"github.com/ArnoldVanN/argus/apps/server/internal/monitor/jobs"
 	"github.com/ArnoldVanN/argus/apps/server/internal/store/events"
@@ -549,4 +554,197 @@ sites:
 			t.Errorf("paged %v, want %v", seen, want)
 		}
 	})
+}
+
+// TestRepeatedPosts repeats requests whose response the caller never received.
+func TestRepeatedPosts(t *testing.T) {
+	d := testdb.New(t)
+	cfg, err := config.Parse([]byte(`
+smtp: { host: mail.test, from: status@main.test }
+endpoints: [{ key: web, url: "https://example.com", conditions: ["[STATUS] == 200"] }]
+dashboards: [{ key: main, sections: [{ endpoints: [web] }] }]
+sites:
+  - { key: main, hosts: [status.main.test], dashboards: [main], subscribers: { email: true } }
+  - { key: other, hosts: [status.other.test], dashboards: [main] }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := audit.WithActor(context.Background(), audit.Actor{Kind: audit.ActorUser, ID: "oidc:ed", Name: "Ed"})
+	if err := jobs.SyncConfig(ctx, d, cfg, 0, "test"); err != nil {
+		t.Fatal(err)
+	}
+	d.Ent.Subscriber.Create().SetSite("main").SetEmail("ann@example.com").SetToken("t").SetConfirmedAt(time.Now()).ExecX(ctx)
+	mux := http.NewServeMux()
+	mux.Handle(adminv1connect.NewIncidentServiceHandler(
+		admin.IncidentService{Service: &admin.Service{DB: d, Sites: sites.New(d, cfg.UI)}},
+		connect.WithInterceptors(auth.NewAdminInterceptor([]string{key}, nil, users.Editor), admin.AuditInterceptor(d.Ent)),
+	))
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	c := adminv1connect.NewIncidentServiceClient(http.DefaultClient, srv.URL, bearer(key))
+
+	emails := func() int { return d.Ent.SubscriberMessage.Query().CountX(ctx) }
+	recorded := func() int {
+		return d.Ent.AuditEntry.Query().Where(auditentry.KindIn(audit.KindIncident, audit.KindStatusUpdate)).CountX(ctx)
+	}
+	create := func(site, id string) (*adminv1.CreateIncidentResponse, error) {
+		resp, err := c.CreateIncident(ctx, connect.NewRequest(&adminv1.CreateIncidentRequest{
+			Site: site, Kind: kindIncident, Title: "Down", Message: "Looking", Status: investigating, RequestId: id,
+		}))
+		if err != nil {
+			return nil, err
+		}
+		return resp.Msg, nil
+	}
+	post := func(r *adminv1.PostStatusUpdateRequest) (*adminv1.PostStatusUpdateResponse, error) {
+		resp, err := c.PostStatusUpdate(ctx, connect.NewRequest(r))
+		if err != nil {
+			return nil, err
+		}
+		return resp.Msg, nil
+	}
+
+	first, err := create("main", "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	down := first.Incident.Id
+	repeat, err := create("main", "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.AlreadyPosted || !repeat.AlreadyPosted || repeat.Incident.Id != down || len(repeat.Incident.Updates) != 1 {
+		t.Errorf("repeated incident = %v, want incident %d", repeat, down)
+	}
+	if emails() != 1 || recorded() != 1 {
+		t.Errorf("%d emails and %d audit entries after repeating an incident, want one of each", emails(), recorded())
+	}
+	if elsewhere, err := create("other", "a"); err != nil || elsewhere.AlreadyPosted || elsewhere.Incident.Id == down {
+		t.Errorf("another site's incident with the same ID = %v, %v, want a new one", elsewhere, err)
+	}
+
+	update := &adminv1.PostStatusUpdateRequest{IncidentId: down, Status: monitoring, Message: "Fix deployed", RequestId: "a", PostedAt: timestamppb.Now()}
+	posted, err := post(update)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := post(&adminv1.PostStatusUpdateRequest{IncidentId: down, Status: resolved, Message: "Fixed", RequestId: "b"}); err != nil {
+		t.Fatal(err)
+	}
+	sent, entries := emails(), recorded()
+	again, err := post(update)
+	if err != nil {
+		t.Fatalf("repeating an update after a later one: %v", err)
+	}
+	if posted.AlreadyPosted || !again.AlreadyPosted || again.Update.GetId() != posted.Update.Id || len(again.Incident.Updates) != 3 || again.Incident.Status != resolved {
+		t.Errorf("repeated update = %v, want update %d and the incident still resolved", again, posted.Update.Id)
+	}
+	if emails() != sent || recorded() != entries {
+		t.Errorf("repeating an update sent %d emails and recorded %d audit entries", emails()-sent, recorded()-entries)
+	}
+	second, err := create("main", "b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, err := post(&adminv1.PostStatusUpdateRequest{IncidentId: second.Incident.Id, Status: monitoring, Message: "x", RequestId: "a"}); err != nil || res.AlreadyPosted {
+		t.Errorf("another incident's update with the same ID = %v, %v, want it posted", res, err)
+	}
+	for range 2 {
+		if res, err := post(&adminv1.PostStatusUpdateRequest{IncidentId: second.Incident.Id, Status: monitoring, Message: "No ID"}); err != nil || res.AlreadyPosted {
+			t.Errorf("update without an ID = %v, %v, want it posted", res, err)
+		}
+	}
+
+	tooLong := strings.Repeat("x", 101)
+	if _, err := create("main", tooLong); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("incident with a long request ID: %v, want invalid argument", err)
+	}
+	if _, err := post(&adminv1.PostStatusUpdateRequest{IncidentId: down, Status: monitoring, Message: "x", RequestId: tooLong}); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("update with a long request ID: %v, want invalid argument", err)
+	}
+
+	before := emails()
+	atOnce := func(run func() (id int64, repeated bool, err error)) {
+		t.Helper()
+		type result struct {
+			id       int64
+			repeated bool
+			err      error
+		}
+		results := make(chan result, 8)
+		for range cap(results) {
+			go func() {
+				id, repeated, err := run()
+				results <- result{id, repeated, err}
+			}()
+		}
+		ids, new := map[int64]bool{}, 0
+		for range cap(results) {
+			r := <-results
+			if r.err != nil {
+				t.Fatal(r.err)
+			}
+			ids[r.id] = true
+			if !r.repeated {
+				new++
+			}
+		}
+		if len(ids) != 1 || new != 1 {
+			t.Errorf("%d posts with IDs %v from requests sent at once, want one", new, ids)
+		}
+	}
+	atOnce(func() (int64, bool, error) {
+		res, err := create("main", "at once")
+		return res.GetIncident().GetId(), res.GetAlreadyPosted(), err
+	})
+	atOnce(func() (int64, bool, error) {
+		res, err := post(&adminv1.PostStatusUpdateRequest{IncidentId: down, Status: monitoring, Message: "x", RequestId: "at once"})
+		return res.GetUpdate().GetId(), res.GetAlreadyPosted(), err
+	})
+	if n := emails() - before; n != 2 {
+		t.Errorf("%d emails for the requests sent at once, want one per post", n)
+	}
+
+	// Silent, because queueing the email loads the incident too.
+	slow := &adminv1.CreateIncidentRequest{
+		Site: "main", Kind: kindIncident, Title: "Slow", Message: "Looking", Status: investigating,
+		EndpointKeys: []string{"web"}, RequestId: "slow", Silent: true,
+	}
+	failFirst, failNextLoad := true, false
+	d.Ent.StatusUpdate.Use(func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			failNextLoad, failFirst = failFirst, false
+			return next.Mutate(ctx, m)
+		})
+	})
+	d.Ent.Incident.Intercept(ent.InterceptFunc(func(next ent.Querier) ent.Querier {
+		return ent.QuerierFunc(func(ctx context.Context, q ent.Query) (ent.Value, error) {
+			if failNextLoad {
+				failNextLoad = false
+				return nil, errors.New("connection lost")
+			}
+			return next.Query(ctx, q)
+		})
+	}))
+	entries = recorded()
+	if _, err := c.CreateIncident(ctx, connect.NewRequest(slow)); err == nil {
+		t.Fatal("creating an incident succeeded although loading it failed")
+	}
+	created, err := c.CreateIncident(ctx, connect.NewRequest(slow))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := recorded() - entries; n != 1 {
+		t.Errorf("%d audit entries for an incident whose first request failed, want 1", n)
+	}
+
+	d.Ent.Endpoint.Delete().Where(endpoint.Key("web")).ExecX(ctx)
+	repeated, err := c.CreateIncident(ctx, connect.NewRequest(slow))
+	if err != nil {
+		t.Fatalf("repeating an incident after its endpoint was deleted: %v", err)
+	}
+	if !repeated.Msg.AlreadyPosted || repeated.Msg.Incident.Id != created.Msg.Incident.Id {
+		t.Errorf("repeated incident = %v, want incident %d", repeated.Msg, created.Msg.Incident.Id)
+	}
 }

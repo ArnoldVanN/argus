@@ -380,7 +380,12 @@ type CreateIncidentRequest struct {
 	// Announcements only.
 	EndsAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
 	// Doesn't email the first update to the site's subscribers.
-	Silent        bool `protobuf:"varint,9,opt,name=silent,proto3" json:"silent,omitempty"`
+	Silent bool `protobuf:"varint,9,opt,name=silent,proto3" json:"silent,omitempty"`
+	// An ID the caller generates, such as a UUID, so the request can be
+	// repeated safely when its response is lost. A request with the ID of an
+	// incident on the same site returns that incident, and changes and emails
+	// nothing.
+	RequestId     string `protobuf:"bytes,10,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -478,9 +483,18 @@ func (x *CreateIncidentRequest) GetSilent() bool {
 	return false
 }
 
+func (x *CreateIncidentRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
 type CreateIncidentResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Incident      *Incident              `protobuf:"bytes,1,opt,name=incident,proto3" json:"incident,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Incident *Incident              `protobuf:"bytes,1,opt,name=incident,proto3" json:"incident,omitempty"`
+	// An earlier request with the same request_id created the incident.
+	AlreadyPosted bool `protobuf:"varint,2,opt,name=already_posted,json=alreadyPosted,proto3" json:"already_posted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -520,6 +534,13 @@ func (x *CreateIncidentResponse) GetIncident() *Incident {
 		return x.Incident
 	}
 	return nil
+}
+
+func (x *CreateIncidentResponse) GetAlreadyPosted() bool {
+	if x != nil {
+		return x.AlreadyPosted
+	}
+	return false
 }
 
 type EditIncidentRequest struct {
@@ -736,7 +757,10 @@ type PostStatusUpdateRequest struct {
 	// update.
 	PostedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=posted_at,json=postedAt,proto3" json:"posted_at,omitempty"`
 	// Doesn't email the update to the site's subscribers.
-	Silent        bool `protobuf:"varint,5,opt,name=silent,proto3" json:"silent,omitempty"`
+	Silent bool `protobuf:"varint,5,opt,name=silent,proto3" json:"silent,omitempty"`
+	// Like CreateIncidentRequest's request_id, for the updates of the same
+	// incident.
+	RequestId     string `protobuf:"bytes,6,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -806,11 +830,20 @@ func (x *PostStatusUpdateRequest) GetSilent() bool {
 	return false
 }
 
+func (x *PostStatusUpdateRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
 type PostStatusUpdateResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Incident *Incident              `protobuf:"bytes,1,opt,name=incident,proto3" json:"incident,omitempty"`
 	// The update posted.
-	Update        *v1.StatusUpdate `protobuf:"bytes,2,opt,name=update,proto3" json:"update,omitempty"`
+	Update *v1.StatusUpdate `protobuf:"bytes,2,opt,name=update,proto3" json:"update,omitempty"`
+	// An earlier request with the same request_id posted the update.
+	AlreadyPosted bool `protobuf:"varint,3,opt,name=already_posted,json=alreadyPosted,proto3" json:"already_posted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -857,6 +890,13 @@ func (x *PostStatusUpdateResponse) GetUpdate() *v1.StatusUpdate {
 		return x.Update
 	}
 	return nil
+}
+
+func (x *PostStatusUpdateResponse) GetAlreadyPosted() bool {
+	if x != nil {
+		return x.AlreadyPosted
+	}
+	return false
 }
 
 type EditStatusUpdateRequest struct {
@@ -1093,7 +1133,7 @@ const file_argus_admin_v1_incidents_proto_rawDesc = "" +
 	"\x12GetIncidentRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\"K\n" +
 	"\x13GetIncidentResponse\x124\n" +
-	"\bincident\x18\x01 \x01(\v2\x18.argus.admin.v1.IncidentR\bincident\"\xf4\x02\n" +
+	"\bincident\x18\x01 \x01(\v2\x18.argus.admin.v1.IncidentR\bincident\"\x93\x03\n" +
 	"\x15CreateIncidentRequest\x12\x12\n" +
 	"\x04site\x18\x01 \x01(\tR\x04site\x121\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1d.argus.common.v1.IncidentKindR\x04kind\x12\x14\n" +
@@ -1104,9 +1144,13 @@ const file_argus_admin_v1_incidents_proto_rawDesc = "" +
 	"\n" +
 	"started_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x123\n" +
 	"\aends_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\x12\x16\n" +
-	"\x06silent\x18\t \x01(\bR\x06silent\"N\n" +
+	"\x06silent\x18\t \x01(\bR\x06silent\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\n" +
+	" \x01(\tR\trequestId\"u\n" +
 	"\x16CreateIncidentResponse\x124\n" +
-	"\bincident\x18\x01 \x01(\v2\x18.argus.admin.v1.IncidentR\bincident\"\xd0\x01\n" +
+	"\bincident\x18\x01 \x01(\v2\x18.argus.admin.v1.IncidentR\bincident\x12%\n" +
+	"\x0ealready_posted\x18\x02 \x01(\bR\ralreadyPosted\"\xd0\x01\n" +
 	"\x13EditIncidentRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12#\n" +
@@ -1118,17 +1162,20 @@ const file_argus_admin_v1_incidents_proto_rawDesc = "" +
 	"\bincident\x18\x01 \x01(\v2\x18.argus.admin.v1.IncidentR\bincident\"'\n" +
 	"\x15DeleteIncidentRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\"\x18\n" +
-	"\x16DeleteIncidentResponse\"\xde\x01\n" +
+	"\x16DeleteIncidentResponse\"\xfd\x01\n" +
 	"\x17PostStatusUpdateRequest\x12\x1f\n" +
 	"\vincident_id\x18\x01 \x01(\x03R\n" +
 	"incidentId\x127\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x1f.argus.common.v1.IncidentStatusR\x06status\x12\x18\n" +
 	"\amessage\x18\x03 \x01(\tR\amessage\x127\n" +
 	"\tposted_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bpostedAt\x12\x16\n" +
-	"\x06silent\x18\x05 \x01(\bR\x06silent\"\x87\x01\n" +
+	"\x06silent\x18\x05 \x01(\bR\x06silent\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x06 \x01(\tR\trequestId\"\xae\x01\n" +
 	"\x18PostStatusUpdateResponse\x124\n" +
 	"\bincident\x18\x01 \x01(\v2\x18.argus.admin.v1.IncidentR\bincident\x125\n" +
-	"\x06update\x18\x02 \x01(\v2\x1d.argus.common.v1.StatusUpdateR\x06update\"\xb5\x01\n" +
+	"\x06update\x18\x02 \x01(\v2\x1d.argus.common.v1.StatusUpdateR\x06update\x12%\n" +
+	"\x0ealready_posted\x18\x03 \x01(\bR\ralreadyPosted\"\xb5\x01\n" +
 	"\x17EditStatusUpdateRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x127\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x1f.argus.common.v1.IncidentStatusR\x06status\x12\x18\n" +

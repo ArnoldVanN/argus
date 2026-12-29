@@ -34,6 +34,8 @@ type Incident struct {
 	ResolvedAt *time.Time `json:"resolved_at,omitempty"`
 	// Announcements only: when they stop being shown without an update that ends them.
 	EndsAt *time.Time `json:"ends_at,omitempty"`
+	// The ID the caller gave the request that created it.
+	RequestID string `json:"request_id,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
 	UpdatedAt time.Time `json:"updated_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -69,7 +71,7 @@ func (*Incident) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case incident.FieldID:
 			values[i] = new(sql.NullInt64)
-		case incident.FieldSite, incident.FieldKind, incident.FieldTitle, incident.FieldStatus:
+		case incident.FieldSite, incident.FieldKind, incident.FieldTitle, incident.FieldStatus, incident.FieldRequestID:
 			values[i] = new(sql.NullString)
 		case incident.FieldStartedAt, incident.FieldResolvedAt, incident.FieldEndsAt, incident.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -146,6 +148,12 @@ func (_m *Incident) assignValues(columns []string, values []any) error {
 				_m.EndsAt = new(time.Time)
 				*_m.EndsAt = value.Time
 			}
+		case incident.FieldRequestID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field request_id", values[i])
+			} else if value.Valid {
+				_m.RequestID = value.String
+			}
 		case incident.FieldUpdatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
@@ -220,6 +228,9 @@ func (_m *Incident) String() string {
 		builder.WriteString("ends_at=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("request_id=")
+	builder.WriteString(_m.RequestID)
 	builder.WriteString(", ")
 	builder.WriteString("updated_at=")
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))

@@ -1,4 +1,4 @@
-h1:O6I5hdh2H+hk/bqpV5KTVaISdQrPGeM4WHAB1zTpS5s=
+h1:AK8Xfi7G1pJFO/Pd9Nz6k/5ZVr8HIEwXy0VbVKHR9mU=
 20261028202337_baseline.sql h1:ybtZJTRy/qlR4GUet/ge3lxXwRrVa2oG5uatdc70nh8=
 20261029163053_add_notifications.sql h1:RoIVvmol2iWFh5i/IgXecpG2FJJf2AimtWzRpYOXS/s=
 20261103200239_add_sessions.sql h1:EUS2bDWkNhn2dSP7Ip09EtwkWoiJolEBi5w/QQ6zEbA=
@@ -32,3 +32,4 @@ h1:O6I5hdh2H+hk/bqpV5KTVaISdQrPGeM4WHAB1zTpS5s=
 20261229002810_add_endpoint_regions.sql h1:uQaiKyYFG0g9jtH1GXh6JlVSIAkhCVTYN15yVXEOlZ4=
 20261229004945_add_region_tokens.sql h1:za6ofZCM75EVfctA6YCnnamkCNKTrypY+WwR1Sgc1Fk=
 20261229013746_add_region_alerts.sql h1:04S6oXsJXkgq+iO+E9qcn93Jlj03TINSCyI/I1Ni3Qw=
+20261229220415_add_request_ids.sql h1:CZgjW3hcMc5/zvlcc/MO1MRFUSpMzHqNE9zcxA69K+M=

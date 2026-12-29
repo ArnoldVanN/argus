@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import type { FieldValues, Path, UseFormReturn } from "react-hook-form"
 import type { Option } from "@/components/config-form"
 import { moveTimes } from "@/lib/incident-form"
@@ -44,6 +44,25 @@ export function useBrowserZone<T extends FieldValues & { timezone: string }>(
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
   }, [form])
 }
+
+// IDs that tell a repeated post from a new one. idFor returns the same ID while
+// the fields stay the same, until forget is called.
+export function useRequestId() {
+  const last = useRef({ fields: "", id: "" })
+  return {
+    idFor(values: object) {
+      const fields = JSON.stringify(values)
+      if (fields !== last.current.fields) last.current = { fields, id: randomId() }
+      return last.current.id
+    },
+    forget() {
+      last.current = { fields: "", id: "" }
+    },
+  }
+}
+
+// Browsers only have crypto.randomUUID on pages served over HTTPS.
+const randomId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join("")
 
 export const zoneHint = (tz: string) => (tz === "UTC" ? "In UTC." : `In your timezone, ${tz}.`)
 

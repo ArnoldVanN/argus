@@ -32,6 +32,8 @@ func (Incident) Fields() []ent.Field {
 			Comment("When the update that resolved it, or ended the announcement, was posted."),
 		field.Time("ends_at").Optional().Nillable().
 			Comment("Announcements only: when they stop being shown without an update that ends them."),
+		field.String("request_id").Optional().Immutable().
+			Comment("The ID the caller gave the request that created it."),
 		field.Time("updated_at").Default(time.Now).UpdateDefault(time.Now),
 	}
 }
@@ -44,7 +46,10 @@ func (Incident) Edges() []ent.Edge {
 }
 
 func (Incident) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("site", "started_at")}
+	return []ent.Index{
+		index.Fields("site", "started_at"),
+		index.Fields("site", "request_id").Unique(),
+	}
 }
 
 // StatusUpdate is one entry of an incident's timeline.
@@ -58,6 +63,8 @@ func (StatusUpdate) Fields() []ent.Field {
 		field.String("status").Default("").
 			Comment("The incident's status from this update on. Empty on an announcement's updates, except resolved on the one that ends it."),
 		field.Text("message"),
+		field.String("request_id").Optional().Immutable().
+			Comment("The ID the caller gave the request that posted it."),
 		field.Time("posted_at").Default(time.Now),
 	}
 }

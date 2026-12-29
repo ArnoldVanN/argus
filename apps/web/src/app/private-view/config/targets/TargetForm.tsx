@@ -7,9 +7,10 @@ import { formFields, ReadOnly, Section, useFieldErrors } from "@/components/conf
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { secretHint } from "@/lib/form-fields"
+import { useCatchLostSave } from "@/lib/lost-request"
 import { TARGET_TYPES, type TargetFields, targetSchema } from "@/lib/target-form"
 import { NewSiteDialog } from "../sites/NewSiteDialog"
-import { saveTarget } from "./actions"
+import { saveTarget, type SaveState } from "./actions"
 import { ProposeHint, useProposesNew } from "../git-mode"
 
 const { TextField, SelectField, SiteField } = formFields<TargetFields>()
@@ -59,6 +60,7 @@ export function TargetForm({
   })
   const [pending, startTransition] = useTransition()
   const showFieldErrors = useFieldErrors(form, pending)
+  const catchLostSave = useCatchLostSave()
   const [error, setError] = useState<string>()
   const [type, site] = useWatch({ control: form.control, name: ["type", "site"] })
   const proposesNew = useProposesNew(site)
@@ -68,7 +70,7 @@ export function TargetForm({
   const submit = form.handleSubmit((fields) =>
     startTransition(async () => {
       setError(undefined)
-      const res = await saveTarget(fields, { create: !existing, propose })
+      const res: SaveState | undefined = await catchLostSave(fields, saveTarget(fields, { create: !existing, propose }))
       if (res?.error) setError(res.error)
       showFieldErrors(res?.fieldErrors)
     }),

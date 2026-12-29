@@ -7,8 +7,9 @@ import { formFields, type KeyOption, type Option, ReadOnly, Section, useFieldErr
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { type NewIncidentFields, newIncidentSchema } from "@/lib/incident-form"
-import { createIncident } from "./actions"
-import { INCIDENT_STATUS_OPTIONS, KIND_OPTIONS, useBrowserZone, zoneHint } from "./fields"
+import { catchLostRequest } from "@/lib/lost-request"
+import { type ActionState, createIncident } from "./actions"
+import { INCIDENT_STATUS_OPTIONS, KIND_OPTIONS, useBrowserZone, useRequestId, zoneHint } from "./fields"
 
 const { TextField, SelectField, KeyListField, CheckField } = formFields<NewIncidentFields>()
 
@@ -32,12 +33,15 @@ export function NewIncidentForm({
   const showFieldErrors = useFieldErrors(form, pending)
   const [error, setError] = useState<string>()
   const [kind, timezone] = useWatch({ control: form.control, name: ["kind", "timezone"] })
+  const requestId = useRequestId()
   useBrowserZone(form, ["start", "end"])
 
   const submit = form.handleSubmit((fields) =>
     startTransition(async () => {
       setError(undefined)
-      const res = await createIncident(fields)
+      const res: ActionState<NewIncidentFields> | undefined = await catchLostRequest(
+        createIncident(fields, requestId.idFor(fields)),
+      )
       if (res?.error) setError(res.error)
       showFieldErrors(res?.fieldErrors)
     }),

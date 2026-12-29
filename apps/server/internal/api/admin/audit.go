@@ -139,9 +139,13 @@ func (a auditInterceptor) record(ctx context.Context, actor audit.Actor, t audit
 			t.key = fieldText(m, t.keyFrom)
 		}
 	}
-	// A propose that no repository defines the item for writes the database
-	// instead, so only a pull request in the response makes it a proposal.
 	if resp != nil {
+		if r, ok := resp.Any().(interface{ GetAlreadyPosted() bool }); ok && r.GetAlreadyPosted() {
+			return
+		}
+		// A propose that no repository defines the item for writes the
+		// database instead, so only a pull request in the response makes it
+		// a proposal.
 		if pr := proposedIn(resp.Any()); pr != "" {
 			e := audit.Entry{Actor: actor, Action: audit.ActionPropose, Kind: t.kind, Key: t.key, Site: t.site, ProposedIn: pr}
 			if t.kind == audit.KindSite {

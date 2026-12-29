@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file argus/admin/v1/incidents.proto.
  */
 export const file_argus_admin_v1_incidents: GenFile = /*@__PURE__*/
-  fileDesc("Ch5hcmd1cy9hZG1pbi92MS9pbmNpZGVudHMucHJvdG8SDmFyZ3VzLmFkbWluLnYxIuYCCghJbmNpZGVudBIKCgJpZBgBIAEoAxIMCgRzaXRlGAIgASgJEisKBGtpbmQYAyABKA4yHS5hcmd1cy5jb21tb24udjEuSW5jaWRlbnRLaW5kEg0KBXRpdGxlGAQgASgJEi8KBnN0YXR1cxgFIAEoDjIfLmFyZ3VzLmNvbW1vbi52MS5JbmNpZGVudFN0YXR1cxIuCgpzdGFydGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtyZXNvbHZlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoHZW5kc19hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNZW5kcG9pbnRfa2V5cxgJIAMoCRIuCgd1cGRhdGVzGAogAygLMh0uYXJndXMuY29tbW9uLnYxLlN0YXR1c1VwZGF0ZSJeChRMaXN0SW5jaWRlbnRzUmVxdWVzdBIMCgRzaXRlGAEgASgJEhEKCW9wZW5fb25seRgCIAEoCBIRCglwYWdlX3NpemUYAyABKAUSEgoKcGFnZV90b2tlbhgEIAEoCSJdChVMaXN0SW5jaWRlbnRzUmVzcG9uc2USKwoJaW5jaWRlbnRzGAEgAygLMhguYXJndXMuYWRtaW4udjEuSW5jaWRlbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIiAKEkdldEluY2lkZW50UmVxdWVzdBIKCgJpZBgBIAEoAyJBChNHZXRJbmNpZGVudFJlc3BvbnNlEioKCGluY2lkZW50GAEgASgLMhguYXJndXMuYWRtaW4udjEuSW5jaWRlbnQipwIKFUNyZWF0ZUluY2lkZW50UmVxdWVzdBIMCgRzaXRlGAEgASgJEisKBGtpbmQYAiABKA4yHS5hcmd1cy5jb21tb24udjEuSW5jaWRlbnRLaW5kEg0KBXRpdGxlGAMgASgJEhUKDWVuZHBvaW50X2tleXMYBCADKAkSLwoGc3RhdHVzGAUgASgOMh8uYXJndXMuY29tbW9uLnYxLkluY2lkZW50U3RhdHVzEg8KB21lc3NhZ2UYBiABKAkSLgoKc3RhcnRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoHZW5kc19hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGc2lsZW50GAkgASgIIkQKFkNyZWF0ZUluY2lkZW50UmVzcG9uc2USKgoIaW5jaWRlbnQYASABKAsyGC5hcmd1cy5hZG1pbi52MS5JbmNpZGVudCKkAQoTRWRpdEluY2lkZW50UmVxdWVzdBIKCgJpZBgBIAEoAxINCgV0aXRsZRgCIAEoCRIVCg1lbmRwb2ludF9rZXlzGAMgAygJEi4KCnN0YXJ0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB2VuZHNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkIKFEVkaXRJbmNpZGVudFJlc3BvbnNlEioKCGluY2lkZW50GAEgASgLMhguYXJndXMuYWRtaW4udjEuSW5jaWRlbnQiIwoVRGVsZXRlSW5jaWRlbnRSZXF1ZXN0EgoKAmlkGAEgASgDIhgKFkRlbGV0ZUluY2lkZW50UmVzcG9uc2UirwEKF1Bvc3RTdGF0dXNVcGRhdGVSZXF1ZXN0EhMKC2luY2lkZW50X2lkGAEgASgDEi8KBnN0YXR1cxgCIAEoDjIfLmFyZ3VzLmNvbW1vbi52MS5JbmNpZGVudFN0YXR1cxIPCgdtZXNzYWdlGAMgASgJEi0KCXBvc3RlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGc2lsZW50GAUgASgIInUKGFBvc3RTdGF0dXNVcGRhdGVSZXNwb25zZRIqCghpbmNpZGVudBgBIAEoCzIYLmFyZ3VzLmFkbWluLnYxLkluY2lkZW50Ei0KBnVwZGF0ZRgCIAEoCzIdLmFyZ3VzLmNvbW1vbi52MS5TdGF0dXNVcGRhdGUilgEKF0VkaXRTdGF0dXNVcGRhdGVSZXF1ZXN0EgoKAmlkGAEgASgDEi8KBnN0YXR1cxgCIAEoDjIfLmFyZ3VzLmNvbW1vbi52MS5JbmNpZGVudFN0YXR1cxIPCgdtZXNzYWdlGAMgASgJEi0KCXBvc3RlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiRgoYRWRpdFN0YXR1c1VwZGF0ZVJlc3BvbnNlEioKCGluY2lkZW50GAEgASgLMhguYXJndXMuYWRtaW4udjEuSW5jaWRlbnQiJwoZRGVsZXRlU3RhdHVzVXBkYXRlUmVxdWVzdBIKCgJpZBgBIAEoAyJIChpEZWxldGVTdGF0dXNVcGRhdGVSZXNwb25zZRIqCghpbmNpZGVudBgBIAEoCzIYLmFyZ3VzLmFkbWluLnYxLkluY2lkZW50Mr8HCg9JbmNpZGVudFNlcnZpY2USXAoNTGlzdEluY2lkZW50cxIkLmFyZ3VzLmFkbWluLnYxLkxpc3RJbmNpZGVudHNSZXF1ZXN0GiUuYXJndXMuYWRtaW4udjEuTGlzdEluY2lkZW50c1Jlc3BvbnNlElYKC0dldEluY2lkZW50EiIuYXJndXMuYWRtaW4udjEuR2V0SW5jaWRlbnRSZXF1ZXN0GiMuYXJndXMuYWRtaW4udjEuR2V0SW5jaWRlbnRSZXNwb25zZRKCAQoOQ3JlYXRlSW5jaWRlbnQSJS5hcmd1cy5hZG1pbi52MS5DcmVhdGVJbmNpZGVudFJlcXVlc3QaJi5hcmd1cy5hZG1pbi52MS5DcmVhdGVJbmNpZGVudFJlc3BvbnNlIiGCtRgdCghpbmNpZGVudBoEc2l0ZSILaW5jaWRlbnQuaWQSbQoMRWRpdEluY2lkZW50EiMuYXJndXMuYWRtaW4udjEuRWRpdEluY2lkZW50UmVxdWVzdBokLmFyZ3VzLmFkbWluLnYxLkVkaXRJbmNpZGVudFJlc3BvbnNlIhKCtRgOCghpbmNpZGVudBICaWQScwoORGVsZXRlSW5jaWRlbnQSJS5hcmd1cy5hZG1pbi52MS5EZWxldGVJbmNpZGVudFJlcXVlc3QaJi5hcmd1cy5hZG1pbi52MS5EZWxldGVJbmNpZGVudFJlc3BvbnNlIhKCtRgOCghpbmNpZGVudBICaWQShQEKEFBvc3RTdGF0dXNVcGRhdGUSJy5hcmd1cy5hZG1pbi52MS5Qb3N0U3RhdHVzVXBkYXRlUmVxdWVzdBooLmFyZ3VzLmFkbWluLnYxLlBvc3RTdGF0dXNVcGRhdGVSZXNwb25zZSIegrUYGgoNc3RhdHVzX3VwZGF0ZSIJdXBkYXRlLmlkEn4KEEVkaXRTdGF0dXNVcGRhdGUSJy5hcmd1cy5hZG1pbi52MS5FZGl0U3RhdHVzVXBkYXRlUmVxdWVzdBooLmFyZ3VzLmFkbWluLnYxLkVkaXRTdGF0dXNVcGRhdGVSZXNwb25zZSIXgrUYEwoNc3RhdHVzX3VwZGF0ZRICaWQShAEKEkRlbGV0ZVN0YXR1c1VwZGF0ZRIpLmFyZ3VzLmFkbWluLnYxLkRlbGV0ZVN0YXR1c1VwZGF0ZVJlcXVlc3QaKi5hcmd1cy5hZG1pbi52MS5EZWxldGVTdGF0dXNVcGRhdGVSZXNwb25zZSIXgrUYEwoNc3RhdHVzX3VwZGF0ZRICaWRiBnByb3RvMw", [file_google_protobuf_timestamp, file_argus_admin_v1_options, file_argus_common_v1_common]);
+  fileDesc("Ch5hcmd1cy9hZG1pbi92MS9pbmNpZGVudHMucHJvdG8SDmFyZ3VzLmFkbWluLnYxIuYCCghJbmNpZGVudBIKCgJpZBgBIAEoAxIMCgRzaXRlGAIgASgJEisKBGtpbmQYAyABKA4yHS5hcmd1cy5jb21tb24udjEuSW5jaWRlbnRLaW5kEg0KBXRpdGxlGAQgASgJEi8KBnN0YXR1cxgFIAEoDjIfLmFyZ3VzLmNvbW1vbi52MS5JbmNpZGVudFN0YXR1cxIuCgpzdGFydGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtyZXNvbHZlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoHZW5kc19hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNZW5kcG9pbnRfa2V5cxgJIAMoCRIuCgd1cGRhdGVzGAogAygLMh0uYXJndXMuY29tbW9uLnYxLlN0YXR1c1VwZGF0ZSJeChRMaXN0SW5jaWRlbnRzUmVxdWVzdBIMCgRzaXRlGAEgASgJEhEKCW9wZW5fb25seRgCIAEoCBIRCglwYWdlX3NpemUYAyABKAUSEgoKcGFnZV90b2tlbhgEIAEoCSJdChVMaXN0SW5jaWRlbnRzUmVzcG9uc2USKwoJaW5jaWRlbnRzGAEgAygLMhguYXJndXMuYWRtaW4udjEuSW5jaWRlbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIiAKEkdldEluY2lkZW50UmVxdWVzdBIKCgJpZBgBIAEoAyJBChNHZXRJbmNpZGVudFJlc3BvbnNlEioKCGluY2lkZW50GAEgASgLMhguYXJndXMuYWRtaW4udjEuSW5jaWRlbnQiuwIKFUNyZWF0ZUluY2lkZW50UmVxdWVzdBIMCgRzaXRlGAEgASgJEisKBGtpbmQYAiABKA4yHS5hcmd1cy5jb21tb24udjEuSW5jaWRlbnRLaW5kEg0KBXRpdGxlGAMgASgJEhUKDWVuZHBvaW50X2tleXMYBCADKAkSLwoGc3RhdHVzGAUgASgOMh8uYXJndXMuY29tbW9uLnYxLkluY2lkZW50U3RhdHVzEg8KB21lc3NhZ2UYBiABKAkSLgoKc3RhcnRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoHZW5kc19hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGc2lsZW50GAkgASgIEhIKCnJlcXVlc3RfaWQYCiABKAkiXAoWQ3JlYXRlSW5jaWRlbnRSZXNwb25zZRIqCghpbmNpZGVudBgBIAEoCzIYLmFyZ3VzLmFkbWluLnYxLkluY2lkZW50EhYKDmFscmVhZHlfcG9zdGVkGAIgASgIIqQBChNFZGl0SW5jaWRlbnRSZXF1ZXN0EgoKAmlkGAEgASgDEg0KBXRpdGxlGAIgASgJEhUKDWVuZHBvaW50X2tleXMYAyADKAkSLgoKc3RhcnRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoHZW5kc19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiQgoURWRpdEluY2lkZW50UmVzcG9uc2USKgoIaW5jaWRlbnQYASABKAsyGC5hcmd1cy5hZG1pbi52MS5JbmNpZGVudCIjChVEZWxldGVJbmNpZGVudFJlcXVlc3QSCgoCaWQYASABKAMiGAoWRGVsZXRlSW5jaWRlbnRSZXNwb25zZSLDAQoXUG9zdFN0YXR1c1VwZGF0ZVJlcXVlc3QSEwoLaW5jaWRlbnRfaWQYASABKAMSLwoGc3RhdHVzGAIgASgOMh8uYXJndXMuY29tbW9uLnYxLkluY2lkZW50U3RhdHVzEg8KB21lc3NhZ2UYAyABKAkSLQoJcG9zdGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZzaWxlbnQYBSABKAgSEgoKcmVxdWVzdF9pZBgGIAEoCSKNAQoYUG9zdFN0YXR1c1VwZGF0ZVJlc3BvbnNlEioKCGluY2lkZW50GAEgASgLMhguYXJndXMuYWRtaW4udjEuSW5jaWRlbnQSLQoGdXBkYXRlGAIgASgLMh0uYXJndXMuY29tbW9uLnYxLlN0YXR1c1VwZGF0ZRIWCg5hbHJlYWR5X3Bvc3RlZBgDIAEoCCKWAQoXRWRpdFN0YXR1c1VwZGF0ZVJlcXVlc3QSCgoCaWQYASABKAMSLwoGc3RhdHVzGAIgASgOMh8uYXJndXMuY29tbW9uLnYxLkluY2lkZW50U3RhdHVzEg8KB21lc3NhZ2UYAyABKAkSLQoJcG9zdGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJGChhFZGl0U3RhdHVzVXBkYXRlUmVzcG9uc2USKgoIaW5jaWRlbnQYASABKAsyGC5hcmd1cy5hZG1pbi52MS5JbmNpZGVudCInChlEZWxldGVTdGF0dXNVcGRhdGVSZXF1ZXN0EgoKAmlkGAEgASgDIkgKGkRlbGV0ZVN0YXR1c1VwZGF0ZVJlc3BvbnNlEioKCGluY2lkZW50GAEgASgLMhguYXJndXMuYWRtaW4udjEuSW5jaWRlbnQyvwcKD0luY2lkZW50U2VydmljZRJcCg1MaXN0SW5jaWRlbnRzEiQuYXJndXMuYWRtaW4udjEuTGlzdEluY2lkZW50c1JlcXVlc3QaJS5hcmd1cy5hZG1pbi52MS5MaXN0SW5jaWRlbnRzUmVzcG9uc2USVgoLR2V0SW5jaWRlbnQSIi5hcmd1cy5hZG1pbi52MS5HZXRJbmNpZGVudFJlcXVlc3QaIy5hcmd1cy5hZG1pbi52MS5HZXRJbmNpZGVudFJlc3BvbnNlEoIBCg5DcmVhdGVJbmNpZGVudBIlLmFyZ3VzLmFkbWluLnYxLkNyZWF0ZUluY2lkZW50UmVxdWVzdBomLmFyZ3VzLmFkbWluLnYxLkNyZWF0ZUluY2lkZW50UmVzcG9uc2UiIYK1GB0KCGluY2lkZW50GgRzaXRlIgtpbmNpZGVudC5pZBJtCgxFZGl0SW5jaWRlbnQSIy5hcmd1cy5hZG1pbi52MS5FZGl0SW5jaWRlbnRSZXF1ZXN0GiQuYXJndXMuYWRtaW4udjEuRWRpdEluY2lkZW50UmVzcG9uc2UiEoK1GA4KCGluY2lkZW50EgJpZBJzCg5EZWxldGVJbmNpZGVudBIlLmFyZ3VzLmFkbWluLnYxLkRlbGV0ZUluY2lkZW50UmVxdWVzdBomLmFyZ3VzLmFkbWluLnYxLkRlbGV0ZUluY2lkZW50UmVzcG9uc2UiEoK1GA4KCGluY2lkZW50EgJpZBKFAQoQUG9zdFN0YXR1c1VwZGF0ZRInLmFyZ3VzLmFkbWluLnYxLlBvc3RTdGF0dXNVcGRhdGVSZXF1ZXN0GiguYXJndXMuYWRtaW4udjEuUG9zdFN0YXR1c1VwZGF0ZVJlc3BvbnNlIh6CtRgaCg1zdGF0dXNfdXBkYXRlIgl1cGRhdGUuaWQSfgoQRWRpdFN0YXR1c1VwZGF0ZRInLmFyZ3VzLmFkbWluLnYxLkVkaXRTdGF0dXNVcGRhdGVSZXF1ZXN0GiguYXJndXMuYWRtaW4udjEuRWRpdFN0YXR1c1VwZGF0ZVJlc3BvbnNlIheCtRgTCg1zdGF0dXNfdXBkYXRlEgJpZBKEAQoSRGVsZXRlU3RhdHVzVXBkYXRlEikuYXJndXMuYWRtaW4udjEuRGVsZXRlU3RhdHVzVXBkYXRlUmVxdWVzdBoqLmFyZ3VzLmFkbWluLnYxLkRlbGV0ZVN0YXR1c1VwZGF0ZVJlc3BvbnNlIheCtRgTCg1zdGF0dXNfdXBkYXRlEgJpZGIGcHJvdG8z", [file_google_protobuf_timestamp, file_argus_admin_v1_options, file_argus_common_v1_common]);
 
 /**
  * @generated from message argus.admin.v1.Incident
@@ -398,6 +398,16 @@ export type CreateIncidentRequest = Message<"argus.admin.v1.CreateIncidentReques
    * @generated from field: bool silent = 9;
    */
   silent: boolean;
+
+  /**
+   * An ID the caller generates, such as a UUID, so the request can be
+   * repeated safely when its response is lost. A request with the ID of an
+   * incident on the same site returns that incident, and changes and emails
+   * nothing.
+   *
+   * @generated from field: string request_id = 10;
+   */
+  requestId: string;
 };
 
 /**
@@ -460,6 +470,16 @@ export type CreateIncidentRequestJson = {
    * @generated from field: bool silent = 9;
    */
   silent?: boolean;
+
+  /**
+   * An ID the caller generates, such as a UUID, so the request can be
+   * repeated safely when its response is lost. A request with the ID of an
+   * incident on the same site returns that incident, and changes and emails
+   * nothing.
+   *
+   * @generated from field: string request_id = 10;
+   */
+  requestId?: string;
 };
 
 /**
@@ -477,6 +497,13 @@ export type CreateIncidentResponse = Message<"argus.admin.v1.CreateIncidentRespo
    * @generated from field: argus.admin.v1.Incident incident = 1;
    */
   incident?: Incident | undefined;
+
+  /**
+   * An earlier request with the same request_id created the incident.
+   *
+   * @generated from field: bool already_posted = 2;
+   */
+  alreadyPosted: boolean;
 };
 
 /**
@@ -487,6 +514,13 @@ export type CreateIncidentResponseJson = {
    * @generated from field: argus.admin.v1.Incident incident = 1;
    */
   incident?: IncidentJson;
+
+  /**
+   * An earlier request with the same request_id created the incident.
+   *
+   * @generated from field: bool already_posted = 2;
+   */
+  alreadyPosted?: boolean;
 };
 
 /**
@@ -682,6 +716,14 @@ export type PostStatusUpdateRequest = Message<"argus.admin.v1.PostStatusUpdateRe
    * @generated from field: bool silent = 5;
    */
   silent: boolean;
+
+  /**
+   * Like CreateIncidentRequest's request_id, for the updates of the same
+   * incident.
+   *
+   * @generated from field: string request_id = 6;
+   */
+  requestId: string;
 };
 
 /**
@@ -720,6 +762,14 @@ export type PostStatusUpdateRequestJson = {
    * @generated from field: bool silent = 5;
    */
   silent?: boolean;
+
+  /**
+   * Like CreateIncidentRequest's request_id, for the updates of the same
+   * incident.
+   *
+   * @generated from field: string request_id = 6;
+   */
+  requestId?: string;
 };
 
 /**
@@ -744,6 +794,13 @@ export type PostStatusUpdateResponse = Message<"argus.admin.v1.PostStatusUpdateR
    * @generated from field: argus.common.v1.StatusUpdate update = 2;
    */
   update?: StatusUpdate | undefined;
+
+  /**
+   * An earlier request with the same request_id posted the update.
+   *
+   * @generated from field: bool already_posted = 3;
+   */
+  alreadyPosted: boolean;
 };
 
 /**
@@ -761,6 +818,13 @@ export type PostStatusUpdateResponseJson = {
    * @generated from field: argus.common.v1.StatusUpdate update = 2;
    */
   update?: StatusUpdateJson;
+
+  /**
+   * An earlier request with the same request_id posted the update.
+   *
+   * @generated from field: bool already_posted = 3;
+   */
+  alreadyPosted?: boolean;
 };
 
 /**
