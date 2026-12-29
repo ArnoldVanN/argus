@@ -153,10 +153,15 @@ sites:
 		t.Errorf("another file in the deployment's repository: %v", err)
 	}
 
-	d.Ent.GitSource.Create().SetKey(gitops.Deployment).SetRepo("acme/ops").SetPath("argus.yaml").SetBranch("main").
-		SetCommit("c1").SetContentCommit("c1").SetContent([]byte(`endpoints: [{ key: b, site: beta, type: push, token: 0123456789abcdef }]`)).ExecX(ctx)
+	deployment := d.Ent.GitSource.Create().SetKey(gitops.Deployment).SetRepo("acme/ops").SetPath("argus.yaml").SetBranch("main").
+		SetCommit("c1").SetContentCommit("c1").SetContent([]byte(`endpoints: [{ key: b, site: beta, type: push, token: 0123456789abcdef }]`)).SaveX(ctx)
 	if _, err := s.DeleteSite(ctx, connect.NewRequest(&adminv1.DeleteSiteRequest{Key: "beta"})); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "endpoint b") {
 		t.Errorf("delete a site the deployment's repository uses: %v", err)
+	}
+	deployment.Update().SetContent([]byte("endpoints: [")).ExecX(ctx)
+	_, err = s.DeleteSite(ctx, connect.NewRequest(&adminv1.DeleteSiteRequest{Key: "beta"}))
+	if err == nil || !strings.Contains(err.Error(), "acme/ops") || !strings.Contains(err.Error(), "argus.yaml") || !strings.Contains(err.Error(), "parse:") {
+		t.Errorf("delete with unreadable deployment file: %v", err)
 	}
 	if !d.Ent.Site.Query().Where(site.Key("beta")).ExistX(ctx) {
 		t.Error("the site was deleted")

@@ -797,7 +797,7 @@ func (rs *Repos) SiteUsed(ctx context.Context, site string) ([]string, error) {
 	}
 	doc, err := Decode(row.Content)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("cannot check site %q in deployment repository %s (%s): %w", site, r.cfg.Repo, r.cfg.Path, err)
 	}
 	var out []string
 	add := func(kind config.Kind, on, key string, refs ...string) {
