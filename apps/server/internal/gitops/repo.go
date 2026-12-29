@@ -470,7 +470,8 @@ func (r *Repo) row(ctx context.Context) (*ent.GitSource, error) {
 	return row, err
 }
 
-// InvalidError is a change that would leave the config invalid.
+// InvalidError is a file that can't be read, or a change that would leave the
+// config invalid.
 type InvalidError struct{ Err error }
 
 func (e *InvalidError) Error() string { return e.Err.Error() }
@@ -797,7 +798,7 @@ func (rs *Repos) SiteUsed(ctx context.Context, site string) ([]string, error) {
 	}
 	doc, err := Decode(row.Content)
 	if err != nil {
-		return nil, fmt.Errorf("cannot check site %q in deployment repository %s (%s): %w", site, r.cfg.Repo, r.cfg.Path, err)
+		return nil, &InvalidError{fmt.Errorf("cannot check site %q in deployment repository %s (%s): %w", site, r.cfg.Repo, r.cfg.Path, err)}
 	}
 	var out []string
 	add := func(kind config.Kind, on, key string, refs ...string) {

@@ -3,9 +3,16 @@
 // Building blocks for the config editor's forms: shadcn fields wired to
 // react-hook-form, inside the form's FormProvider.
 
-import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, PlusIcon, XIcon } from "lucide-react"
-import { createContext, useContext, useId, useState } from "react"
-import { Controller, useFormContext, type FieldPath, type FieldValues } from "react-hook-form"
+import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, CircleAlertIcon, PlusIcon, XIcon } from "lucide-react"
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
+import {
+  Controller,
+  useFormContext,
+  useFormState,
+  type FieldPath,
+  type FieldValues,
+  type UseFormReturn,
+} from "react-hook-form"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -32,6 +39,26 @@ export type Option = { value: string; label: string; description: string }
 // still expand and collapse.
 export const ReadOnly = createContext(false)
 
+// Returns a function that shows the API's errors on their fields. The first
+// field is focused once pending ends, since a disabled field can't be.
+export function useFieldErrors<T extends FieldValues>(form: UseFormReturn<T>, pending: boolean) {
+  const toFocus = useRef<FieldPath<T>>(undefined)
+  useEffect(() => {
+    if (pending || !toFocus.current) return
+    form.setFocus(toFocus.current)
+    toFocus.current = undefined
+  }, [form, pending])
+  return (fieldErrors: Partial<Record<string, string>> = {}) => {
+    for (const [name, message] of Object.entries(fieldErrors)) {
+      form.setError(name as FieldPath<T>, { message })
+      toFocus.current ??= name as FieldPath<T>
+    }
+  }
+}
+
+// A collapsed section keeps its fields mounted, so it can open for one with an
+// error after a save. Otherwise an error could block saving without being
+// visible.
 export function Section({
   title,
   defaultOpen = true,
@@ -42,16 +69,29 @@ export function Section({
   children: React.ReactNode
 }) {
   const readOnly = useContext(ReadOnly)
+  const { submitCount } = useFormState()
+  const [open, setOpen] = useState(defaultOpen)
+  const content = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (content.current?.querySelector("[data-invalid=true]")) setOpen(true)
+  }, [submitCount, readOnly])
   return (
-    <Collapsible defaultOpen={defaultOpen} asChild>
-      <Card className="argus-config-section gap-0 py-0">
+    <Collapsible open={open} onOpenChange={setOpen} asChild>
+      <Card className="argus-config-section group/section gap-0 py-0">
         <CardHeader className="p-0">
           <CollapsibleTrigger className="group flex w-full items-center justify-between px-4 py-3 text-left">
-            <CardTitle className="text-base font-semibold">{title}</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-base font-semibold">
+              {title}
+              <CircleAlertIcon
+                role="img"
+                aria-label="Has an error"
+                className="hidden size-4 text-destructive group-data-[state=closed]/section:group-has-data-[invalid=true]/section:block"
+              />
+            </CardTitle>
             <ChevronDownIcon className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
           </CollapsibleTrigger>
         </CardHeader>
-        <CollapsibleContent>
+        <CollapsibleContent ref={content} forceMount className="data-[state=closed]:hidden">
           <CardContent className="border-t px-4 py-4">
             <fieldset disabled={readOnly} className="grid gap-4 sm:grid-cols-2">
               {children}
@@ -124,6 +164,7 @@ type KeyListFieldProps<T extends FieldValues> = {
   noun: string
   placeholder?: string
   create?: (p: CreateDialogProps) => React.ReactNode
+  onValueChange?: (keys: string[]) => void
 }
 
 // The field components, typed to one form's fields so names are checked.
@@ -174,6 +215,7 @@ function TextField({
             </FieldLabel>
             {input.type === "datetime-local" ? (
               <DateTimePicker
+                ref={field.ref}
                 id={id}
                 value={props.value}
                 onChange={(v) => {
@@ -187,6 +229,7 @@ function TextField({
               />
             ) : input.type === "time" ? (
               <TimePicker
+                ref={field.ref}
                 id={id}
                 value={props.value}
                 onChange={(v) => {
@@ -203,12 +246,24 @@ function TextField({
               <Input {...props} />
             )}
             {hint && <FieldDescription>{hint}</FieldDescription>}
-            <FieldError errors={[fieldState.error]} />
+            {fieldState.error && <TextFieldError error={fieldState.error} />}
           </Field>
         )
       }}
     />
   )
+}
+
+// An error moves the fields below it. One that appears on blur waits for the
+// click that caused the blur. Otherwise it moves the button or checkbox being
+// clicked, and the click is lost.
+function TextFieldError({ error }: { error: { message?: string } }) {
+  const [clickIsOver, setClickIsOver] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setClickIsOver(true), 300)
+    return () => clearTimeout(timer)
+  }, [])
+  return clickIsOver && <FieldError errors={[error]} />
 }
 
 function SelectField({ name, label, options, missing, onValueChange }: SelectFieldProps<FieldValues>) {
@@ -231,7 +286,7 @@ function SelectField({ name, label, options, missing, onValueChange }: SelectFie
                 onValueChange?.(v)
               }}
             >
-              <SelectTrigger id={id} className="w-full" aria-invalid={Boolean(error)}>
+              <SelectTrigger ref={field.ref} id={id} className="w-full" aria-invalid={Boolean(error)}>
                 {/* Only the label in the trigger, not the description. */}
                 <SelectValue>{picked?.label ?? field.value}</SelectValue>
               </SelectTrigger>
@@ -315,6 +370,7 @@ function KeyListField({
   noun,
   placeholder = "Search by key or name",
   create,
+  onValueChange,
 }: KeyListFieldProps<FieldValues>) {
   const { control, getValues, setValue } = useFormContext()
   const id = useId()
@@ -327,7 +383,10 @@ function KeyListField({
       name={name}
       render={({ field, fieldState }) => {
         const keys: string[] = field.value ?? []
-        const set = (next: string[]) => field.onChange(next)
+        const set = (next: string[]) => {
+          field.onChange(next)
+          onValueChange?.(next)
+        }
         const move = (i: number, by: number) => {
           const next = [...keys]
           next.splice(i + by, 0, ...next.splice(i, 1))
@@ -401,7 +460,13 @@ function KeyListField({
               }
               autoHighlight
             >
-              <ComboboxInput id={id} placeholder={placeholder} aria-invalid={fieldState.invalid} className="w-full" />
+              <ComboboxInput
+                ref={field.ref}
+                id={id}
+                placeholder={placeholder}
+                aria-invalid={fieldState.invalid}
+                className="w-full"
+              />
               {/* In a dialog, Radix blocks clicks and scrolling outside its content, where the options are rendered. */}
               <ComboboxContent
                 className="pointer-events-auto"
@@ -507,7 +572,7 @@ function SiteField({ name, label, hint, sites: given, create, disabled }: SiteFi
               value={value || TOP_LEVEL}
               onValueChange={(v) => (v === CREATE ? setCreating(true) : field.onChange(v === TOP_LEVEL ? "" : v))}
             >
-              <SelectTrigger id={id} className="w-full" aria-invalid={fieldState.invalid}>
+              <SelectTrigger ref={field.ref} id={id} className="w-full" aria-invalid={fieldState.invalid}>
                 <SelectValue>{value ? labelFor(value) : "None"}</SelectValue>
               </SelectTrigger>
               <SelectContent>

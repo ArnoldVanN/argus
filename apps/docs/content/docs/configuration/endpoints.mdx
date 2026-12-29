@@ -244,6 +244,7 @@ alerts:
     successThreshold: 2 # consecutive successes before it resolves
     sendOnResolved: true
     sendOnDegraded: true # false only alerts when the endpoint is down
+    sendOnDisrupted: false # true also alerts when fewer regions than the quorum are down
     description: Paging the API team
 ```
 

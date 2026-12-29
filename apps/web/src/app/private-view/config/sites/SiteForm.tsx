@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMemo, useState, useTransition } from "react"
 import { FormProvider, useForm, useWatch } from "react-hook-form"
-import { formFields, type KeyOption, ReadOnly, Section } from "@/components/config-form"
+import { formFields, type KeyOption, ReadOnly, Section, useFieldErrors } from "@/components/config-form"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { POWERED_BY_OPTIONS, type SiteFields, siteSchemaFor } from "@/lib/site-form"
@@ -48,6 +48,7 @@ export function SiteForm({
     mode: "onTouched",
   })
   const [pending, startTransition] = useTransition()
+  const showFieldErrors = useFieldErrors(form, pending)
   const [error, setError] = useState<string>()
   const [key, allDashboards, isPrivate, publicOnly, emailSubscribers] = useWatch({
     control: form.control,
@@ -65,9 +66,7 @@ export function SiteForm({
       setError(undefined)
       const res = await saveSite(fields, { create: !existing, propose })
       if (res?.error) setError(res.error)
-      for (const [name, message] of Object.entries(res?.fieldErrors ?? {})) {
-        form.setError(name as keyof SiteFields, { message }, { shouldFocus: true })
-      }
+      showFieldErrors(res?.fieldErrors)
     }),
   )
 

@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 // handling stays in charge.
 
 type PickerProps = {
+  ref?: React.Ref<HTMLButtonElement>
   id?: string
   value: string
   onChange: (value: string) => void
@@ -33,7 +34,7 @@ function dayOf(value: string): Date | undefined {
   return m ? new Date(+m[1], +m[2] - 1, +m[3]) : undefined
 }
 
-export function DateTimePicker({ id, value, onChange, onBlur, disabled, invalid, clearable }: PickerProps) {
+export function DateTimePicker({ ref, id, value, onChange, onBlur, disabled, invalid, clearable }: PickerProps) {
   const day = dayOf(value)
   const time = value.match(LOCAL)?.[4] ?? ""
   const [open, setOpen] = useState(false)
@@ -49,6 +50,7 @@ export function DateTimePicker({ id, value, onChange, onBlur, disabled, invalid,
       >
         <PopoverTrigger asChild>
           <Button
+            ref={ref}
             id={id}
             type="button"
             variant="outline"
@@ -103,6 +105,7 @@ const pad = (n: number) => String(n).padStart(2, "0")
 const HOURS = Array.from({ length: 24 }, (_, i) => pad(i))
 
 export function TimePicker({
+  ref,
   id,
   value,
   onChange,
@@ -122,6 +125,7 @@ export function TimePicker({
     <Popover onOpenChange={(open) => !open && onBlur?.()}>
       <PopoverTrigger asChild>
         <Button
+          ref={ref}
           id={id}
           type="button"
           variant="outline"

@@ -2,8 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useContext, useEffect, useId, useState, useTransition } from "react"
-import { Controller, type FieldPath, FormProvider, useForm, useFormContext, useWatch } from "react-hook-form"
-import { formFields, type KeyOption, type Option, ReadOnly, Section } from "@/components/config-form"
+import { Controller, FormProvider, useForm, useFormContext, useWatch } from "react-hook-form"
+import { formFields, type KeyOption, type Option, ReadOnly, Section, useFieldErrors } from "@/components/config-form"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
@@ -60,6 +60,7 @@ export function MaintenanceForm({
     mode: "onTouched",
   })
   const [pending, startTransition] = useTransition()
+  const showFieldErrors = useFieldErrors(form, pending)
   const [error, setError] = useState<string>()
   // A new window's key follows its title until the key is edited by hand.
   const [keyFollowsTitle, setKeyFollowsTitle] = useState(!existing)
@@ -83,9 +84,7 @@ export function MaintenanceForm({
       setError(undefined)
       const res = await saveWindow(fields, { create: !existing, propose })
       if (res?.error) setError(res.error)
-      for (const [name, message] of Object.entries(res?.fieldErrors ?? {})) {
-        form.setError(name as FieldPath<MaintenanceFields>, { message }, { shouldFocus: true })
-      }
+      showFieldErrors(res?.fieldErrors)
     }),
   )
 

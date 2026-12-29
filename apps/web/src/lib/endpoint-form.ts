@@ -24,6 +24,8 @@ import {
   siteField,
 } from "./form-fields"
 
+import { HOME } from "./region-form"
+
 export { FieldError, keyFromName } from "./form-fields"
 
 export const duration = z
@@ -49,8 +51,6 @@ const alertSchema = z.object({
   successThreshold: requiredCount,
   sendOnResolved: z.boolean(),
   sendOnDegraded: z.boolean(),
-  // Has no checkbox while the form can't set regions. Saving replaces the
-  // whole endpoint, so omitting the field here would disable the setting.
   sendOnDisrupted: z.boolean(),
   description: z.string(),
 })
@@ -83,9 +83,8 @@ const endpointFields = z.object({
   conditions: z.string(),
   failureThreshold: requiredCount,
   successThreshold: requiredCount,
-  // Not editable in the form yet, only kept when an endpoint is saved.
   regions: z.array(z.string()),
-  quorum: z.number(),
+  quorum: z.string(),
   proxy: z.string(),
   dnsResolver: z.string(),
   tlsCertFile: z.string(),
@@ -95,9 +94,39 @@ const endpointFields = z.object({
   alerts: z.array(alertSchema),
 })
 
+// Push endpoints can only use home, whatever regions the form still holds.
+export const hasSeveralRegions = (f: Pick<z.infer<typeof endpointFields>, "type" | "regions">) =>
+  f.type !== "push" && f.regions.length > 1
+
+function checkRegions(f: z.infer<typeof endpointFields>, ctx: z.RefinementCtx) {
+  const invalid = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message })
+  // Only checked while the form shows the quorum, or an error would block
+  // saving without being visible.
+  if (hasSeveralRegions(f)) {
+    const quorum = count.safeParse(f.quorum)
+    if (!quorum.success) invalid("quorum", quorum.error.issues[0].message)
+    else if (Number(quorum.data) > f.regions.length)
+      invalid("quorum", `At most the number of regions, ${f.regions.length}`)
+  }
+  if (f.regions.every((r) => r === HOME)) return
+  for (const file of ["tlsCertFile", "tlsKeyFile", "tlsCaFile"] as const) {
+    if (f[file].trim()) invalid(file, "Needs home as the only region, since the file is on Argus's disk")
+  }
+}
+
+function checkClientCertificate(f: z.infer<typeof endpointFields>, ctx: z.RefinementCtx) {
+  const required = (path: string, file: string) =>
+    ctx.addIssue({ code: "custom", path: [path], message: `Required with a ${file}` })
+  const [hasCertificate, hasKey] = [f.tlsCertFile, f.tlsKeyFile].map((file) => file.trim() !== "")
+  if (hasCertificate && !hasKey) required("tlsKeyFile", "client certificate file")
+  if (hasKey && !hasCertificate) required("tlsCertFile", "client key file")
+}
+
 export const endpointSchema = endpointFields.superRefine((f, ctx) => {
   const required = (path: string) => ctx.addIssue({ code: "custom", path: [path], message: REQUIRED })
   if (f.type === "push") return
+  checkRegions(f, ctx)
+  checkClientCertificate(f, ctx)
   if (!f.url.trim()) required("url")
   if (!f.timeout.trim()) required("timeout")
   if (!lines(f.conditions).length) required("conditions")
@@ -109,6 +138,8 @@ export const templateSchema = endpointFields.superRefine((f, ctx) => {
   const required = (path: string) => ctx.addIssue({ code: "custom", path: [path], message: REQUIRED })
   if (f.type === AUTO_TYPE) ctx.addIssue({ code: "custom", path: ["type"], message: "Pick a type" })
   if (f.type === "push") return
+  checkRegions(f, ctx)
+  checkClientCertificate(f, ctx)
   if (!f.timeout.trim()) required("timeout")
   if (!lines(f.conditions).length) required("conditions")
 })
@@ -182,7 +213,7 @@ export const emptyEndpoint: EndpointFields = {
   failureThreshold: "1",
   successThreshold: "1",
   regions: [],
-  quorum: 0,
+  quorum: "",
   proxy: "",
   dnsResolver: "",
   tlsCertFile: "",
@@ -219,7 +250,7 @@ export function endpointToFields(e: Endpoint): EndpointFields {
     failureThreshold: countText(e.failureThreshold),
     successThreshold: countText(e.successThreshold),
     regions: e.regions,
-    quorum: e.quorum,
+    quorum: countText(e.quorum),
     proxy: e.client?.proxy ?? "",
     dnsResolver: e.client?.dnsResolver ?? "",
     tlsCertFile: e.client?.tls?.certFile ?? "",
@@ -276,7 +307,7 @@ export function fieldsToEndpoint(f: EndpointFields): Endpoint {
     failureThreshold: parseCount("Failure threshold", f.failureThreshold),
     successThreshold: parseCount("Success threshold", f.successThreshold),
     regions: push ? [] : f.regions,
-    quorum: push ? 0 : f.quorum,
+    quorum: hasSeveralRegions(f) ? parseCount("Quorum", f.quorum) : 0,
     client:
       push || !(client.proxy || client.dnsResolver || client.tls || client.ssh)
         ? undefined

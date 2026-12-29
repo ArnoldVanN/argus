@@ -23,7 +23,8 @@ A region can have several tokens. To replace one, create a new token, restart
 the agents with it, and revoke the old token once its last use is no longer
 recent. Agents with a revoked token exit within 5 seconds.
 
-Endpoints name the regions they're checked from:
+Pick an endpoint's regions and quorum in its form in the config editor, or name
+them in a config file:
 
 ```yaml
 endpoints:
@@ -41,7 +42,7 @@ on argus's disk.
 
 An endpoint is down when `quorum` of its regions are, by default 2, or 1 for an
 endpoint with a single region. While fewer are down it's `disrupted`, which
-only sends alerts with [`sendOnDisrupted`](/docs/configuration/alerting).
+only sends alerts with [`sendOnDisrupted`](/docs/configuration/endpoints#alerts).
 
 ### Alerts
 

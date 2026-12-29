@@ -1,7 +1,8 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { type FieldPath, type FieldValues, FormProvider, type UseFormReturn } from "react-hook-form"
+import { type FieldValues, FormProvider, type UseFormReturn } from "react-hook-form"
+import { useFieldErrors } from "@/components/config-form"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -60,6 +61,7 @@ export function CreateForm<T extends FieldValues>({
   children: React.ReactNode
 }) {
   const [pending, startTransition] = useTransition()
+  const showFieldErrors = useFieldErrors(form, pending)
   const [error, setError] = useState<string>()
 
   const submit = (e: React.SubmitEvent<HTMLFormElement>) => {
@@ -81,11 +83,13 @@ export function CreateForm<T extends FieldValues>({
         }
         const shown = Object.keys(form.getValues())
         const other: string[] = res.error ? [res.error] : []
+        const own: typeof res.fieldErrors = {}
         for (const [name, message] of Object.entries(res.fieldErrors ?? {})) {
           if (!message) continue
-          if (shown.includes(name)) form.setError(name as FieldPath<T>, { message }, { shouldFocus: true })
+          if (shown.includes(name)) own[name] = message
           else other.push(`${name}: ${message}`)
         }
+        showFieldErrors(own)
         if (other.length) setError(other.join("\n"))
         if (!res.error && !Object.keys(res.fieldErrors ?? {}).length) onSaved(fields)
       }),

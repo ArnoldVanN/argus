@@ -160,7 +160,7 @@ sites:
 	}
 	deployment.Update().SetContent([]byte("endpoints: [")).ExecX(ctx)
 	_, err = s.DeleteSite(ctx, connect.NewRequest(&adminv1.DeleteSiteRequest{Key: "beta"}))
-	if err == nil || !strings.Contains(err.Error(), "acme/ops") || !strings.Contains(err.Error(), "argus.yaml") || !strings.Contains(err.Error(), "parse:") {
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "acme/ops") || !strings.Contains(err.Error(), "argus.yaml") || !strings.Contains(err.Error(), "parse:") {
 		t.Errorf("delete with unreadable deployment file: %v", err)
 	}
 	if !d.Ent.Site.Query().Where(site.Key("beta")).ExistX(ctx) {

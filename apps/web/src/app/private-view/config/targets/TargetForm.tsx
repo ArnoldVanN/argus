@@ -2,8 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useState, useTransition } from "react"
-import { type FieldPath, FormProvider, useForm, useWatch } from "react-hook-form"
-import { formFields, ReadOnly, Section } from "@/components/config-form"
+import { FormProvider, useForm, useWatch } from "react-hook-form"
+import { formFields, ReadOnly, Section, useFieldErrors } from "@/components/config-form"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { secretHint } from "@/lib/form-fields"
@@ -58,6 +58,7 @@ export function TargetForm({
     mode: "onTouched",
   })
   const [pending, startTransition] = useTransition()
+  const showFieldErrors = useFieldErrors(form, pending)
   const [error, setError] = useState<string>()
   const [type, site] = useWatch({ control: form.control, name: ["type", "site"] })
   const proposesNew = useProposesNew(site)
@@ -69,9 +70,7 @@ export function TargetForm({
       setError(undefined)
       const res = await saveTarget(fields, { create: !existing, propose })
       if (res?.error) setError(res.error)
-      for (const [name, message] of Object.entries(res?.fieldErrors ?? {})) {
-        form.setError(name as FieldPath<TargetFields>, { message }, { shouldFocus: true })
-      }
+      showFieldErrors(res?.fieldErrors)
     }),
   )
 
