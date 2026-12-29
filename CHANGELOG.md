@@ -1,5 +1,29 @@
 # Changelog
 
+## [v0.5.0](https://github.com/ArnoldVanN/argus/compare/v0.4.0...v0.5.0) - 2026-12-29
+
+### ⚠ Breaking Changes
+
+- check endpoints from other regions with argus agent ([#97](https://github.com/ArnoldVanN/argus/pull/97)) ([55e6715](https://github.com/ArnoldVanN/argus/commit/55e671549bce3901dfef75a1ff7e464f494fd2f5))
+  > DeleteAlertTarget fails with FAILED_PRECONDITION while an endpoint, check template or region uses the target.
+- add degraded status ([#95](https://github.com/ArnoldVanN/argus/pull/95)) ([d4c117b](https://github.com/ArnoldVanN/argus/commit/d4c117b4e064f25ad3a22f1c64dac0e3c3acfa08))
+  > a failed response time or certificate expiration condition no longer makes an endpoint down. Webhook events have a new status and previousStatus, downtimeMs replaces downSince, and disrupted is removed. One outage can send two resolved events. Config with a malformed condition no longer loads. API clients need to handle STATUS_DEGRADED. Back up the database first, since older versions can't run on the migrated schema.
+- add disrupted status and make uptime follow the quorum ([#93](https://github.com/ArnoldVanN/argus/pull/93)) ([980b05c](https://github.com/ArnoldVanN/argus/commit/980b05c8948a616d15f2a350c68d1e7847fdc427))
+  > EndpointUpdate in the WatchStatus stream replaces success with slot, checks, successes and maintenance. Clients also need to handle STATUS_DISRUPTED.
+- **server:** store check results and state per region ([#89](https://github.com/ArnoldVanN/argus/pull/89)) ([94af49d](https://github.com/ArnoldVanN/argus/commit/94af49daa216a2ce5a4c8880d0427dd48cdc1d8f))
+  > checks and push pings fail during the upgrade until the new pods are running. Back up the database first, since 0.4.0 can't run on the migrated schema.
+
+### Features
+
+- make repeated incident posts and alert target deletion safe ([#115](https://github.com/ArnoldVanN/argus/pull/115)) ([6791926](https://github.com/ArnoldVanN/argus/commit/67919268d3181b441598713d9ad6b65002f2d09b))
+- **web:** pick regions and the quorum in the endpoint form ([#114](https://github.com/ArnoldVanN/argus/pull/114)) ([9dc7ac0](https://github.com/ArnoldVanN/argus/commit/9dc7ac01d8483e9f9792b98d42701d98729cc409))
+
+### Bug Fixes
+
+- **server:** identify unreadable deployment files when deleting a site ([#112](https://github.com/ArnoldVanN/argus/pull/112)) ([7abb7b1](https://github.com/ArnoldVanN/argus/commit/7abb7b1011b392fd41cad53b5dfffd137593f6c0))
+- **deps:** update all non-major dependencies ([#91](https://github.com/ArnoldVanN/argus/pull/91)) ([464322a](https://github.com/ArnoldVanN/argus/commit/464322a4e0524725ab1a5dae5a16c7615c36b989))
+- **server:** keep alert state with its target when alerts change ([#96](https://github.com/ArnoldVanN/argus/pull/96)) ([fe2cb5d](https://github.com/ArnoldVanN/argus/commit/fe2cb5d183601524bd1d5f86549cb58084af4ceb))
+
 ## [v0.4.0](https://github.com/ArnoldVanN/argus/compare/v0.3.6...v0.4.0) - 2026-12-26
 
 ### ⚠ Breaking Changes
